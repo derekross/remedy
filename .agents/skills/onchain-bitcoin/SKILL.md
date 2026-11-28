@@ -133,7 +133,7 @@ export function useCurrentUser() {
         );
       }
       case 'extension':
-        return new NUser(login.type, login.pubkey, new NBrowserSignerBtc());
+        return new NUser(login.type, login.pubkey, new NBrowserSignerBtc({ pubkey: login.pubkey }));
       default:
         throw new Error(`Unsupported login type: ${login.type}`);
     }

@@ -1,8 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNostr } from '@nostrify/react';
+import { useNostrLogin } from '@nostrify/react/login';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAppContext } from '@/hooks/useAppContext';
 import { parseBlossomServerList } from '@/lib/appBlossom';
+import { getNip07Provider, hasDisconnect } from '@/lib/nip07';
 
 /**
  * NostrSync - Syncs user's Nostr data
@@ -11,11 +13,31 @@ import { parseBlossomServerList } from '@/lib/appBlossom';
  * Currently syncs:
  * - NIP-65 relay list (kind 10002)
  * - BUD-03 Blossom server list (kind 10063)
+ *
+ * It also gives an extension login's account back to the extension when it
+ * logs out, where the extension can take it (`window.nostr.disconnect`, as
+ * Din and Tenna offer), so the site no longer holds it there either.
  */
 export function NostrSync() {
   const { nostr } = useNostr();
   const { user } = useCurrentUser();
   const { config, updateConfig } = useAppContext();
+  const { logins } = useNostrLogin();
+  const extensionLogins = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const current = new Set(
+      logins.filter((login) => login.type === 'extension').map((login) => login.pubkey),
+    );
+    const provider = getNip07Provider();
+    for (const pubkey of extensionLogins.current) {
+      if (current.has(pubkey) || !hasDisconnect(provider)) continue;
+      provider.disconnect(pubkey).catch((error: unknown) => {
+        console.warn("The extension didn't take the account back:", error);
+      });
+    }
+    extensionLogins.current = current;
+  }, [logins]);
 
   useEffect(() => {
     if (!user) return;

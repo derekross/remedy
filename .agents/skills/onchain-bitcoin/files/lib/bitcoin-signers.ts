@@ -1,8 +1,9 @@
 import type { NostrSigner } from '@nostrify/types';
-import { NSecSigner, NBrowserSigner, NConnectSigner } from '@nostrify/nostrify';
+import { NSecSigner, NConnectSigner } from '@nostrify/nostrify';
 import type { NConnectSignerOpts } from '@nostrify/nostrify';
 
 import { signPsbtLocal } from '@/lib/bitcoin';
+import { Nip07Signer } from '@/lib/Nip07Signer';
 
 // ---------------------------------------------------------------------------
 // BtcSigner interface
@@ -56,28 +57,28 @@ export class NSecSignerBtc extends NSecSigner implements BtcSigner {
 // ---------------------------------------------------------------------------
 
 /**
- * Extends `NBrowserSigner` with NIP-07 `window.nostr.signPsbt()` support.
+ * Extends the template's `Nip07Signer` with NIP-07 `window.nostr.signPsbt()`
+ * support. Like `Nip07Signer`, it acts as the login's account (`pubkey`)
+ * through the extension's `getSigner` where the extension offers it.
  *
  * Calls the extension's `signPsbt` method if available. If the extension does
  * not expose `signPsbt`, an error is thrown with a user-friendly message.
  */
-export class NBrowserSignerBtc extends NBrowserSigner implements BtcSigner {
-  constructor(opts?: { timeout?: number }) {
+export class NBrowserSignerBtc extends Nip07Signer implements BtcSigner {
+  constructor(opts?: { pubkey?: string; timeout?: number }) {
     super(opts);
   }
 
   async signPsbt(psbtHex: string): Promise<string> {
-    // `awaitNostr` is TypeScript-private but JavaScript-public at runtime.
-    const nostr = await (this as unknown as { awaitNostr(): Promise<Record<string, unknown>> }).awaitNostr();
+    const signer = await this.signer();
 
-    if (typeof nostr.signPsbt !== 'function') {
+    if (typeof signer.signPsbt !== 'function') {
       throw new Error(
         "Your browser extension doesn't support sending Bitcoin. Try a different extension, or log in with your secret key.",
       );
     }
 
-    const signPsbt = nostr.signPsbt as (hex: string) => Promise<string>;
-    return signPsbt(psbtHex);
+    return signer.signPsbt(psbtHex);
   }
 }
 
