@@ -6,6 +6,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { CHECKER_PUBKEYS, KIND_ATTESTATION, KIND_LISTING, NEED_TAG, OFFER_TAG } from '@/lib/remedy/constants';
 import { latestActive, parseListing, type Listing } from '@/lib/remedy/listings';
 import { parseCoordinate } from '@/lib/remedy/messages';
+import { verifiedPhotoAttestation } from '@/lib/remedy/approval';
 
 export interface Offer extends Listing {
   /** True when an AI checker signed a `valid` attestation for this exact event (edits drop it). */
@@ -30,7 +31,7 @@ export function useNeeds() {
 
 /**
  * Active offers, each marked approved / not approved by the AI checker.
- * With no checker configured (dev mode) nothing is approved and the UI says so.
+ * With no checker configured nothing is approved. Signatures and exact event/owner bindings are checked locally.
  */
 export function useOffers() {
   const { nostr } = useNostr();
@@ -48,7 +49,7 @@ export function useOffers() {
           [{ kinds: [KIND_ATTESTATION], authors: CHECKER_PUBKEYS, '#e': offers.map((o) => o.event.id), limit: 1000 }],
           { signal },
         );
-        approvedIds = latestApprovals(attestations);
+        approvedIds = latestApprovals(attestations, offers);
       }
 
       return offers.map<Offer>((o) => ({ ...o, approved: approvedIds.has(o.event.id) }));
@@ -58,21 +59,18 @@ export function useOffers() {
 }
 
 /** Event ids whose latest checker attestation (per signer + d) is `valid` and not expired. */
-function latestApprovals(events: { pubkey: string; created_at: number; tags: string[][] }[]): Set<string> {
-  const now = Math.floor(Date.now() / 1000);
-  const latest = new Map<string, (typeof events)[number]>();
-  for (const e of events) {
-    const d = e.tags.find(([n]) => n === 'd')?.[1] ?? '';
-    const key = `${e.pubkey}:${d}`;
-    const prev = latest.get(key);
-    if (!prev || e.created_at > prev.created_at) latest.set(key, e);
+function latestApprovals(events: unknown[], offers: Listing[]): Set<string> {
+  const latest = new Map<string, NonNullable<ReturnType<typeof verifiedPhotoAttestation>>>();
+  for (const raw of events) {
+    const approval = verifiedPhotoAttestation(raw, CHECKER_PUBKEYS);
+    if (!approval) continue;
+    const prev = latest.get(approval.key);
+    if (!prev || approval.event.created_at > prev.event.created_at
+      || (approval.event.created_at === prev.event.created_at && approval.event.id < prev.event.id)) latest.set(approval.key, approval);
   }
   const approved = new Set<string>();
-  for (const e of latest.values()) {
-    const get = (n: string) => e.tags.find(([t]) => t === n)?.[1];
-    const id = get('e');
-    const validTo = Number(get('valid_to') ?? get('expiration') ?? Infinity);
-    if (id && get('s') === 'valid' && validTo >= now) approved.add(id);
+  for (const approval of latest.values()) {
+    if (approval.valid && offers.some((offer) => offer.event.id === approval.eventId && offer.event.pubkey === approval.owner)) approved.add(approval.eventId);
   }
   return approved;
 }
