@@ -10,6 +10,7 @@ const common: Translation<typeof en> = {
     share: 'شارك',
     messages: 'الرسائل',
     trust: 'الثقة',
+    brain: 'العقل',
     settings: 'الإعدادات',
     settingsAtRisk: 'الإعدادات: لم تحفظ نسخة احتياطية من مفتاحك',
     backUpKey: 'احفظ نسخة من مفتاحك',

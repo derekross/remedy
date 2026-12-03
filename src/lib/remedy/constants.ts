@@ -1,19 +1,15 @@
+// Pure protocol values live in protocol.ts so the checker (plain Node) can import them.
+export { APP_TAG, INGREDIENT_NAMESPACE, KIND_APP_DATA } from './protocol.ts';
 /** Shared Remedy protocol constants. See NIP.md at the repo root. */
 
 /** NIP-99 classified listing (used for both offers and needs). */
 export const KIND_LISTING = 30402;
-/** NIP-78 app data (medicine cards, lessons, pharmacist claims). */
-export const KIND_APP_DATA = 30078;
 /** Attestation (Nathan Day's Attestations NIP). */
 export const KIND_ATTESTATION = 31871;
 
-/** App tag on every Remedy event, so relays can filter with `#t`. */
-export const APP_TAG = 'medex';
 export const OFFER_TAG = 'medex-have';
 export const NEED_TAG = 'medex-need';
 
-/** NIP-32 label namespace for the active ingredient (relay-filterable via `#l`). */
-export const INGREDIENT_NAMESPACE = 'medex/ingredient';
 
 /** Geohash precision allowed in public listings (about 20–40 km cells). Never finer. */
 export const GEOHASH_PRECISION = 4;
