@@ -14,7 +14,7 @@
  * Run:  node checker/server.ts   (reads checker/.env if present)
  * Env:  see checker/.env.example
  */
-import { jsonObjectIn } from './reply.ts';
+import { jsonObjectIn, tamperSigns } from './reply.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -120,12 +120,14 @@ Return ONLY a JSON object with these keys:
 - "expiry": expiry date as "YYYY-MM", or null if not visible
 - "batch": batch/lot number, or null
 - "controlled": true if this is a controlled or high-risk medicine (opioids, benzodiazepines, stimulants, etc.)
-- "sealed": true only if the package looks factory-sealed and never opened
+- "sealed": true if the package has not been opened since it left the factory. Many boxes have no seal sticker or tamper band: a closing flap that is still glued shut and intact counts as sealed. A missing sticker is not a reason to say false.
 - "unused": true only if nothing appears to have been removed
-- "opening_signs": list any signs of opening: torn or lifted flap, broken seal sticker, cut tape, opened or empty blister, loose pills, damaged packaging. Empty list if none.
+- "opening_signs": evidence the package was OPENED or TAMPERED WITH, only: a torn, lifted, cut or re-glued flap; a broken, cut or peeled seal sticker or tamper band; cut or re-applied tape; opened, pushed-through or empty blister pockets; loose pills; a punctured or missing bottle seal. Empty list if none.
+- "wear": cosmetic wear that does NOT mean the package was opened, listed separately: creases, wrinkles, scuffs, dents, crushed or worn corners and edges, faded or scratched print, pharmacy price or barcode stickers, pen marks. Empty list if none.
 - "confidence": 0 to 1, how sure you are about all of the above
 
-Be strict: if you are not sure a package is sealed, set "sealed" to false. Never guess an expiry date.`;
+Boxes that were carried around, stored at home or sat on a pharmacy shelf are often creased or scuffed. That is normal and must NOT go in "opening_signs" and must NOT make "sealed" false.
+Be strict about real opening: if the closing flap or seal itself looks opened, set "sealed" to false. Never guess an expiry date.`;
 
 async function askVisionModel(photos: string[]): Promise<VisionResult> {
   let raw: Partial<VisionResult> | undefined;
@@ -173,7 +175,8 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
     controlled: raw.controlled === true,
     sealed: raw.sealed === true,
     unused: raw.unused === true,
-    opening_signs: Array.isArray(raw.opening_signs) ? raw.opening_signs.map(String) : [],
+    // Backstop: drop signs that only describe cosmetic wear (creases, scuffs), keep anything about opening.
+    opening_signs: tamperSigns(Array.isArray(raw.opening_signs) ? raw.opening_signs.map(String) : []),
     confidence: typeof raw.confidence === 'number' ? raw.confidence : 0,
   };
 }

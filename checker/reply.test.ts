@@ -14,3 +14,21 @@ describe('jsonObjectIn', () => {
     expect(jsonObjectIn('[1,2]')).toBeUndefined();
   });
 });
+
+import { tamperSigns } from './reply.ts';
+
+describe('tamperSigns', () => {
+  it('drops cosmetic wear', () => {
+    expect(tamperSigns(['minor scuffing/wear on bottom edge of box', 'crease on the front', 'dented corner', 'pharmacy price sticker', 'edges appear slightly worn'])).toEqual([]);
+  });
+  it('keeps real opening signs, also when wear words appear', () => {
+    expect(tamperSigns(['torn flap', 'seal sticker broken', 'torn corner', 'empty blister', 'flap lifted and creased', 'cut tape'])).toHaveLength(6);
+  });
+  it('drops "no seal sticker visible": many boxes never had one', () => {
+    expect(tamperSigns(['no visible factory seal or tamper band, edges appear slightly worn', 'no tamper band', 'No seal sticker visible'])).toEqual([]);
+    expect(tamperSigns(['seal sticker missing, flap torn'])).toEqual(['seal sticker missing, flap torn']);
+  });
+  it('keeps signs it does not recognise (fail closed)', () => {
+    expect(tamperSigns(['glue residue on the flap'])).toEqual(['glue residue on the flap']);
+  });
+});
