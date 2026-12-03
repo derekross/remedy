@@ -30,3 +30,16 @@ export const CHECKER_PUBKEYS: string[] = (import.meta.env.VITE_REMEDY_CHECKER_PU
 
 /** URL of the AI checker service (HTTPS in production, e.g. via Tailscale Serve). */
 export const CHECKER_URL: string = (import.meta.env.VITE_REMEDY_CHECKER_URL ?? 'http://localhost:8787').replace(/\/$/, '');
+
+/** Attestor Recommendation (Attestations NIP): "I trust this person to verify". */
+export const KIND_ATTESTOR_RECOMMENDATION = 31873;
+
+/**
+ * Trust roots: the people at the top of the web of trust (the partner pharmacist).
+ * Hex or npub, comma-separated, via VITE_REMEDY_TRUST_ROOTS. Can be overridden on
+ * the Trust page for demos (stored on the device).
+ */
+export const DEFAULT_TRUST_ROOTS: string[] = (import.meta.env.VITE_REMEDY_TRUST_ROOTS ?? '')
+  .split(',')
+  .map((s: string) => s.trim())
+  .filter(Boolean);

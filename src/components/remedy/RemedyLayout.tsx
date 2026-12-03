@@ -10,6 +10,7 @@ const navItems = [
   { to: '/need', label: 'Need', labelAr: 'أحتاج دواء' },
   { to: '/offer', label: 'Share', labelAr: 'شارك دواء' },
   { to: '/messages', label: 'Messages', labelAr: 'الرسائل' },
+  { to: '/trust', label: 'Trust', labelAr: 'الثقة' },
 ];
 
 /** Settings, with a dot while the account has no backup. */

@@ -6,6 +6,7 @@ import NeedPage from "./pages/NeedPage";
 import OfferPage from "./pages/OfferPage";
 import SettingsPage from "./pages/SettingsPage";
 import VerifyPage from "./pages/VerifyPage";
+import TrustPage from "./pages/TrustPage";
 import MessagesPage from "./pages/MessagesPage";
 import { NIP19Page } from "./pages/NIP19Page";
 import NotFound from "./pages/NotFound";
@@ -20,6 +21,7 @@ export function AppRouter() {
         <Route path="/offer" element={<OfferPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/verify" element={<VerifyPage />} />
+        <Route path="/trust" element={<TrustPage />} />
         <Route path="/messages" element={<MessagesPage />} />
         {/* NIP-19 route for npub1, note1, naddr1, nevent1, nprofile1 */}
         <Route path="/:nip19" element={<NIP19Page />} />
