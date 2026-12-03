@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { BadgeCheck, ClipboardCheck, Loader2, MapPin, MessageCircle, ShieldCheck, ShieldAlert, Clock } from 'lucide-react';
 
@@ -24,6 +25,8 @@ interface ListingCardProps {
   flagged?: boolean;
   /** Shown to verified pharmacists: confirm the package after checking it. */
   onBatchCheck?: () => void;
+  /** Extra actions shown after the main buttons (e.g. Report). */
+  extraActions?: ReactNode;
   batchCheckPending?: boolean;
 }
 
@@ -35,7 +38,7 @@ function timeAgo(ts: number): string {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
-export function ListingCard({ listing, approved, isMatch, contactHref, posterBadge, batchCheckedBy, flagged, onBatchCheck, batchCheckPending }: ListingCardProps) {
+export function ListingCard({ listing, approved, isMatch, contactHref, posterBadge, batchCheckedBy, flagged, onBatchCheck, batchCheckPending, extraActions }: ListingCardProps) {
   const card = findCard(listing.ingredient);
   const area = listing.area ? findArea(listing.area) : undefined;
   const name = card?.nameEn ?? listing.ingredient;
@@ -119,6 +122,7 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
             </Link>
           </Button>
         )}
+        {extraActions}
       </CardContent>
     </Card>
   );
