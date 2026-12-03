@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
@@ -20,6 +21,7 @@ import { useToast } from '@/hooks/useToast';
 import { useTrust, useTrustRoots, type TrustState } from '@/hooks/useTrust';
 import { useTrustActions } from '@/hooks/useTrustActions';
 import { useSaveStatement, useVerifierStatements } from '@/hooks/useVerifierStatements';
+import { useSaveMyTrustRoots } from '@/hooks/useMyTrustRoots';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useOffers } from '@/hooks/useRemedyListings';
 import { useReports } from '@/hooks/useReports';
@@ -371,38 +373,109 @@ function VerifierList({ trust, me }: { trust: TrustState; me: string }) {
 }
 
 function TrustRootSettings({ trust }: { trust?: TrustState }) {
-  const { roots, isOverridden, setOverride } = useTrustRoots();
+  const { roots, source, setOverride, myList, myListLoading } = useTrustRoots();
+  const { user } = useCurrentUser();
+  const saveList = useSaveMyTrustRoots();
   const { toast } = useToast();
   const [input, setInput] = useState('');
-  const save = () => {
+  const [isPrivate, setIsPrivate] = useState<boolean | undefined>(undefined);
+  const privateOn = isPrivate ?? myList?.isPrivate ?? true;
+
+  const apply = (next: string[], priv = privateOn, message?: string) => {
+    if (!user) {
+      setOverride(next);
+      toast({ title: message ?? 'Trust updated on this device' });
+      return;
+    }
+    saveList.mutate(
+      { roots: next, isPrivate: priv },
+      {
+        onSuccess: () => toast({ title: message ?? (priv ? 'Saved privately to your account' : 'Saved publicly to your account') }),
+        onError: (e) => toast({ title: 'Couldn’t save', description: e.message, variant: 'destructive' }),
+      },
+    );
+  };
+  const add = () => {
     const pk = toHexPubkey(input);
     if (!pk) return toast({ title: 'That isn’t a valid npub', variant: 'destructive' });
-    setOverride([pk]);
     setInput('');
-    toast({ title: 'Trust root updated on this device' });
+    // Starting from the default: keep the default people and add the new one.
+    apply([...new Set([...roots, pk])]);
   };
+  const remove = (pk: string) => apply(roots.filter((r) => r !== pk));
+  const restoreDefault = () => {
+    setOverride([]);
+    if (user && myList && myList.roots.length > 0) apply([], privateOn, 'Back to the default');
+    else toast({ title: 'Back to the default' });
+  };
+
+  const sourceLabel =
+    source === 'account'
+      ? `Your choice, saved ${myList?.isPrivate ? 'privately (encrypted, only you can read it)' : 'publicly'} to your account.`
+      : source === 'device'
+        ? 'Your choice, on this device only.'
+        : roots.length > 0
+          ? 'The default: Remedy’s partner pharmacist. Choose your own below.'
+          : 'This build has no default, so choose someone below.';
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Trust root</CardTitle>
-        <CardDescription>Everyone's trust starts here: the person who vouches for the first verifiers. Changing it affects this device only.</CardDescription>
+        <CardTitle className="text-xl">Who you trust</CardTitle>
+        <CardDescription>
+          Everyone's trust starts with a few people. They vouch for verifiers, who verify pharmacists. You decide who those
+          people are. {sourceLabel}
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {roots.length === 0 ? (
-          <p className="text-muted-foreground">No trust root set. Badges stay off until one is set.</p>
+          <p className="text-muted-foreground">Nobody chosen yet. Badges stay off until you trust someone.</p>
         ) : (
-          roots.map((pk) => (
-            <p key={pk} className="font-medium">
-              <Crown className="inline size-4 mr-1 text-amber-600" aria-hidden />
-              <PersonName pubkey={pk} trust={trust} /> <span className="text-sm text-muted-foreground font-mono">{shortNpub(pk)}</span>
-            </p>
-          ))
+          <ul className="space-y-2">
+            {roots.map((pk) => (
+              <li key={pk} className="flex items-center justify-between gap-2">
+                <p className="font-medium min-w-0 truncate">
+                  <Crown className="inline size-4 mr-1 text-amber-600" aria-hidden />
+                  <PersonName pubkey={pk} trust={trust} /> <span className="text-sm text-muted-foreground font-mono">{shortNpub(pk)}</span>
+                </p>
+                {source !== 'default' && (
+                  <Button variant="ghost" size="sm" onClick={() => remove(pk)} disabled={saveList.isPending} aria-label="Stop trusting">
+                    <UserMinus className="size-4" aria-hidden />
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
         )}
         <div className="flex flex-col sm:flex-row gap-2">
-          <Input aria-label="Trust root npub" value={input} onChange={(e) => setInput(e.target.value)} placeholder="npub1…" className="sm:flex-1 font-mono" />
-          <Button variant="outline" onClick={save} disabled={!input}>Set root</Button>
-          {isOverridden && <Button variant="ghost" onClick={() => setOverride([])}>Reset</Button>}
+          <Input aria-label="Add someone to trust (npub)" value={input} onChange={(e) => setInput(e.target.value)} placeholder="npub1…" className="sm:flex-1 font-mono" />
+          <Button variant="outline" onClick={add} disabled={!input || saveList.isPending}>
+            {saveList.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <UserPlus className="size-4" aria-hidden />}
+            Trust
+          </Button>
         </div>
+        {user ? (
+          <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+            <div className="space-y-1">
+              <Label htmlFor="roots-private">Keep my list private</Label>
+              <p className="text-sm text-muted-foreground">Encrypted to you, so nobody can see whom you trust.</p>
+            </div>
+            <Switch
+              id="roots-private"
+              checked={privateOn}
+              disabled={myListLoading || saveList.isPending}
+              onCheckedChange={(v) => {
+                setIsPrivate(v);
+                if (source === 'account') apply(roots, v);
+              }}
+            />
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">Not signed in: your choice is kept on this device only.</p>
+        )}
+        {source !== 'default' && (
+          <Button variant="ghost" onClick={restoreDefault} disabled={saveList.isPending}>Restore default</Button>
+        )}
       </CardContent>
     </Card>
   );

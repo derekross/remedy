@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { useMyTrustRoots } from '@/hooks/useMyTrustRoots';
 import { DEFAULT_TRUST_ROOTS, KIND_APP_DATA, KIND_ATTESTATION, KIND_ATTESTOR_RECOMMENDATION } from '@/lib/remedy/constants';
 import {
   addressOwner,
@@ -21,14 +22,23 @@ import { CLAIM_D } from '@/lib/remedy/verification';
 
 const ROOTS_OVERRIDE_KEY = 'remedy:trust-roots';
 
-/** Trust roots: an on-device override (set on the Trust page) or the app default. */
+export type RootsSource = 'account' | 'device' | 'default';
+
+/**
+ * Trust roots, in order: the user's own published list (kind 30078
+ * medex:trust-roots, public or private), else an on-device override, else the
+ * app default (the partner pharmacist).
+ */
 export function useTrustRoots() {
   const [override, setOverride] = useLocalStorage<string[]>(ROOTS_OVERRIDE_KEY, []);
+  const mine = useMyTrustRoots();
+  const published = useMemo(() => mine.data?.roots ?? [], [mine.data]);
+  const source: RootsSource = published.length > 0 ? 'account' : override.length > 0 ? 'device' : 'default';
   const roots = useMemo(() => {
-    const source = override.length > 0 ? override : DEFAULT_TRUST_ROOTS;
-    return [...new Set(source.map(toHexPubkey).filter((p): p is string => Boolean(p)))];
-  }, [override]);
-  return { roots, isOverridden: override.length > 0, setOverride };
+    const list = source === 'account' ? published : source === 'device' ? override : DEFAULT_TRUST_ROOTS;
+    return [...new Set(list.map(toHexPubkey).filter((p): p is string => Boolean(p)))];
+  }, [source, published, override]);
+  return { roots, source, isOverridden: source !== 'default', setOverride, myList: mine.data, myListLoading: mine.isLoading };
 }
 
 export interface TrustState {
