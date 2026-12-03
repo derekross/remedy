@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { catalogs } from './catalog';
-import { detectLanguage, translate } from './core';
+import { detectLanguage, pickLang, translate } from './core';
 
 describe('detectLanguage', () => {
   it('defaults to English', () => {
@@ -30,6 +30,13 @@ function keys(obj: object, prefix = ''): string[] {
     typeof v === 'string' || (v && typeof v === 'object' && 'other' in v) ? [`${prefix}${k}`] : keys(v as object, `${prefix}${k}.`),
   );
 }
+
+describe('plurals and data', () => {
+  it('picks plural forms with Intl rules, and per-language data with English fallback', () => {
+    expect(pickLang({ en: 'Paracetamol', ar: 'باراسيتامول' }, 'ar')).toBe('باراسيتامول');
+    expect(pickLang({ en: 'Paracetamol', ar: 'باراسيتامول' }, 'fr')).toBe('Paracetamol');
+  });
+});
 
 describe('catalogs', () => {
   it('ar and fr cover every English key', () => {

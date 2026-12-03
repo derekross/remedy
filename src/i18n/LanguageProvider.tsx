@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DirectionProvider } from '@radix-ui/react-direction';
 
-import { detectLanguage, isLang, LANG_STORAGE_KEY, LANGUAGES, translate, type Key, type Lang, type Vars } from './core';
+import { detectLanguage, isLang, LANG_STORAGE_KEY, LANGUAGES, pickLang, translate, type Key, type Lang, type PerLanguage, type Vars } from './core';
 import { LanguageContext } from './context';
 
 function initialChoice(): Lang | 'auto' {
@@ -51,6 +51,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       choice,
       setLanguage,
       t: (key: Key, vars?: Vars) => translate(lang, key, vars),
+      pick: <T,>(values: PerLanguage<T>) => pickLang(values, lang),
       formatDate: (date: Date | number, opts?: Intl.DateTimeFormatOptions) =>
         new Intl.DateTimeFormat(LANGUAGES[lang].locale, opts).format(date),
       formatNumber: (n: number, opts?: Intl.NumberFormatOptions) => new Intl.NumberFormat(LANGUAGES[lang].locale, opts).format(n),

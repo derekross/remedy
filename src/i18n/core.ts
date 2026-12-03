@@ -39,6 +39,10 @@ function lookup(messages: Messages, key: string): Message | undefined {
   return undefined;
 }
 
+/** A value given per language in data (medicine names, areas): the current language's, else English. */
+export type PerLanguage<T = string> = { en: T } & Partial<Record<Lang, T>>;
+export const pickLang = <T,>(values: PerLanguage<T>, lang: Lang): T => values[lang] ?? values.en;
+
 /** Translate `key` into `lang`, falling back to English, then to the key itself. */
 export function translate(lang: Lang, key: Key, vars?: Vars): string {
   const msg = lookup(catalogs[lang] as unknown as Messages, key) ?? lookup(catalogs.en as unknown as Messages, key);
