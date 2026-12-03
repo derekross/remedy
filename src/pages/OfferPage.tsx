@@ -24,7 +24,7 @@ import { KIND_LISTING } from '@/lib/remedy/constants';
 import { offerTags } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
 import { preparePhoto, type PreparedPhoto } from '@/lib/remedy/photos';
-import { canUseWebcam } from '@/lib/remedy/webcam';
+import { canUseWebcam, hasLiveCamera } from '@/lib/remedy/webcam';
 import { watermarkPhoto } from '@/lib/remedy/watermark';
 import { nip19 } from 'nostr-tools';
 import { cn } from '@/lib/utils';
@@ -54,6 +54,9 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
   // Laptops: the tile opens the live camera (desktop browsers ignore `capture`
   // and would open a file picker). Phones: the tile opens the native camera.
   const [webcam] = useState(canUseWebcam);
+  // Phones: the tile opens the native camera; a small link offers the in-app
+  // live camera as a fallback (and for testing phone layouts in dev tools).
+  const [liveCamera] = useState(hasLiveCamera);
 
   const tileClass = cn(
     'relative flex w-full aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-md text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
@@ -93,10 +96,20 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
 
   if (!webcam) {
     return (
-      <label htmlFor={inputId} className={tileClass}>
-        {tile}
-        {input}
-      </label>
+      <div className="space-y-1.5">
+        <label htmlFor={inputId} className={tileClass}>
+          {tile}
+          {input}
+        </label>
+        {liveCamera && (
+          <>
+            <button type="button" onClick={() => setWebcamOpen(true)} className="flex w-full items-center justify-center rounded-md py-1 text-sm font-medium text-tint hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {t('offer.camera.useLive')}
+            </button>
+            <WebcamCapture open={webcamOpen} onOpenChange={setWebcamOpen} title={label} onCapture={onPick} />
+          </>
+        )}
+      </div>
     );
   }
 
