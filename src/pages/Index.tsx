@@ -1,34 +1,179 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
+import { Info, Plus } from 'lucide-react';
+
+import { RemedyLayout } from '@/components/remedy/RemedyLayout';
+import { ListingCard } from '@/components/remedy/ListingCard';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useMyNeeds } from '@/hooks/useMyNeeds';
+import { useNeeds, useOffers } from '@/hooks/useRemedyListings';
+import { AREAS } from '@/lib/remedy/areas';
+import { CHECKER_PUBKEYS } from '@/lib/remedy/constants';
+import type { Listing } from '@/lib/remedy/listings';
+import { SEED_CARDS } from '@/lib/remedy/medicineCards';
+
+const ALL = '__all__';
+const devMode = CHECKER_PUBKEYS.length === 0;
+
+function ListSkeleton() {
+  return (
+    <div className="space-y-3">
+      {[0, 1, 2].map((i) => (
+        <Card key={i}>
+          <CardContent className="p-4 space-y-3">
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-4 w-2/3" />
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function EmptyState({ children }: { children: React.ReactNode }) {
+  return (
+    <Card className="border-dashed">
+      <CardContent className="py-12 px-8 text-center">
+        <p className="text-muted-foreground max-w-sm mx-auto">{children}</p>
+      </CardContent>
+    </Card>
+  );
+}
 
 const Index = () => {
   useSeoMeta({
-    title: 'Remedy',
-    description:
-      'Find medicine in a crisis. Share what you have, find what you need, and see which pharmacists to trust. Built on Nostr, so no platform can delete it.',
+    title: 'Remedy: find medicine in a crisis',
+    description: 'Share full, unused medicine with people who need it. Approved by an AI checker, trusted through pharmacists, and impossible for a platform to delete.',
   });
 
+  const [ingredient, setIngredient] = useState(ALL);
+  const [area, setArea] = useState(ALL);
+  const offers = useOffers();
+  const needs = useNeeds();
+  const { needs: myNeeds } = useMyNeeds();
+
+  const filter = <T extends Listing>(items: T[] | undefined): T[] =>
+    (items ?? []).filter(
+      (l) => (ingredient === ALL || l.ingredient === ingredient) && (area === ALL || l.area === area),
+    );
+
+  // Production: only AI-approved offers are shown. Dev mode (no checker configured): show all, labelled.
+  const visibleOffers = useMemo(
+    () => (offers.data ?? []).filter((o) => devMode || o.approved),
+    [offers.data],
+  );
+
+  const myIngredients = useMemo(
+    () => new Set(myNeeds.filter((n) => n.status === 'active').map((n) => n.ingredient)),
+    [myNeeds],
+  );
+  const matches = visibleOffers.filter((o) => myIngredients.has(o.ingredient));
+
+  const shownOffers = filter(visibleOffers);
+  const shownNeeds = filter(needs.data);
+
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <main className="flex-1 flex items-center justify-center px-6">
-        <div className="text-center space-y-4 max-w-md">
-          <h1 className="text-5xl font-bold">
-            Remedy
-          </h1>
-          <p className="text-xl text-muted-foreground">
-            Find medicine in a crisis. Share what you have.
-          </p>
-          <p className="text-xl text-muted-foreground" lang="ar" dir="rtl">
-            اعثر على الدواء في الأزمات. شارك ما لديك.
-          </p>
-        </div>
-      </main>
-      <footer className="py-4 text-center text-sm text-muted-foreground space-y-1">
-        <p>Not medical advice. Ask a pharmacist.</p>
-        <p lang="ar" dir="rtl">
-          ليست نصيحة طبية. اسأل الصيدلي.
+    <RemedyLayout>
+      <section className="mb-6 space-y-2">
+        <h1 className="text-4xl font-bold tracking-tight">Find medicine nearby</h1>
+        <p className="text-lg text-muted-foreground">
+          Full, unused packages shared by neighbors and pharmacists. Matched by active ingredient, so brand names don't matter.
         </p>
-      </footer>
-    </div>
+        <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">
+          اعثر على الدواء في الأزمات. شارك ما لديك.
+        </p>
+        <div className="pt-2">
+          <Button asChild className="bg-teal-700 hover:bg-teal-800">
+            <Link to="/need">
+              <Plus className="size-4" aria-hidden /> I need a medicine
+            </Link>
+          </Button>
+        </div>
+      </section>
+
+      {devMode && (
+        <Alert className="mb-6">
+          <Info className="size-4" aria-hidden />
+          <AlertDescription>
+            Dev mode: the AI checker isn't connected (set <code>VITE_REMEDY_CHECKER_PUBKEYS</code>). Unapproved offers are shown and labelled; with a checker, Remedy hides them.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {matches.length > 0 && (
+        <section className="mb-8 space-y-3" aria-labelledby="matches-heading">
+          <h2 id="matches-heading" className="text-2xl font-semibold">Matches for your needs</h2>
+          {matches.map((o) => (
+            <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch />
+          ))}
+        </section>
+      )}
+
+      <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <Select value={ingredient} onValueChange={setIngredient}>
+          <SelectTrigger className="w-full" aria-label="Filter by medicine">
+            <SelectValue placeholder="All medicines" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All medicines</SelectItem>
+            {SEED_CARDS.map((c) => (
+              <SelectItem key={c.ingredient} value={c.ingredient}>
+                {c.nameEn} · {c.nameAr}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={area} onValueChange={setArea}>
+          <SelectTrigger className="w-full" aria-label="Filter by area">
+            <SelectValue placeholder="All areas" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All areas</SelectItem>
+            {AREAS.map((a) => (
+              <SelectItem key={a.name} value={a.name}>
+                {a.name}{a.nameAr ? ` · ${a.nameAr}` : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <Tabs defaultValue="offers">
+        <TabsList className="mb-4">
+          <TabsTrigger value="offers">Available ({shownOffers.length})</TabsTrigger>
+          <TabsTrigger value="needs">Needed ({shownNeeds.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="offers" className="space-y-3">
+          {offers.isLoading ? (
+            <ListSkeleton />
+          ) : shownOffers.length === 0 ? (
+            <EmptyState>No approved offers match yet. Offers appear here once the AI checker approves a sealed, unused package.</EmptyState>
+          ) : (
+            shownOffers.map((o) => (
+              <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch={myIngredients.has(o.ingredient)} />
+            ))
+          )}
+        </TabsContent>
+
+        <TabsContent value="needs" className="space-y-3">
+          {needs.isLoading ? (
+            <ListSkeleton />
+          ) : shownNeeds.length === 0 ? (
+            <EmptyState>No open requests match. Requests are posted without an account, showing only the medicine and a rough area.</EmptyState>
+          ) : (
+            shownNeeds.map((n) => <ListingCard key={n.coordinate} listing={n} />)
+          )}
+        </TabsContent>
+      </Tabs>
+    </RemedyLayout>
   );
 };
 
