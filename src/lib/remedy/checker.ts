@@ -1,5 +1,6 @@
 import { NIP98Client, type NostrEvent, type NostrSigner } from '@nostrify/nostrify';
 
+import type { AskRequest, BrainAnswer } from './brain';
 import { CHECKER_URL } from './constants';
 
 export interface ApprovedListing {
@@ -36,6 +37,11 @@ async function post<T>(signer: NostrSigner, path: string, body: unknown): Promis
 /** Send the front and seal photos to the AI checker. */
 export function checkPackage(signer: NostrSigner, photos: [string, string]): Promise<CheckResult> {
   return post<CheckResult>(signer, '/check', { photos });
+}
+
+/** Ask the brain. The checker refuses dose/diagnosis questions and only returns cited answers. */
+export function askBrain(signer: NostrSigner, request: AskRequest): Promise<BrainAnswer> {
+  return post<BrainAnswer>(signer, '/ask', request);
 }
 
 /** Ask the checker to sign its approval of the exact listing event. */

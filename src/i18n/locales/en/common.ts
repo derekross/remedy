@@ -8,6 +8,7 @@ const common = {
     share: 'Share',
     messages: 'Messages',
     trust: 'Trust',
+    brain: 'Brain',
     settings: 'Settings',
     settingsAtRisk: 'Settings: your key is not backed up',
     backUpKey: 'Back up your key',

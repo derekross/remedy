@@ -94,6 +94,30 @@ gift-wrapped) from the claimant's account to each trust root and step-1 verifier
 content `Registration number: <number>` plus a note. Older claims carried a public
 `license` tag; clients still read it for verifiers, but no longer write it.
 
+## Brain: pharmacist lessons (kind 30078)
+
+Short notes from pharmacists ("how to spot fake Panadol"). Replaceable; empty `content` withdraws the lesson.
+
+```json
+{
+  "kind": 30078,
+  "content": "Check the hologram strip on the side of the box…",
+  "tags": [
+    ["d", "medex:lesson:<random id>"],
+    ["title", "How to spot fake Panadol"],
+    ["t", "medex"],
+    ["t", "medex-lesson"],
+    ["L", "medex/ingredient"],
+    ["l", "paracetamol", "medex/ingredient"],
+    ["alt", "Remedy pharmacist lesson"]
+  ]
+}
+```
+
+Clients query `{"kinds":[30078],"authors":[<verified pharmacists>],"#t":["medex-lesson"]}` and use lessons only from pharmacists verified in the reader's own web of trust. The ingredient label is optional.
+
+**Ask the brain** is not an event: the app sends the question with its sources (medicine cards, trusted lessons, per-area offer counts with no pubkeys) to the checker's NIP-98-authenticated `/ask`. The checker refuses dose and diagnosis questions without calling a model, and returns an answer only if it cites the given sources as `[card:…]`, `[lesson:…]` or `[stock:…]`.
+
 ## Accounts and key backups (client only, nothing published)
 
 A visitor with no account gets a fresh key on first load, kept in the browser's
@@ -104,7 +128,6 @@ downloaded. Restore takes that file plus its password.
 ## Planned (not built yet)
 
 - Medicine cards: kind 30078, `d` = `medex:card:<ingredient>`
-- Lessons: kind 30078, `d` = `medex:lesson:<id>`
 
 ## Pharmacist trust (Attestations NIP)
 

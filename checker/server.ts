@@ -23,6 +23,8 @@ import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, typ
 
 import { SEED_CARDS, type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
 import { clientIp } from './net.ts';
+import { answerQuestion } from './brain.ts';
+import { validateAsk } from '../src/lib/remedy/brain.ts';
 
 // Secrets come from checker/.env only (not the app's root .env).
 const ENV_FILE = join(dirname(fileURLToPath(import.meta.url)), '.env');
@@ -35,6 +37,8 @@ const HOST = process.env.CHECKER_HOST ?? '127.0.0.1';
 const TRUST_PROXY = process.env.CHECKER_TRUST_PROXY === 'true';
 const AI_BASE_URL = (process.env.CHECKER_AI_BASE_URL ?? 'http://localhost:11434/v1').replace(/\/$/, '');
 const AI_MODEL = process.env.CHECKER_AI_MODEL ?? 'gemma3:12b';
+/** Model for Ask the brain (text only). Defaults to the vision model. */
+const TEXT_MODEL = process.env.CHECKER_TEXT_MODEL || AI_MODEL;
 const AI_KEY = process.env.CHECKER_AI_KEY ?? '';
 const MIN_CONFIDENCE = Number(process.env.CHECKER_MIN_CONFIDENCE ?? 0.7);
 const ALLOWED_ORIGINS = (process.env.CHECKER_ALLOWED_ORIGINS ?? '*').split(',').map((s) => s.trim());
@@ -153,6 +157,26 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
     opening_signs: Array.isArray(raw.opening_signs) ? raw.opening_signs.map(String) : [],
     confidence: typeof raw.confidence === 'number' ? raw.confidence : 0,
   };
+}
+
+async function askTextModel(system: string, user: string): Promise<string> {
+  const res = await fetch(`${AI_BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(AI_KEY ? { authorization: `Bearer ${AI_KEY}` } : {}) },
+    body: JSON.stringify({
+      model: TEXT_MODEL,
+      temperature: 0.1,
+      max_tokens: Math.min(MAX_TOKENS, 500),
+      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) {
+    console.error(`[ai] provider returned ${res.status}: ${(await res.text()).slice(0, 200).replace(/\s+/g, ' ')}`);
+    throw new Error('Text model error');
+  }
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  return data.choices?.[0]?.message?.content ?? '';
 }
 
 // ---------- approval rule (the rule lives here, not in the model) ----------
@@ -389,6 +413,16 @@ async function handleAttest(pubkey: string, body: Record<string, unknown>) {
   return [200, { attestation }] as const;
 }
 
+async function handleAsk(pubkey: string, ip: string, body: Record<string, unknown>) {
+  const ask = validateAsk(body);
+  if (typeof ask === 'string') return [400, { error: ask }] as const;
+  // Separate buckets from photo checks, same limits and the same daily AI cap.
+  rateLimit([`ask-pk:${pubkey}`, `ask-ip:${ip}`]);
+  const out = await answerQuestion(ask, askTextModel);
+  console.log(`[ask] ${pubkey.slice(0, 8)} ${out.status} ${out.citations.length} citations`);
+  return [200, out] as const;
+}
+
 const server = createServer(async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') return void res.writeHead(204).end();
@@ -396,11 +430,14 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/health') {
       return send(res, 200, { ok: true, checker: CHECKER_PUBKEY });
     }
-    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest')) {
+    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask')) {
       const raw = await readBody(req);
       const pubkey = verifyAuth(req, req.url, raw);
       const body = parseJson(raw);
-      const [status, out] = req.url === '/check' ? await handleCheck(pubkey, clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'], TRUST_PROXY), body) : await handleAttest(pubkey, body);
+      const ip = clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'], TRUST_PROXY);
+      const [status, out] = req.url === '/check' ? await handleCheck(pubkey, ip, body)
+        : req.url === '/ask' ? await handleAsk(pubkey, ip, body)
+        : await handleAttest(pubkey, body);
       return send(res, status, out);
     }
     send(res, 404, { error: 'Not found' });
