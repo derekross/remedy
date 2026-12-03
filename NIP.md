@@ -135,6 +135,13 @@ positive); a smaller invalid score = disputed (shown to verifiers only). A verif
 who is flagged stops counting. Roots with a pharmacist claim count as verified
 pharmacists. Clients show no badges until the trust walk has loaded (fail closed).
 
+**Choosing whom you trust.** Each user picks their own trust roots (NostrHub's
+"experts" pattern), kind 30078 by the user, `d` = `medex:trust-roots`, `["t","medex"]`.
+Public form: one `["p",<hex>]` per root, empty content. Private form: no `p` tags;
+content = NIP-44 encryption to oneself of a JSON array of hex pubkeys. An empty list
+means "use the default". Clients resolve roots as: the user's published list, else
+an on-device choice, else the app default (`VITE_REMEDY_TRUST_ROOTS`).
+
 **Reports.** Anyone can report an offer with NIP-56 kind 1984, signed by a
 fresh one-time key: `["e",<offer id>,"other"]`, `["p",<poster>,"other"]`,
 `["L","medex/report"]`, `["l",<reason>,"medex/report"]` (`counterfeit`, `expired`,

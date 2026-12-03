@@ -3,7 +3,7 @@ import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { APP_TAG, KIND_APP_DATA, KIND_ATTESTATION, KIND_ATTESTOR_RECOMMENDATION, KIND_PROFICIENCY } from './constants';
-import { addressOwner, deletedAddresses, hopWeights, latestStatements, recommendationD, recommendedBy, verdicts } from './trust';
+import { addressOwner, deletedAddresses, hopWeights, latestStatements, parseRootsList, recommendationD, recommendedBy, verdicts } from './trust';
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -124,6 +124,18 @@ describe('latestStatements', () => {
     expect(latestStatements([old, st(outsider, 'trust me', t)], new Set([v.pk])).get(v.pk)).toBe('I check in person.');
     expect(latestStatements([old, st(outsider, 'trust me', t)], new Set([v.pk])).has(outsider.pk)).toBe(false);
     expect(latestStatements([old, st(v, '', t)], new Set([v.pk])).has(v.pk)).toBe(false);
+  });
+});
+
+describe('parseRootsList', () => {
+  const a = 'a'.repeat(64);
+  const b = 'b'.repeat(64);
+  const list = (tags: string[][], content = '') =>
+    finalizeEvent({ kind: KIND_APP_DATA, tags: [['d', 'medex:trust-roots'], ...tags], content, created_at: now() }, person().sk) as NostrEvent;
+  it('reads public p tags and the decrypted private list, ignoring junk', () => {
+    expect(parseRootsList(list([['p', a], ['p', 'nope']]))).toEqual([a]);
+    expect(parseRootsList(list([], 'cipher'), JSON.stringify([b, 'x', 1]))).toEqual([b]);
+    expect(parseRootsList(list([['p', a]], 'cipher'), 'not json')).toEqual([a]);
   });
 });
 

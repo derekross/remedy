@@ -198,3 +198,20 @@ export function latestStatements(events: NostrEvent[], authors: Set<string>): Ma
   for (const [pk, e] of latest) if (e.content.trim()) out.set(pk, e.content.trim());
   return out;
 }
+
+/** d tag of a user's published trust-roots list (kind 30078). */
+export const TRUST_ROOTS_D = 'medex:trust-roots';
+
+/** Roots from a published list: public `p` tags, or a NIP-44 JSON array decrypted from content. */
+export function parseRootsList(event: NostrEvent, decrypted?: string): string[] {
+  const out: string[] = event.tags.filter(([n, v]) => n === 'p' && /^[0-9a-f]{64}$/.test(v ?? '')).map(([, v]) => v);
+  if (decrypted) {
+    try {
+      const arr = JSON.parse(decrypted) as unknown;
+      if (Array.isArray(arr)) for (const v of arr) if (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v)) out.push(v);
+    } catch {
+      // unreadable private list: ignore
+    }
+  }
+  return [...new Set(out)];
+}
