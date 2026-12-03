@@ -29,8 +29,18 @@ jobs:
           VITE_REMEDY_CHECKER_PUBKEYS: ${{ vars.VITE_REMEDY_CHECKER_PUBKEYS }}
           VITE_REMEDY_TRUST_ROOTS: ${{ vars.VITE_REMEDY_TRUST_ROOTS }}
         run: npm run build
-      - name: Build checker (one file, Node built-ins only)
-        run: npm run build:checker
+      - name: Package checker with its native image runtime
+        run: npm run package:checker
+      - name: Smoke test the exact packaged checker
+        run: |
+          CHECKER_PORT=18787 CHECKER_KEY_FILE="$RUNNER_TEMP/checker-smoke-key" node checker/dist/server.mjs &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            curl --fail --silent --show-error http://127.0.0.1:18787/health && exit 0
+            sleep 1
+          done
+          exit 1
 
       # Switches are load-bearing on nostr01 (see the deploy-nostr01 notes):
       # no -p + --omit-dir-times (webroot is root:deployers), --delete (hashed bundles),
@@ -49,14 +59,14 @@ jobs:
         uses: burnett01/rsync-deployments@v9
         with:
           switches: -rlt --omit-dir-times
-          path: checker/dist/server.mjs
+          path: checker/dist/
           remote_path: /opt/remedy-checker/
           remote_host: ${{ secrets.PROD_HOST }}
           remote_port: ${{ secrets.PROD_PORT }}
           remote_user: ${{ secrets.PROD_USER }}
           remote_key: ${{ secrets.PROD_SSH_KEY }}
       # Written last, as its own step: the path unit restarts the checker when it changes,
-      # so the restart never sees a half-copied server.mjs.
+      # so the restart never sees a half-copied server or native runtime.
       - name: Signal restart
         run: |
           mkdir -p signal && echo "${{ github.sha }}" > signal/.deployed

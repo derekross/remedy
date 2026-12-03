@@ -13,7 +13,10 @@ from PRs #21, #22, #23 and #24. Existing PR branches were not modified.
   18 files**, and the production Vite build/SPA fallback copy. On this Windows
   runner, the same script was executed with Git Bash as npm's script shell because
   the repository script uses Unix `cp`.
-- `npm run build:checker` passed, producing the Node ESM checker bundle.
+- `npm run package:checker` passed, producing the Node ESM bundle with Sharp external
+  and its locked production native runtime. The exact packaged server started locally
+  and returned a healthy `remedy-photo-v2` response. The pull-request workflow runs
+  the same package-and-health smoke test on Linux before deployment can use it.
 - Chromium smoke checks rendered Home and Share without console errors. Share showed
   all five photo inputs in English and Arabic/RTL, kept analysis disabled without a
   trusted checker, and had no horizontal overflow at the tested 1000px viewport.

@@ -19,8 +19,26 @@ nostr01 has no GPU, so the checker calls an OpenAI-compatible vision API. Its ke
 
 ## Every deploy
 
-Merging to `main` runs `.github/workflows/deploy.yml`: tests, builds the app and the single-file checker
-(`npm run build:checker`), rsyncs both, then touches `/opt/remedy-checker/.deployed`, which restarts the checker.
+Merging to `main` runs `.github/workflows/deploy.yml`: tests, builds the app, and packages the checker
+with its production Sharp/libvips runtime (`npm run package:checker`). The pull-request workflow also
+smoke-tests that exact packaged artifact on Linux. Deployment rsyncs the app, bundled server and runtime,
+then touches `/opt/remedy-checker/.deployed`, which restarts the checker only after all files arrive.
+Keep `checker/package.json` and its lockfile in sync with the root Sharp version.
+
+### Upgrading an existing checker to photo v2
+
+Before the v2 restart, edit `/etc/remedy-checker/checker.env` and set
+`CHECKER_MIN_CONFIDENCE=0.9` (or higher); the old `0.7` value is intentionally rejected.
+From this deploy folder, install the expanded request/timeout proxy configuration and reload it:
+
+```sh
+sudo install -o root -g root -m 0644 remedy-api.conf /etc/nginx/snippets/remedy-api.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+The packaged Sharp runtime arrives before the deploy signal restarts systemd. Check
+`journalctl -u remedy-checker -n 20` and `curl http://127.0.0.1:8787/health` afterward.
+Existing offers and boolean-only attestations require re-screening.
 
 ## Why it's safe
 

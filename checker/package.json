@@ -1,0 +1,9 @@
+{
+  "name": "remedy-checker-runtime",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Production native runtime for the bundled Remedy checker; keep Sharp in sync with the root package.",
+  "dependencies": {
+    "sharp": "0.35.6"
+  }
+}

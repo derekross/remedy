@@ -103,6 +103,10 @@ and local donation requirements.
 ## Operations
 
 - Node 24+, `npm ci`, then `npm run checker` loads `checker/.env` only.
+  `npm run package:checker` builds `checker/dist/server.mjs` with Sharp external and
+  installs its locked production native runtime under `checker/dist/node_modules`.
+  Deploy both together; keep `checker/package.json` synchronized with root Sharp.
+  Linux CI starts the packaged artifact and checks `/health` before deployment.
 - `CHECKER_PUBLIC_URL` must match the frontend checker URL exactly, including any
   reverse-proxy path prefix. Proxies must preserve `/check`, `/attest` and `/ask` routing.
 - Use an HTTPS vision endpoint, or loopback HTTP for local Ollama. API keys stay

@@ -42,7 +42,7 @@ fi
 
 say "=== Service user and folders ==="
 id remedy-checker >/dev/null 2>&1 || run useradd --system --no-create-home --shell /usr/sbin/nologin remedy-checker
-# GitHub Actions (user deploy, group deployers) writes server.mjs here; the service only reads it.
+# GitHub Actions (user deploy, group deployers) writes server.mjs and its production runtime here.
 run install -d -o root -g deployers -m 2775 "$APP_DIR"
 run install -d -o root -g remedy-checker -m 0750 "$ENV_DIR"
 if [ -f "$ENV_DIR/checker.env" ]; then
@@ -89,7 +89,7 @@ fi
 say ""
 say "Next:"
 say "  1. sudoedit $ENV_DIR/checker.env   (AI endpoint, model, key)"
-say "  2. Deploy server.mjs (GitHub Actions on merge to main, or copy it to $APP_DIR)"
+say "  2. Deploy server.mjs + node_modules (GitHub Actions, or copy the packaged dist to $APP_DIR)"
 say "  3. sudo systemctl restart remedy-checker && journalctl -u remedy-checker -n 20"
 say "     The journal prints the checker pubkey: set it as the VITE_REMEDY_CHECKER_PUBKEYS repo variable."
 say "Checker setup for $DOMAIN done."

@@ -20,3 +20,15 @@ jobs:
       - run: npm ci
       # Type check, lint, unit tests and production build (see package.json).
       - run: npm test
+      - name: Package checker with its native image runtime
+        run: npm run package:checker
+      - name: Smoke test the exact packaged checker on Linux
+        run: |
+          CHECKER_PORT=18787 CHECKER_KEY_FILE="$RUNNER_TEMP/checker-smoke-key" node checker/dist/server.mjs &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            curl --fail --silent --show-error http://127.0.0.1:18787/health && exit 0
+            sleep 1
+          done
+          exit 1
