@@ -25,8 +25,9 @@ export function BrokenSeal({ className }: { className?: string }) {
 }
 
 /**
- * The AI checker's answer as a grouped section: symbol, verdict in English and
- * Arabic, then whatever detail the page passes in under a hairline.
+ * The AI checker's answer as a grouped section: symbol, verdict (already translated
+ * by the page), then whatever detail the page passes in under a hairline.
+ * `titleAr` is optional and no longer passed: pages show one language at a time.
  */
 export function CheckResultPanel({
   approved,
@@ -38,7 +39,7 @@ export function CheckResultPanel({
 }: {
   approved: boolean;
   title: string;
-  titleAr: string;
+  titleAr?: string;
   subtitle?: ReactNode;
   children?: ReactNode;
   className?: string;
@@ -50,9 +51,11 @@ export function CheckResultPanel({
         <div className="min-w-0">
           <p className={cn('type-title-2', approved ? 'text-tint' : 'text-caution-ink')}>{title}</p>
           {subtitle && <p className="type-callout">{subtitle}</p>}
-          <p lang="ar" dir="rtl" className="mt-0.5 type-subhead text-muted-foreground">
-            {titleAr}
-          </p>
+          {titleAr && (
+            <p lang="ar" dir="rtl" className="mt-0.5 type-subhead text-muted-foreground">
+              {titleAr}
+            </p>
+          )}
         </div>
       </div>
       {children && <div className="hairline-t mx-4 space-y-3 py-4">{children}</div>}

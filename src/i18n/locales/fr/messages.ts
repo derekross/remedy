@@ -1,6 +1,62 @@
 import type { Translation } from '../../types';
 import type en from '../en/messages';
 
-const messages: Translation<typeof en> = {};
+const messages: Translation<typeof en> = {
+  seo: {
+    title: 'Messages · Remedy',
+    description: 'Conversations privées et chiffrées au sujet des médicaments.',
+  },
+  title: 'Messages',
+  intro: 'Conversations chiffrées sur vos besoins et vos offres. D’ici, vous pouvez passer sur WhatsApp, Signal ou Telegram.',
+  emptyNoIdentity: 'Aucune conversation pour l’instant. Publiez un besoin, partagez un médicament ou touchez « Contacter » sur une annonce.',
+  empty: 'Aucune conversation pour l’instant. Touchez « Contacter » sur une annonce pour en commencer une.',
+  conversation: 'Conversation',
+  you: 'Vous : ',
+  contactShared: '{app} partagé',
+  thread: {
+    back: 'Tous les messages',
+    broken: 'Le lien de cette conversation ne fonctionne pas.',
+    ownListing: 'C’est votre propre annonce. Les réponses des autres apparaissent dans Messages.',
+    thisMedicine: 'ce médicament',
+    request: 'Besoin',
+    offer: 'Offre',
+    talkingWith: {
+      seeker: 'conversation avec la personne qui le cherche',
+      helper: 'conversation avec la personne qui aide',
+      giver: 'conversation avec la personne qui le donne',
+      requester: 'conversation avec la personne qui le demande',
+      contact: 'conversation avec le contact',
+    },
+    closed: 'Clôturé',
+    markGiven: 'Marquer comme donné',
+    markedGiven: 'Marqué comme donné. Merci !',
+    received: 'Je l’ai reçu',
+    requestClosed: 'Besoin clôturé. Content que vous l’ayez trouvé.',
+    receivedCloseMine: 'Je l’ai reçu : clôturer mon besoin',
+    myRequestClosed: 'Votre besoin est clôturé.',
+    safety: 'Retrouvez-vous dans un lieu public ou en pharmacie. Vérifiez le scellé et la date d’expiration avant de prendre un médicament.',
+    messageLabel: 'Message',
+    placeholder: 'Écrire un message',
+    encrypted: 'Chiffré de bout en bout',
+    encryptedOneTime: 'Chiffré, depuis une identité à usage unique qui n’est pas liée à vous',
+    send: 'Envoyer',
+    notSent: 'Message non envoyé',
+    draftForNeed: 'Bonjour, j’ai du {name} à partager. Où pourrions-nous nous retrouver en sécurité ?',
+    draftForOffer: 'Bonjour, j’ai besoin de {name}. Est-ce encore disponible ?',
+    chatPrefill: 'Bonjour, c’est au sujet de {name} sur Remedy.',
+  },
+  contact: {
+    title: 'Continuer sur WhatsApp, Signal ou Telegram',
+    privacy: 'Seule cette personne le voit, dans cette conversation chiffrée. Ce n’est jamais ajouté à une annonce publique.',
+    app: 'Application',
+    inputLabel: 'Votre numéro ou nom d’utilisateur',
+    placeholderPhone: '+961 70 123 456',
+    placeholderPhoneOrUsername: '+961 70 123 456 ou @username',
+    invalid: 'Saisissez votre numéro international complet, avec + et l’indicatif du pays.',
+    share: 'Partager avec cette personne uniquement',
+    youShared: 'Vous avez partagé votre {app} :',
+    continueOn: 'Continuer sur {app}',
+  },
+};
 
 export default messages;

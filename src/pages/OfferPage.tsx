@@ -18,21 +18,35 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { useUploadFile } from '@/hooks/useUploadFile';
 import { AREAS, areaGeohash, findArea, nearestArea } from '@/lib/remedy/areas';
+import { useT, type Key } from '@/i18n';
 import { checkPackage, requestApproval, type CheckResult } from '@/lib/remedy/checker';
 import { KIND_LISTING } from '@/lib/remedy/constants';
 import { offerTags } from '@/lib/remedy/listings';
+import { findCard } from '@/lib/remedy/medicineCards';
 import { preparePhoto, type PreparedPhoto } from '@/lib/remedy/photos';
 import { cn } from '@/lib/utils';
 
 type Slot = 'front' | 'seal';
 
-const SLOTS: { id: Slot; label: string; hint: string }[] = [
-  { id: 'front', label: 'Front of the box', hint: 'Name, strength and expiry visible' },
-  { id: 'seal', label: 'Seal or opening flap', hint: 'Show that it has never been opened' },
+const SLOTS: { id: Slot; label: Key; hint: Key }[] = [
+  { id: 'front', label: 'offer.slots.front.label', hint: 'offer.slots.front.hint' },
+  { id: 'seal', label: 'offer.slots.seal.label', hint: 'offer.slots.seal.hint' },
 ];
 
+/** Dosage form from the checker ("tablet") in the current language; unknown forms stay as given. */
+function useFormLabel() {
+  const { t } = useT();
+  return (form: string) => {
+    const key = `offer.forms.${form.toLowerCase()}` as Key;
+    const label = t(key);
+    return label === key ? form : label;
+  };
+}
+
 function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; photo?: PreparedPhoto; onPick: (f: File) => void }) {
+  const { t } = useT();
   const inputId = `photo-${slot.id}`;
+  const label = t(slot.label);
   return (
     <label
       htmlFor={inputId}
@@ -43,9 +57,9 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
     >
       {photo ? (
         <>
-          <img src={photo.dataUrl} alt={slot.label} className="absolute inset-0 size-full object-cover" />
+          <img src={photo.dataUrl} alt={label} className="absolute inset-0 size-full object-cover" />
           <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-band px-3 py-1.5 text-sm font-semibold text-band-foreground">
-            {slot.label}
+            {label}
             <CheckCircle2 className="size-4" aria-hidden />
           </span>
         </>
@@ -54,8 +68,8 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
           <span className="flex size-14 items-center justify-center rounded-md bg-band text-band-foreground">
             <Camera className="size-7" aria-hidden />
           </span>
-          <span className="font-semibold">{slot.label}</span>
-          <span className="px-4 text-sm text-muted-foreground">{slot.hint}</span>
+          <span className="font-semibold">{label}</span>
+          <span className="px-4 text-sm text-muted-foreground">{t(slot.hint)}</span>
         </>
       )}
       <input
@@ -75,9 +89,11 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
 }
 
 const OfferPage = () => {
+  const { t, pick: pickLang } = useT();
+  const formLabel = useFormLabel();
   useSeoMeta({
-    title: 'Share medicine · Remedy',
-    description: 'Scan a full, unused package. The AI checker approves it before it is listed.',
+    title: t('offer.seo.title'),
+    description: t('offer.seo.description'),
   });
 
   const { user } = useCurrentUser();
@@ -99,7 +115,7 @@ const OfferPage = () => {
       setPhotos((p) => ({ ...p, [slot]: prepared }));
       setResult(null);
     } catch {
-      toast({ title: 'Couldn’t read that photo', description: 'Try taking it again.', variant: 'destructive' });
+      toast({ title: t('offer.toast.photoError'), description: t('offer.toast.photoErrorHelp'), variant: 'destructive' });
     }
   };
 
@@ -114,7 +130,7 @@ const OfferPage = () => {
     try {
       setResult(await checkPackage(user.signer, [photos.front.dataUrl, photos.seal.dataUrl]));
     } catch (err) {
-      toast({ title: 'AI checker unavailable', description: (err as Error).message, variant: 'destructive' });
+      toast({ title: t('offer.toast.checkerUnavailable'), description: (err as Error).message, variant: 'destructive' });
     } finally {
       setChecking(false);
     }
@@ -123,7 +139,7 @@ const OfferPage = () => {
   const useMyLocation = () => {
     navigator.geolocation?.getCurrentPosition(
       (pos) => setAreaName(nearestArea(pos.coords.latitude, pos.coords.longitude).name),
-      () => toast({ title: 'Couldn’t get your location', description: 'Pick your area from the list instead.' }),
+      () => toast({ title: t('offer.toast.locationError'), description: t('offer.toast.locationErrorHelp') }),
       { enableHighAccuracy: false, timeout: 10000 },
     );
   };
@@ -156,10 +172,10 @@ const OfferPage = () => {
       await nostr.event(event, { signal: AbortSignal.timeout(8000) });
       await nostr.event(attestation, { signal: AbortSignal.timeout(8000) });
       await queryClient.invalidateQueries({ queryKey: ['remedy', 'offers'] });
-      toast({ title: 'Listed', description: 'People who need this medicine nearby can now find it.' });
+      toast({ title: t('offer.toast.listed'), description: t('offer.toast.listedHelp') });
       navigate('/');
     } catch (err) {
-      toast({ title: 'Couldn’t list it', description: (err as Error).message, variant: 'destructive' });
+      toast({ title: t('offer.toast.listError'), description: (err as Error).message, variant: 'destructive' });
     } finally {
       setPublishing(false);
     }
@@ -167,15 +183,13 @@ const OfferPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title="Share medicine" titleAr="شارك دواء">
-        <p className="text-lg text-muted-foreground">
-          Only full, unused packages. Take two photos; the AI checker reads the box and approves it before it's listed.
-        </p>
+      <PageHeader title={t('offer.title')}>
+        <p className="text-lg text-muted-foreground">{t('offer.intro')}</p>
       </PageHeader>
 
       {!user ? (
         <EmptyState action={<LoginArea className="max-w-60" />}>
-          Sharing medicine uses your Remedy identity, so neighbors and pharmacists can build trust in you over time. No email or ID needed.
+          {t('offer.signIn')}
         </EmptyState>
       ) : (
         <Card className="border-ink">
@@ -185,9 +199,7 @@ const OfferPage = () => {
                 <PhotoSlot key={s.id} slot={s} photo={photos[s.id]} onPick={(f) => pick(s.id, f)} />
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">
-              Photos are stripped of location data on your phone. The AI checker doesn't keep them; only the front photo is published with an approved listing.
-            </p>
+            <p className="text-sm text-muted-foreground">{t('offer.photoPrivacy')}</p>
 
             {!result && (
               <Button
@@ -197,60 +209,70 @@ const OfferPage = () => {
                 size="lg"
               >
                 {checking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ShieldCheck className="size-4" aria-hidden />}
-                {checking ? 'Checking the package…' : 'Check package'}
+                {checking ? t('offer.checking') : t('offer.check')}
               </Button>
             )}
 
             {result && !result.approved && (
-              <CheckResultPanel approved={false} title="Not approved" subtitle={result.reason} titleAr="غير مقبول">
-                <p>Only full packs that have never been opened can be shared. If yours is sealed, retake the photos in daylight with the seal facing the camera.</p>
+              <CheckResultPanel
+                approved={false}
+                title={t('offer.rejected.title')}
+                subtitle={
+                  <>
+                    <span className="block text-sm font-normal">{t('offer.rejected.reasonHeading')}</span>
+                    {/* The checker service writes its reason in English: shown as-is. */}
+                    <span lang="en" dir="auto">{result.reason}</span>
+                  </>
+                }
+              >
+                <p>{t('offer.rejected.help')}</p>
                 <Button variant="outline" onClick={reset} className="bg-card">
-                  <RotateCcw className="size-4" aria-hidden /> Retake photos
+                  <RotateCcw className="size-4" aria-hidden /> {t('offer.rejected.retake')}
                 </Button>
               </CheckResultPanel>
             )}
 
             {result?.approved && (
               <div className="space-y-6">
-                <CheckResultPanel approved title="AI approved" titleAr="وافق عليه الفحص الآلي">
+                <CheckResultPanel approved title={t('offer.approved.title')}>
                   <p className="text-xl font-bold">
-                    {result.listing.nameEn} {result.listing.strength}{' '}
-                    <span className="font-light capitalize">{result.listing.form}</span>
+                    {pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: (findCard(result.listing.ingredient) as { nameFr?: string } | undefined)?.nameFr })}{' '}
+                    <span dir="ltr">{result.listing.strength}</span>{' '}
+                    <span className="font-light capitalize">{formLabel(result.listing.form)}</span>
                   </p>
-                  <p lang="ar" dir="rtl">{result.listing.nameAr}</p>
                   <p className="text-sm">
-                    Sealed, unused · Exp. {result.listing.expiry}
-                    {result.listing.brand && <> · Box: {result.listing.brand}</>}
+                    {t('offer.approved.sealed')} · {t('offer.approved.expiry', { date: result.listing.expiry })}
+                    {result.listing.brand && <> · {t('offer.approved.box', { brand: result.listing.brand })}</>}
                   </p>
                 </CheckResultPanel>
 
                 <div className="space-y-2">
-                  <Label htmlFor="offer-area">Your area</Label>
+                  <Label htmlFor="offer-area">{t('offer.area.label')}</Label>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <Select value={areaName} onValueChange={setAreaName}>
-                      <SelectTrigger id="offer-area" className="w-full sm:flex-1"><SelectValue placeholder="Choose your area" /></SelectTrigger>
+                      <SelectTrigger id="offer-area" className="w-full sm:flex-1"><SelectValue placeholder={t('offer.area.placeholder')} /></SelectTrigger>
                       <SelectContent>
                         {AREAS.map((a) => (
                           <SelectItem key={a.name} value={a.name}>
-                            {a.name}{a.nameAr ? ` · ${a.nameAr}` : ''}
+                            {pickLang({ en: a.name, ar: a.nameAr })}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                     <Button type="button" variant="outline" onClick={useMyLocation}>
-                      <LocateFixed className="size-4" aria-hidden /> Use my approximate area
+                      <LocateFixed className="size-4" aria-hidden /> {t('offer.area.useLocation')}
                     </Button>
                   </div>
-                  <p className="text-sm text-muted-foreground">Only the area is public. Exact place and time are agreed in a private message.</p>
+                  <p className="text-sm text-muted-foreground">{t('offer.area.help')}</p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Button onClick={publish} disabled={!areaName || publishing} className="sm:flex-1" size="lg">
                     {publishing && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                    List it
+                    {t('offer.list')}
                   </Button>
                   <Button variant="outline" size="lg" onClick={reset}>
-                    <RotateCcw className="size-4" aria-hidden /> Start over
+                    <RotateCcw className="size-4" aria-hidden /> {t('offer.startOver')}
                   </Button>
                 </div>
               </div>
