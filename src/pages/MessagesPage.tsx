@@ -21,6 +21,7 @@ import { useConversations, useIdentities, useSendMessage } from '@/hooks/useMess
 import { useMyNeeds } from '@/hooks/useMyNeeds';
 import { useCloseOffer, useListing } from '@/hooks/useRemedyListings';
 import { useToast } from '@/hooks/useToast';
+import { useT, type Key } from '@/i18n';
 import {
   CONTACT_CHANNELS,
   channelLabel,
@@ -30,30 +31,44 @@ import {
   type ContactChannel,
   type ContactDetail,
 } from '@/lib/remedy/contactLinks';
+import { findArea } from '@/lib/remedy/areas';
 import type { Listing } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
 import { parseCoordinate, type Conversation, type Message } from '@/lib/remedy/messages';
 
-function timeLabel(ts: number): string {
-  return new Date(ts * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const TIME_FORMAT: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+
+function useTimeLabel() {
+  const { formatDate } = useT();
+  return (ts: number) => formatDate(ts * 1000, TIME_FORMAT);
 }
 
 function threadHref(coordinate: string, peer: string) {
   return `/messages?${new URLSearchParams({ listing: coordinate, peer })}`;
 }
 
-function listingName(listing: Listing): string {
-  const card = findCard(listing.ingredient);
-  return [card?.nameEn ?? listing.ingredient, listing.strength, listing.form].filter(Boolean).join(' ');
+/** "Paracetamol 500 mg tablet" in the current language: medicine name via pick(), form via offer.forms. */
+function useListingName() {
+  const { t, pick } = useT();
+  return (listing: Listing): string => {
+    const card = findCard(listing.ingredient);
+    const medicine = card
+      ? pick({ en: card.nameEn, ar: card.nameAr, fr: (card as { nameFr?: string }).nameFr })
+      : listing.ingredient;
+    const formKey = listing.form && (`offer.forms.${listing.form.toLowerCase()}` as Key);
+    const form = formKey && t(formKey) !== formKey ? t(formKey) : listing.form;
+    return [medicine, listing.strength, form].filter(Boolean).join(' ');
+  };
 }
 
 /** "Continue on WhatsApp" card for a contact detail shared inside the conversation. */
 function ContactCard({ contact, fromMe, prefill }: { contact: ContactDetail; fromMe: boolean; prefill: string }) {
+  const { t } = useT();
   const label = channelLabel(contact.channel);
   if (fromMe) {
     return (
       <p className="text-sm opacity-90">
-        You shared your {label}: <span dir="ltr">{displayContact(contact)}</span>
+        {t('messages.contact.youShared', { app: label })} <span dir="ltr">{displayContact(contact)}</span>
       </p>
     );
   }
@@ -64,7 +79,7 @@ function ContactCard({ contact, fromMe, prefill }: { contact: ContactDetail; fro
       </p>
       <Button asChild size="sm" className="bg-green-700 hover:bg-green-800 text-white">
         <a href={contactUrl(contact, contact.channel === 'whatsapp' ? prefill : undefined)} target="_blank" rel="noopener noreferrer">
-          <ExternalLink className="size-4" aria-hidden /> Continue on {label}
+          <ExternalLink className="size-4" aria-hidden /> {t('messages.contact.continueOn', { app: label })}
         </a>
       </Button>
     </div>
@@ -72,6 +87,7 @@ function ContactCard({ contact, fromMe, prefill }: { contact: ContactDetail; fro
 }
 
 function MessageBubble({ message, prefill }: { message: Message; prefill: string }) {
+  const timeLabel = useTimeLabel();
   return (
     <div className={message.fromMe ? 'flex justify-end' : 'flex justify-start'}>
       <div
@@ -103,26 +119,25 @@ function ShareContact({ onShare, pending }: { onShare: (c: ContactDetail) => voi
   const [input, setInput] = useState(saved.input);
   const parsed = parseContactInput(channel, input);
   const meta = CONTACT_CHANNELS.find((c) => c.id === channel);
+  const { t } = useT();
 
   return (
     <div className="rounded-xl border p-3 space-y-3">
       <div>
         <p className="font-medium flex items-center gap-2">
-          <Phone className="size-4 text-band-ink" aria-hidden /> Continue on WhatsApp, Signal or Telegram
+          <Phone className="size-4 text-band-ink" aria-hidden /> {t('messages.contact.title')}
         </p>
-        <p className="text-sm text-muted-foreground">
-          Only this person sees it, inside this encrypted conversation. It is never added to a public listing.
-        </p>
+        <p className="text-sm text-muted-foreground">{t('messages.contact.privacy')}</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-2">
         <Select value={channel} onValueChange={(v) => setChannel(v as ContactChannel)}>
-          <SelectTrigger aria-label="App">
+          <SelectTrigger aria-label={t('messages.contact.app')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {CONTACT_CHANNELS.map((c) => (
               <SelectItem key={c.id} value={c.id}>
-                {c.label} · {c.labelAr}
+                {c.label}
               </SelectItem>
             ))}
           </SelectContent>
@@ -130,15 +145,15 @@ function ShareContact({ onShare, pending }: { onShare: (c: ContactDetail) => voi
         <Input
           dir="ltr"
           inputMode={channel === 'telegram' ? 'text' : 'tel'}
-          placeholder={meta?.placeholder}
+          placeholder={meta && t(meta.placeholder)}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          aria-label="Your number or username"
+          aria-label={t('messages.contact.inputLabel')}
           aria-invalid={input !== '' && !parsed}
         />
       </div>
       {input !== '' && !parsed && (
-        <p className="text-sm text-destructive">Use your full international number, starting with + and the country code.</p>
+        <p className="text-sm text-destructive">{t('messages.contact.invalid')}</p>
       )}
       <Button
         variant="outline"
@@ -149,13 +164,19 @@ function ShareContact({ onShare, pending }: { onShare: (c: ContactDetail) => voi
           onShare(parsed);
         }}
       >
-        <Lock className="size-4" aria-hidden /> Share with this person only
+        <Lock className="size-4" aria-hidden /> {t('messages.contact.share')}
       </Button>
     </div>
   );
 }
 
 function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
+  const { t, pick } = useT();
+  const listingName = useListingName();
+  const areaName = (name: string) => {
+    const area = findArea(name);
+    return area ? pick({ en: area.name, ar: area.nameAr }) : name;
+  };
   const { toast } = useToast();
   const { user } = useCurrentUser();
   const identities = useIdentities();
@@ -174,31 +195,31 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
   const from = identities.find((i) => i.pubkey === me);
   const l = listing.data;
 
-  if (!coord) return <Alert><AlertDescription>This conversation link is broken.</AlertDescription></Alert>;
+  if (!coord) return <Alert><AlertDescription>{t('messages.thread.broken')}</AlertDescription></Alert>;
   if (iOwnListing && peer === coord.pubkey) {
-    return <Alert><AlertDescription>This is your own listing. Replies from others show up under Messages.</AlertDescription></Alert>;
+    return <Alert><AlertDescription>{t('messages.thread.ownListing')}</AlertDescription></Alert>;
   }
   // Only the listing's author or someone talking to its author belongs here.
   if (!iOwnListing && peer !== coord.pubkey) {
-    return <Alert><AlertDescription>This conversation link is broken.</AlertDescription></Alert>;
+    return <Alert><AlertDescription>{t('messages.thread.broken')}</AlertDescription></Alert>;
   }
 
-  const name = l ? listingName(l) : conversation?.subject ?? 'this medicine';
+  const name = l ? listingName(l) : conversation?.subject ?? t('messages.thread.thisMedicine');
   const subject = l?.title ?? conversation?.subject ?? name;
   const defaultText =
     l?.type === 'need'
-      ? `Hi, I have ${name} to share. Where would be a safe place to meet?`
-      : `Hi, I need ${name}. Is it still available?`;
+      ? t('messages.thread.draftForNeed', { name })
+      : t('messages.thread.draftForOffer', { name });
   const draft = text ?? (conversation ? '' : defaultText);
-  const prefill = `Hi, it's about ${name} on Remedy.`;
-  const peerRole = l ? (iOwnListing ? (l.type === 'offer' ? 'Seeker' : 'Helper') : l.type === 'offer' ? 'Giver' : 'Requester') : 'Contact';
+  const prefill = t('messages.thread.chatPrefill', { name });
+  const peerRole = l ? (iOwnListing ? (l.type === 'offer' ? 'seeker' : 'helper') : l.type === 'offer' ? 'giver' : 'requester') : 'contact';
 
   const doSend = (body: string, contact?: ContactDetail) =>
     send.mutate(
       { from, useAccount: !!user && l?.type === 'need', peer, coordinate, subject, text: body, contact },
       {
         onSuccess: () => setText(''),
-        onError: (e) => toast({ title: 'Message not sent', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }),
+        onError: (e) => toast({ title: t('messages.thread.notSent'), description: e instanceof Error ? e.message : String(e), variant: 'destructive' }),
       },
     );
 
@@ -211,9 +232,9 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
 
   return (
     <div className="space-y-4">
-      <Button asChild variant="ghost" size="sm" className="-ml-2">
+      <Button asChild variant="ghost" size="sm" className="-ms-2">
         <Link to="/messages">
-          <ArrowLeft className="size-4" aria-hidden /> All messages
+          <ArrowLeft className="size-4 rtl:rotate-180" aria-hidden /> {t('messages.thread.back')}
         </Link>
       </Button>
 
@@ -223,11 +244,11 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
             <div className="min-w-0">
               <CardTitle className="text-xl">{listing.isLoading ? <Skeleton className="h-6 w-48" /> : name}</CardTitle>
               <p className="text-sm text-muted-foreground">
-                {l?.type === 'need' ? 'Request' : 'Offer'}
-                {l?.area && ` · ${l.area}`} · talking with the {peerRole.toLowerCase()}
+                {l?.type === 'need' ? t('messages.thread.request') : t('messages.thread.offer')}
+                {l?.area && ` · ${areaName(l.area)}`} · {t(`messages.thread.talkingWith.${peerRole}`)}
               </p>
             </div>
-            {closed && <Badge variant="secondary">Closed</Badge>}
+            {closed && <Badge variant="secondary">{t('messages.thread.closed')}</Badge>}
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -237,19 +258,19 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
                 <Button
                   className="w-full"
                   disabled={closeOffer.isPending}
-                  onClick={() => closeOffer.mutate(l, { onSuccess: () => toast({ title: 'Marked as given. Thank you!' }) })}
+                  onClick={() => closeOffer.mutate(l, { onSuccess: () => toast({ title: t('messages.thread.markedGiven') }) })}
                 >
                   {closeOffer.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}
-                  Mark as given · تم التسليم
+                  {t('messages.thread.markGiven')}
                 </Button>
               )}
               {ownNeed && (
                 <Button
                   className="w-full"
                   disabled={closeNeed.isPending}
-                  onClick={() => closeNeed.mutate(ownNeed.d, { onSuccess: () => toast({ title: 'Request closed. Glad you found it.' }) })}
+                  onClick={() => closeNeed.mutate(ownNeed.d, { onSuccess: () => toast({ title: t('messages.thread.requestClosed') }) })}
                 >
-                  <Check className="size-4" aria-hidden /> I received it · استلمته
+                  <Check className="size-4" aria-hidden /> {t('messages.thread.received')}
                 </Button>
               )}
             </>
@@ -259,14 +280,14 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
               variant="outline"
               className="w-full"
               disabled={closeNeed.isPending}
-              onClick={() => closeNeed.mutate(myMatchingNeed.d, { onSuccess: () => toast({ title: 'Your request is closed.' }) })}
+              onClick={() => closeNeed.mutate(myMatchingNeed.d, { onSuccess: () => toast({ title: t('messages.thread.myRequestClosed') }) })}
             >
-              <Check className="size-4" aria-hidden /> I received it: close my request
+              <Check className="size-4" aria-hidden /> {t('messages.thread.receivedCloseMine')}
             </Button>
           )}
           <p className="text-sm text-muted-foreground flex gap-2">
             <ShieldCheck className="size-4 shrink-0 mt-0.5 text-band-ink" aria-hidden />
-            Meet somewhere public or at a pharmacy. Check the seal and expiry date before taking any medicine.
+            {t('messages.thread.safety')}
           </p>
         </CardContent>
       </Card>
@@ -282,26 +303,26 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
       {!closed && (
         <Card>
           <CardContent className="p-4 space-y-3">
-            <Label htmlFor="message" className="sr-only">Message</Label>
+            <Label htmlFor="message" className="sr-only">{t('messages.thread.messageLabel')}</Label>
             <Textarea
               id="message"
               dir="auto"
               rows={3}
               value={draft}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Write a message"
+              placeholder={t('messages.thread.placeholder')}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground flex items-center gap-1">
                 <Lock className="size-3" aria-hidden />
-                {from || (!!user && l?.type === 'need') ? 'End-to-end encrypted' : 'Encrypted, from a one-time identity not linked to you'}
+                {from || (!!user && l?.type === 'need') ? t('messages.thread.encrypted') : t('messages.thread.encryptedOneTime')}
               </p>
               <Button
                 disabled={!draft.trim() || send.isPending}
                 onClick={() => doSend(draft.trim())}
               >
                 {send.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />}
-                Send · إرسال
+                {t('messages.thread.send')}
               </Button>
             </div>
             {conversation && (
@@ -318,6 +339,8 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
 }
 
 function ConversationRow({ conversation }: { conversation: Conversation }) {
+  const { t } = useT();
+  const timeLabel = useTimeLabel();
   const last = conversation.messages[conversation.messages.length - 1];
   if (!conversation.coordinate) return null;
   return (
@@ -326,13 +349,13 @@ function ConversationRow({ conversation }: { conversation: Conversation }) {
       className="block rounded-xl border p-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <p className="font-medium truncate">{conversation.subject ?? 'Conversation'}</p>
+        <p className="font-medium truncate">{conversation.subject ?? t('messages.conversation')}</p>
         <span className="text-xs text-muted-foreground shrink-0">{timeLabel(conversation.lastAt)}</span>
       </div>
       {last && (
         <p dir="auto" className="text-sm text-muted-foreground truncate">
-          {last.fromMe ? 'You: ' : ''}
-          {last.contact ? `${channelLabel(last.contact.channel)} shared` : last.text}
+          {last.fromMe ? t('messages.you') : ''}
+          {last.contact ? t('messages.contactShared', { app: channelLabel(last.contact.channel) }) : last.text}
         </p>
       )}
     </Link>
@@ -340,7 +363,8 @@ function ConversationRow({ conversation }: { conversation: Conversation }) {
 }
 
 const MessagesPage = () => {
-  useSeoMeta({ title: 'Messages · Remedy', description: 'Private, encrypted conversations about medicine.' });
+  const { t } = useT();
+  useSeoMeta({ title: t('messages.seo.title'), description: t('messages.seo.description') });
   const [params] = useSearchParams();
   const listing = params.get('listing');
   const peer = params.get('peer');
@@ -353,17 +377,15 @@ const MessagesPage = () => {
         <Thread coordinate={listing} peer={peer} />
       ) : (
         <section className="space-y-4">
-          <PageHeader title="Messages" titleAr="الرسائل" className="mb-0">
-            <p className="text-muted-foreground">
-              Encrypted conversations about your requests and offers. From here you can move to WhatsApp, Signal or Telegram.
-            </p>
+          <PageHeader title={t('messages.title')} className="mb-0">
+            <p className="text-muted-foreground">{t('messages.intro')}</p>
           </PageHeader>
           {identities.length === 0 ? (
-            <EmptyState>No conversations yet. Post a request, share a medicine, or tap “Contact” on a listing.</EmptyState>
+            <EmptyState>{t('messages.emptyNoIdentity')}</EmptyState>
           ) : conversations.isLoading ? (
             <Skeleton className="h-20 w-full" />
           ) : (conversations.data ?? []).length === 0 ? (
-            <EmptyState>No conversations yet. Tap “Contact” on a listing to start one.</EmptyState>
+            <EmptyState>{t('messages.empty')}</EmptyState>
           ) : (
             <div className="space-y-2">
               {(conversations.data ?? []).map((c) => (

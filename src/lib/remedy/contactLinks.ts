@@ -7,6 +7,8 @@
  * validated value: a received string is never used as a URL directly.
  */
 
+import type { Key } from '@/i18n';
+
 export type ContactChannel = 'whatsapp' | 'signal' | 'telegram';
 
 export interface ContactDetail {
@@ -15,10 +17,11 @@ export interface ContactDetail {
   value: string;
 }
 
-export const CONTACT_CHANNELS: { id: ContactChannel; label: string; labelAr: string; placeholder: string }[] = [
-  { id: 'whatsapp', label: 'WhatsApp', labelAr: 'واتساب', placeholder: '+961 70 123 456' },
-  { id: 'signal', label: 'Signal', labelAr: 'سيغنال', placeholder: '+961 70 123 456' },
-  { id: 'telegram', label: 'Telegram', labelAr: 'تيليغرام', placeholder: '+961 70 123 456 or @username' },
+/** `label` is the app's own name, shown as-is in every language; the placeholder is shown with t(). */
+export const CONTACT_CHANNELS: { id: ContactChannel; label: string; placeholder: Key }[] = [
+  { id: 'whatsapp', label: 'WhatsApp', placeholder: 'messages.contact.placeholderPhone' },
+  { id: 'signal', label: 'Signal', placeholder: 'messages.contact.placeholderPhone' },
+  { id: 'telegram', label: 'Telegram', placeholder: 'messages.contact.placeholderPhoneOrUsername' },
 ];
 
 /** International number → digits with country code, or undefined if it isn't one. */

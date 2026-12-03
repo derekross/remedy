@@ -1,6 +1,62 @@
 import type { Translation } from '../../types';
 import type en from '../en/messages';
 
-const messages: Translation<typeof en> = {};
+const messages: Translation<typeof en> = {
+  seo: {
+    title: 'الرسائل · Remedy',
+    description: 'محادثات خاصة ومشفّرة حول الأدوية.',
+  },
+  title: 'الرسائل',
+  intro: 'محادثات مشفّرة حول طلباتك وعروضك. من هنا يمكنك الانتقال إلى WhatsApp أو Signal أو Telegram.',
+  emptyNoIdentity: 'لا توجد محادثات بعد. انشر طلبًا، أو شارك دواء، أو اضغط «تواصل» على أحد العروض.',
+  empty: 'لا توجد محادثات بعد. اضغط «تواصل» على أحد العروض لبدء محادثة.',
+  conversation: 'محادثة',
+  you: 'أنت: ',
+  contactShared: 'تمت مشاركة {app}',
+  thread: {
+    back: 'كل الرسائل',
+    broken: 'رابط هذه المحادثة لا يعمل.',
+    ownListing: 'هذا عرضك أنت. تظهر ردود الآخرين في الرسائل.',
+    thisMedicine: 'هذا الدواء',
+    request: 'طلب',
+    offer: 'عرض',
+    talkingWith: {
+      seeker: 'تتحدث مع من يبحث عن الدواء',
+      helper: 'تتحدث مع من يقدّم المساعدة',
+      giver: 'تتحدث مع صاحب العرض',
+      requester: 'تتحدث مع صاحب الطلب',
+      contact: 'تتحدث مع جهة الاتصال',
+    },
+    closed: 'مغلق',
+    markGiven: 'تم التسليم',
+    markedGiven: 'تم التسليم. شكرًا لك!',
+    received: 'استلمته',
+    requestClosed: 'تم إغلاق الطلب. يسعدنا أنك وجدته.',
+    receivedCloseMine: 'استلمته: أغلق طلبي',
+    myRequestClosed: 'تم إغلاق طلبك.',
+    safety: 'التقيا في مكان عام أو في صيدلية. تحقق من الختم وتاريخ الانتهاء قبل تناول أي دواء.',
+    messageLabel: 'الرسالة',
+    placeholder: 'اكتب رسالة',
+    encrypted: 'مشفّرة بين الطرفين',
+    encryptedOneTime: 'مشفّرة، من هوية لمرة واحدة غير مرتبطة بك',
+    send: 'إرسال',
+    notSent: 'لم تُرسل الرسالة',
+    draftForNeed: 'مرحبًا، لدي {name} للمشاركة. أين يمكن أن نلتقي بأمان؟',
+    draftForOffer: 'مرحبًا، أحتاج {name}. هل ما زال متوفرًا؟',
+    chatPrefill: 'مرحبًا، بخصوص {name} على Remedy.',
+  },
+  contact: {
+    title: 'تابع على WhatsApp أو Signal أو Telegram',
+    privacy: 'هذا الشخص فقط يراه، داخل هذه المحادثة المشفّرة. لا يُضاف أبدًا إلى عرض عام.',
+    app: 'التطبيق',
+    inputLabel: 'رقمك أو اسم المستخدم',
+    placeholderPhone: '+961 70 123 456',
+    placeholderPhoneOrUsername: '+961 70 123 456 أو ‎@username',
+    invalid: 'اكتب رقمك الدولي كاملًا، يبدأ بـ + ورمز البلد.',
+    share: 'شارك مع هذا الشخص فقط',
+    youShared: 'شاركت حسابك على {app}:',
+    continueOn: 'تابع على {app}',
+  },
+};
 
 export default messages;

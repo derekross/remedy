@@ -27,8 +27,9 @@ export function BrokenSeal({ className }: { className?: string }) {
 }
 
 /**
- * The AI checker's answer, printed as a panel: seal, verdict in English and Arabic,
- * then whatever detail the page passes in.
+ * The AI checker's answer, printed as a panel: seal, verdict (already translated
+ * by the page), then whatever detail the page passes in. `titleAr` is optional and
+ * no longer passed: pages show one language at a time.
  */
 export function CheckResultPanel({
   approved,
@@ -40,7 +41,7 @@ export function CheckResultPanel({
 }: {
   approved: boolean;
   title: string;
-  titleAr: string;
+  titleAr?: string;
   subtitle?: ReactNode;
   children?: ReactNode;
   className?: string;
@@ -55,9 +56,11 @@ export function CheckResultPanel({
         <div className="min-w-0">
           <p className="text-2xl font-bold leading-tight">{title}</p>
           {subtitle && <p className="text-lg font-medium leading-snug">{subtitle}</p>}
-          <p lang="ar" dir="rtl" className="mt-1 text-base">
-            {titleAr}
-          </p>
+          {titleAr && (
+            <p lang="ar" dir="rtl" className="mt-1 text-base">
+              {titleAr}
+            </p>
+          )}
         </div>
       </div>
       {children && (
