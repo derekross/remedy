@@ -21,47 +21,34 @@ import { useKeyBackup } from '@/hooks/useKeyBackup';
 import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { useSaveProfile } from '@/hooks/useSaveProfile';
 import { useToast } from '@/hooks/useToast';
+import { useT, type Key } from '@/i18n';
 import { AREAS } from '@/lib/remedy/areas';
 import { claimAddress, claimTemplate, LICENSE_SUBJECT, licenseMessage, type VerificationRole } from '@/lib/remedy/verification';
 
 type Step = 'role' | 'warning' | 'backup' | 'details' | 'done';
 
-const ROLE_LABEL: Record<VerificationRole, { en: string; ar: string }> = {
-  member: { en: 'Verified member', ar: 'عضو موثّق' },
-  pharmacist: { en: 'Verified pharmacist', ar: 'صيدلي موثّق' },
+const ROLE_LABEL: Record<VerificationRole, Key> = {
+  member: 'verify.role.member',
+  pharmacist: 'verify.role.pharmacist',
 };
 
 /** Things a person must accept before their key becomes worth protecting. */
 const PROMISES = [
-  {
-    id: 'key',
-    en: 'My verification belongs to this account’s key, not to my name or phone number. If I lose the key, I lose the verification and have to start again from nothing.',
-    ar: 'التحقق مرتبط بمفتاح هذا الحساب، لا باسمي أو رقمي. إذا فقدت المفتاح أفقد التحقق وأبدأ من جديد.',
-  },
-  {
-    id: 'profile',
-    en: 'I will keep using this one profile. Trust is built on it over time, and a new account starts with none.',
-    ar: 'سأستمر باستخدام هذا الحساب نفسه. الثقة تُبنى عليه مع الوقت، والحساب الجديد يبدأ بلا ثقة.',
-  },
-  {
-    id: 'secret',
-    en: 'Nobody can recover my key for me, not Remedy and not a verifier. I will never share my backup password with anyone.',
-    ar: 'لا أحد يستطيع استعادة مفتاحي، ولا حتى Remedy. لن أشارك كلمة مرور النسخة الاحتياطية مع أحد.',
-  },
-] as const;
+  { id: 'key', text: 'verify.promises.key' },
+  { id: 'profile', text: 'verify.promises.profile' },
+  { id: 'secret', text: 'verify.promises.secret' },
+] as const satisfies readonly { id: string; text: Key }[];
 
 function StepHeader({ n, title }: { n: number; title: string }) {
-  return (
-    <p className="text-sm font-medium text-muted-foreground">
-      Step {n} of 3 · {title}
-    </p>
-  );
+  const { t } = useT();
+  return <p className="text-sm font-medium text-muted-foreground">{t('verify.step', { n, title })}</p>;
 }
 
 const VerifyPage = () => {
+  const { t, pick } = useT();
   useSeoMeta({
-    title: 'Get verified · Remedy',
-    description: 'Become a verified member or pharmacist on Remedy.',
+    title: t('verify.seo.title'),
+    description: t('verify.seo.description'),
   });
 
   const { toast } = useToast();
@@ -121,7 +108,7 @@ const VerifyPage = () => {
       }
       setStep('done');
     } catch {
-      toast({ title: 'Couldn’t reach the relays', description: 'Nothing was lost. Try again in a moment.', variant: 'destructive' });
+      toast({ title: t('verify.errorTitle'), description: t('verify.errorBody'), variant: 'destructive' });
     } finally {
       setSending(false);
     }
@@ -129,7 +116,7 @@ const VerifyPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title="Get verified" titleAr="احصل على التحقق" />
+      <PageHeader title={t('verify.title')} />
 
       {step === 'role' && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -146,12 +133,9 @@ const VerifyPage = () => {
               <span className={r === 'member' ? 'flex size-12 items-center justify-center rounded-full border-2 border-ink bg-blush text-blush-foreground' : 'flex size-12 items-center justify-center rounded-full bg-band text-band-foreground'}>
                 {r === 'member' ? <UserCheck className="size-6" /> : <Pill className="size-6" />}
               </span>
-              <p className="text-xl font-bold">{ROLE_LABEL[r].en}</p>
-              <p className="text-muted-foreground" lang="ar" dir="rtl">{ROLE_LABEL[r].ar}</p>
+              <p className="text-xl font-bold">{t(ROLE_LABEL[r])}</p>
               <p className="text-sm text-muted-foreground">
-                {r === 'member'
-                  ? 'For people who share medicine often. A badge shows others you’ve been checked.'
-                  : 'For licensed pharmacists. You can vouch for medicine and answer questions.'}
+                {r === 'member' ? t('verify.role.memberBody') : t('verify.role.pharmacistBody')}
               </p>
             </button>
           ))}
@@ -161,13 +145,13 @@ const VerifyPage = () => {
       {step === 'warning' && (
         <Card>
           <CardHeader>
-            <StepHeader n={1} title="Before you start" />
+            <StepHeader n={1} title={t('verify.warning.step')} />
             <CardTitle className="flex items-center gap-2">
               <AlertTriangle className="size-5 text-caution-ink" />
-              Your key will carry your reputation
+              {t('verify.warning.title')}
             </CardTitle>
             <CardDescription>
-              Once you’re a {ROLE_LABEL[role].en.toLowerCase()}, people trust this account. Read and tick each one.
+              {role === 'pharmacist' ? t('verify.warning.descriptionPharmacist') : t('verify.warning.descriptionMember')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -179,23 +163,22 @@ const VerifyPage = () => {
                   onCheckedChange={(v) => setAccepted((prev) => ({ ...prev, [p.id]: v === true }))}
                 />
                 <span className="space-y-1">
-                  <span className="block">{p.en}</span>
-                  <span className="block text-sm text-muted-foreground" lang="ar" dir="rtl">{p.ar}</span>
+                  <span className="block">{t(p.text)}</span>
                 </span>
               </label>
             ))}
             {role === 'pharmacist' && (
               <Alert>
                 <AlertTriangle className="size-4" />
-                <AlertTitle className="line-clamp-none">If someone gets your key, they can act as you</AlertTitle>
+                <AlertTitle className="line-clamp-none">{t('verify.warning.pharmacistTitle')}</AlertTitle>
                 <AlertDescription>
-                  As a pharmacist, they could vouch for fake or expired medicine in your name. Keep your phone locked and your backup private.
+                  {t('verify.warning.pharmacistBody')}
                 </AlertDescription>
               </Alert>
             )}
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep('role')}>Back</Button>
-              <Button disabled={!allAccepted} onClick={() => setStep('backup')}>I understand</Button>
+              <Button variant="outline" onClick={() => setStep('role')}>{t('verify.back')}</Button>
+              <Button disabled={!allAccepted} onClick={() => setStep('backup')}>{t('verify.warning.accept')}</Button>
             </div>
           </CardContent>
         </Card>
@@ -204,13 +187,13 @@ const VerifyPage = () => {
       {step === 'backup' && (
         <Card>
           <CardHeader>
-            <StepHeader n={2} title="Back up your key" />
+            <StepHeader n={2} title={t('verify.backup.step')} />
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="size-5" />
-              Save your key before you continue · احفظ مفتاحك
+              {t('verify.backup.title')}
             </CardTitle>
             <CardDescription>
-              You can’t be verified without a backup. Without one, a lost or reset phone means your verification is gone.
+              {t('verify.backup.description')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -218,12 +201,12 @@ const VerifyPage = () => {
             {holdsKey && backedUpAt && (
               <label className="flex gap-3 items-start cursor-pointer">
                 <Checkbox className="mt-1" checked={stillHaveBackup} onCheckedChange={(v) => setStillHaveBackup(v === true)} />
-                <span>I have the backup file and I remember its password.</span>
+                <span>{t('verify.backup.stillHave')}</span>
               </label>
             )}
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep('warning')}>Back</Button>
-              <Button disabled={!backupReady} onClick={() => setStep('details')}>Continue</Button>
+              <Button variant="outline" onClick={() => setStep('warning')}>{t('verify.back')}</Button>
+              <Button disabled={!backupReady} onClick={() => setStep('details')}>{t('verify.continue')}</Button>
             </div>
           </CardContent>
         </Card>
@@ -232,10 +215,10 @@ const VerifyPage = () => {
       {step === 'details' && (
         <Card>
           <CardHeader>
-            <StepHeader n={3} title="Your details" />
-            <CardTitle>{ROLE_LABEL[role].en} · {ROLE_LABEL[role].ar}</CardTitle>
+            <StepHeader n={3} title={t('verify.details.step')} />
+            <CardTitle>{t(ROLE_LABEL[role])}</CardTitle>
             <CardDescription>
-              Your name, area and pharmacy are public, so people can check who vouched for what. Don’t add your phone number or home address.
+              {t('verify.details.description')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -247,17 +230,17 @@ const VerifyPage = () => {
               }}
             >
               <div className="space-y-2">
-                <Label htmlFor="verify-name">{role === 'pharmacist' ? 'Full name' : 'Name people know you by'}</Label>
+                <Label htmlFor="verify-name">{role === 'pharmacist' ? t('verify.details.fullName') : t('verify.details.knownName')}</Label>
                 <Input id="verify-name" dir="auto" value={shownName} onChange={(e) => setName(e.target.value)} maxLength={60} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="verify-area">Area</Label>
+                <Label htmlFor="verify-area">{t('verify.details.area')}</Label>
                 <Select value={area} onValueChange={setArea}>
-                  <SelectTrigger id="verify-area" className="w-full"><SelectValue placeholder="Choose your area" /></SelectTrigger>
+                  <SelectTrigger id="verify-area" className="w-full"><SelectValue placeholder={t('verify.details.areaPlaceholder')} /></SelectTrigger>
                   <SelectContent>
                     {AREAS.map((a) => (
                       <SelectItem key={a.name} value={a.name}>
-                        {a.name}{a.nameAr ? ` · ${a.nameAr}` : ''}
+                        {pick({ en: a.name, ar: a.nameAr })}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -266,23 +249,23 @@ const VerifyPage = () => {
               {role === 'pharmacist' && (
                 <>
                   <div className="space-y-2">
-                    <Label htmlFor="verify-pharmacy">Pharmacy or hospital</Label>
+                    <Label htmlFor="verify-pharmacy">{t('verify.details.pharmacy')}</Label>
                     <Input id="verify-pharmacy" dir="auto" value={pharmacy} onChange={(e) => setPharmacy(e.target.value)} maxLength={80} />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="verify-license">Order of Pharmacists registration number</Label>
+                    <Label htmlFor="verify-license">{t('verify.details.license')}</Label>
                     <Input id="verify-license" dir="ltr" value={license} onChange={(e) => setLicense(e.target.value)} maxLength={30} />
                     <p className="text-sm text-muted-foreground">
-                      Private: sent encrypted only to the trust root and the verifiers they chose, never published.
+                      {t('verify.details.licenseHint')}
                     </p>
                   </div>
                 </>
               )}
               <div className="flex gap-2">
-                <Button type="button" variant="outline" onClick={() => setStep('backup')}>Back</Button>
+                <Button type="button" variant="outline" onClick={() => setStep('backup')}>{t('verify.back')}</Button>
                 <Button type="submit" disabled={!detailsReady || sending}>
                   {sending && <Loader2 className="size-4 animate-spin" />}
-                  Send for verification
+                  {t('verify.details.submit')}
                 </Button>
               </div>
             </form>
@@ -295,27 +278,25 @@ const VerifyPage = () => {
           <CardContent className="p-6 space-y-4">
             <p className="flex items-center gap-2 text-xl font-semibold">
               <CheckCircle2 className="size-6 text-band-ink seal-press" />
-              Request sent · تم إرسال الطلب
+              {t('verify.done.title')}
             </p>
             {role === 'pharmacist' && (
               <p className="text-sm text-muted-foreground">
-                {licenseSentTo > 0
-                  ? `Your registration number was sent privately (encrypted) to ${licenseSentTo} verifier${licenseSentTo === 1 ? '' : 's'}. It isn't in your public request.`
-                  : 'No verifier could be reached yet, so your registration number wasn\u2019t sent. Show it to a verifier in person; it isn\u2019t in your public request.'}
+                {licenseSentTo > 0 ? t('verify.done.licenseSent', { count: licenseSentTo }) : t('verify.done.licenseNotSent')}
               </p>
             )}
             <p>
-              A verifier will check your details. When they approve, the <BadgeCheck className="inline size-4 text-band-ink" /> badge shows on this account.
+              {t('verify.done.badgeBefore')} <BadgeCheck className="inline size-4 text-band-ink" /> {t('verify.done.badgeAfter')}
             </p>
             <Alert>
               <KeyRound className="size-4" />
-              <AlertTitle className="line-clamp-none">Keep this account</AlertTitle>
+              <AlertTitle className="line-clamp-none">{t('verify.done.keepTitle')}</AlertTitle>
               <AlertDescription>
-                Your badge and the trust you build live on this key. Keep your backup file and password safe, and if you switch phones, restore this account from Settings instead of starting a new one.
+                {t('verify.done.keepBody')}
               </AlertDescription>
             </Alert>
             <Button asChild variant="outline">
-              <Link to="/">Back to Remedy</Link>
+              <Link to="/">{t('verify.done.home')}</Link>
             </Button>
           </CardContent>
         </Card>

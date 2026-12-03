@@ -1,4 +1,89 @@
 /** English source for the "settings" namespace. Keys here define what ar/ and fr/ must translate. */
-const settings = {};
+const settings = {
+  seo: {
+    title: 'Settings · Remedy',
+    description: 'Back up or restore your Remedy account.',
+  },
+  title: 'Settings',
+  profile: {
+    title: 'Your account',
+    descriptionKey: 'Your Remedy account lives in this browser. No email or phone number needed.',
+    descriptionSigner: 'You’re signed in through your own Nostr signer.',
+    publicId: 'Public ID',
+    copy: 'Copy public ID',
+    copied: 'Copied',
+    publicIdHint: 'Safe to share. This is how people recognise you.',
+    displayName: 'Display name (optional)',
+    save: 'Save',
+    saved: 'Name saved',
+    errorTitle: 'Couldn’t reach the relays',
+    errorBody: 'Try again in a moment.',
+  },
+  backup: {
+    title: 'Back up your key',
+    description: 'Your key is your account. Download it as a password-locked file so you can get your account back on another phone.',
+  },
+  verify: {
+    title: 'Get verified',
+    description: 'Verified members and pharmacists get a badge people can trust.',
+    start: 'Start verification',
+  },
+  language: {
+    title: 'Language',
+    current: 'Now showing: {language}',
+    description: 'Remedy follows your phone’s language. To change it, tap the globe button at the top of the screen.',
+  },
+  restore: {
+    title: 'Restore from backup',
+    description: 'On a new phone or browser, open your backup file and enter its password.',
+    file: 'Backup file',
+    password: 'Backup password',
+    button: 'Restore',
+    notBackup: 'That file isn’t a Remedy backup.',
+    chooseFirst: 'Choose your backup file first.',
+    wrongPassword: 'Wrong password, or the backup is damaged.',
+    restoredTitle: 'Account restored',
+    restoredBody: 'You’re using your backed-up account on this device.',
+  },
+  nostr: {
+    title: 'Already use Nostr?',
+    description: 'Sign in with your own key, a browser extension or a signer app instead.',
+    button: 'Use my own key or signer',
+  },
+  signOut: {
+    title: 'Sign out',
+    description: 'Removes this account from this browser. You’ll get a fresh, empty account.',
+    button: 'Sign out',
+    confirmTitle: 'Sign out?',
+    confirmBody: 'You can come back to this account later from Settings → Restore from backup, with your backup file and password.',
+    loseTitle: 'You will lose this account',
+    loseBody: 'This account has no backup. If you sign out, it’s gone for good, along with any trust or verification on it. Download a backup first.',
+    cancel: 'Cancel',
+    loseAction: 'Sign out and lose it',
+  },
+  keyBackup: {
+    signerTitle: 'Your key is in your signer',
+    signerBody: 'You signed in with a browser extension or signer app, so Remedy never holds your key. Make sure that app has a backup.',
+    backedUpOn: 'Backed up on {date}. You can save another copy any time.',
+    notBackedUpTitle: 'Not backed up yet',
+    notBackedUpBody: 'Your account only exists in this browser. If you clear your browser, lose this phone or it breaks, your account is gone for good.',
+    password: 'Choose a backup password',
+    confirm: 'Type it again',
+    tooShort: 'Use at least {min} characters.',
+    mismatch: 'The passwords don’t match.',
+    hint: 'The file is locked with this password. Nobody can reset it, so write it down and keep it apart from the file.',
+    download: 'Download encrypted backup',
+    savedTitle: 'Backup saved',
+    savedBody: 'Keep the file and your password somewhere safe, apart from each other.',
+    failedTitle: 'Couldn’t make the backup',
+    failedBody: 'Please try again.',
+  },
+  /** Text written into the downloaded backup file, in the language in use when it was saved. */
+  backupFile: {
+    intro: 'This file is your Remedy account. It is locked with the password you chose.\nKeep it somewhere safe and private. Nobody can recover it for you if you lose\nit or forget the password: not Remedy, not a pharmacist, not anyone.',
+    restore: 'To restore: Remedy → Settings → Restore from backup.',
+    publicId: 'Public ID: {npub}',
+  },
+};
 
 export default settings;
