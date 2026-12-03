@@ -12,7 +12,7 @@
 import type { NostrEvent } from '@nostrify/nostrify';
 import { nip19 } from 'nostr-tools';
 
-import { APP_TAG, KIND_APP_DATA, KIND_ATTESTATION, KIND_ATTESTOR_RECOMMENDATION } from './constants';
+import { APP_TAG, KIND_APP_DATA, KIND_ATTESTATION, KIND_ATTESTOR_RECOMMENDATION, KIND_PROFICIENCY } from './constants';
 import { CLAIM_D, type VerificationRole } from './verification';
 
 export const MAX_HOPS = 2;
@@ -184,4 +184,17 @@ export function claimAttestationD(verifier: string, claim: Claim): string {
 /** d tag for a pharmacist's batch check of an offer event. */
 export function batchCheckD(pharmacist: string, offerEventId: string): string {
   return `${pharmacist}:medex-batch:${offerEventId}`;
+}
+
+/** Latest non-empty "how I verify" statement (kind 11871) per author in `authors`. */
+export function latestStatements(events: NostrEvent[], authors: Set<string>): Map<string, string> {
+  const latest = new Map<string, NostrEvent>();
+  for (const e of events) {
+    if (e.kind !== KIND_PROFICIENCY || !authors.has(e.pubkey)) continue;
+    const prev = latest.get(e.pubkey);
+    if (!prev || e.created_at > prev.created_at) latest.set(e.pubkey, e);
+  }
+  const out = new Map<string, string>();
+  for (const [pk, e] of latest) if (e.content.trim()) out.set(pk, e.content.trim());
+  return out;
 }

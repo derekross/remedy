@@ -33,6 +33,8 @@ export const CHECKER_URL: string = (import.meta.env.VITE_REMEDY_CHECKER_URL ?? '
 
 /** Attestor Recommendation (Attestations NIP): "I trust this person to verify". */
 export const KIND_ATTESTOR_RECOMMENDATION = 31873;
+/** Attestations NIP: Attestor Proficiency Declaration (replaceable), our "how I verify" statement. */
+export const KIND_PROFICIENCY = 11871;
 
 /**
  * Trust roots: the people at the top of the web of trust (the partner pharmacist).

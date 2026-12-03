@@ -135,6 +135,13 @@ positive); a smaller invalid score = disputed (shown to verifiers only). A verif
 who is flagged stops counting. Roots with a pharmacist claim count as verified
 pharmacists. Clients show no badges until the trust walk has loaded (fail closed).
 
+**How I verify.** Verifiers explain their method with an Attestor Proficiency
+Declaration, kind 11871 (replaceable, one per person): `["k","30078"]`,
+`["k","30402"]`, `["t","medex"]`, content = how they check people and medicine.
+Empty content withdraws it. Clients read it only from the current verifier set
+and show it when someone taps a verifier's name. (Same idea as Agora's verifier
+statement, using the Attestations NIP's own kind.)
+
 **Batch checked.** A verified pharmacist attests an offer with kind 31871:
 `d` = `<pharmacist>:medex-batch:<offer id>`, `["e",<offer id>]`, `["p",<poster>]`,
 `["k","30402"]`, `s` = `valid` (batch checked) or `invalid` (flagged). Verified

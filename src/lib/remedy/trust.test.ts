@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
 import type { NostrEvent } from '@nostrify/nostrify';
 
-import { APP_TAG, KIND_APP_DATA, KIND_ATTESTATION, KIND_ATTESTOR_RECOMMENDATION } from './constants';
-import { addressOwner, deletedAddresses, hopWeights, recommendationD, recommendedBy, verdicts } from './trust';
+import { APP_TAG, KIND_APP_DATA, KIND_ATTESTATION, KIND_ATTESTOR_RECOMMENDATION, KIND_PROFICIENCY } from './constants';
+import { addressOwner, deletedAddresses, hopWeights, latestStatements, recommendationD, recommendedBy, verdicts } from './trust';
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -110,6 +110,20 @@ describe('verdicts', () => {
   it('only counts kind 31871', () => {
     const wrongKind = sign(step1.sk, KIND_APP_DATA, [['d', 'x'], target, ['s', 'valid']]);
     expect(run([wrongKind])).toBeUndefined();
+  });
+});
+
+describe('latestStatements', () => {
+  it('keeps the latest statement from current verifiers; empty content withdraws', () => {
+    const v = person();
+    const outsider = person();
+    const t = now();
+    const st = (p: { sk: Uint8Array }, content: string, at: number) =>
+      finalizeEvent({ kind: KIND_PROFICIENCY, tags: [['k', '30078']], content, created_at: at }, p.sk) as NostrEvent;
+    const old = st(v, 'I check in person.', t - 10);
+    expect(latestStatements([old, st(outsider, 'trust me', t)], new Set([v.pk])).get(v.pk)).toBe('I check in person.');
+    expect(latestStatements([old, st(outsider, 'trust me', t)], new Set([v.pk])).has(outsider.pk)).toBe(false);
+    expect(latestStatements([old, st(v, '', t)], new Set([v.pk])).has(v.pk)).toBe(false);
   });
 });
 

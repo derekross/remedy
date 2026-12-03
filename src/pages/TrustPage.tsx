@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { nip19 } from 'nostr-tools';
@@ -10,13 +10,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useConversations } from '@/hooks/useMessages';
 import { useToast } from '@/hooks/useToast';
 import { useTrust, useTrustRoots, type TrustState } from '@/hooks/useTrust';
 import { useTrustActions } from '@/hooks/useTrustActions';
+import { useSaveStatement, useVerifierStatements } from '@/hooks/useVerifierStatements';
 import { MAX_HOPS, toHexPubkey, type Claim } from '@/lib/remedy/trust';
 import { LICENSE_SUBJECT, parseLicenseMessage } from '@/lib/remedy/verification';
 
@@ -26,10 +29,76 @@ const shortNpub = (pk: string) => {
 };
 
 /** Best available name: their claim, then their profile, then a short npub. */
+/** Verifiers' "how I verify" statements, shared with every name on the page. */
+const StatementsContext = createContext<Map<string, string>>(new Map());
+
 function PersonName({ pubkey, trust }: { pubkey: string; trust?: TrustState }) {
   const author = useAuthor(pubkey);
+  const statements = useContext(StatementsContext);
   const claimName = trust?.claims.find((c) => c.pubkey === pubkey)?.name;
-  return <>{claimName ?? author.data?.metadata?.name ?? shortNpub(pubkey)}</>;
+  const name = claimName ?? author.data?.metadata?.name ?? shortNpub(pubkey);
+  const statement = statements.get(pubkey);
+  if (!statement) return <>{name}</>;
+  return (
+    <Popover>
+      <PopoverTrigger className="underline decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
+        {name}
+      </PopoverTrigger>
+      <PopoverContent className="w-80 space-y-1">
+        <p className="text-sm font-semibold">How {name} verifies</p>
+        <p className="text-sm whitespace-pre-wrap" dir="auto">{statement}</p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function StatementCard({ me, current }: { me: string; current?: string }) {
+  const save = useSaveStatement();
+  const { toast } = useToast();
+  const [text, setText] = useState<string | undefined>(undefined);
+  const value = text ?? current ?? '';
+  const dirty = value.trim() !== (current ?? '');
+  return (
+    <Card className={current ? undefined : 'border-amber-500'}>
+      <CardHeader>
+        <CardTitle className="text-xl">How you verify</CardTitle>
+        <CardDescription>
+          {current
+            ? 'People see this when they tap your name, so they know what your verification means.'
+            : 'Tell people how you check someone before you verify them. Trust is easier to give when it can be explained.'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <Label htmlFor={`statement-${me}`} className="sr-only">How you verify</Label>
+        <Textarea
+          id={`statement-${me}`}
+          dir="auto"
+          rows={3}
+          maxLength={500}
+          value={value}
+          placeholder="Example: I only verify pharmacists I've met in person and whose registration I checked with the pharmacists' order."
+          onChange={(e) => setText(e.target.value)}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={!dirty || save.isPending}
+            onClick={() =>
+              save.mutate(value, {
+                onSuccess: () => {
+                  setText(undefined);
+                  toast({ title: value.trim() ? 'Statement published' : 'Statement withdrawn' });
+                },
+                onError: (e) => toast({ title: 'Couldn’t publish', description: e.message, variant: 'destructive' }),
+              })
+            }
+          >
+            {save.isPending && <Loader2 className="size-4 animate-spin" />}
+            {value.trim() ? 'Publish statement' : 'Withdraw statement'}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 function roleLabel(trust: TrustState, pk: string): { label: string; icon: typeof Crown } | undefined {
@@ -266,6 +335,8 @@ const TrustPage = () => {
   const me = user?.pubkey;
   const t = trust.data;
   const conversations = useConversations();
+  const statements = useVerifierStatements(t ? [...t.verifiers.keys()] : []);
+  const statementMap = useMemo(() => statements.data ?? new Map<string, string>(), [statements.data]);
   // Registration numbers pharmacists sent this account privately (latest per sender).
   const privateLicenses = useMemo(() => {
     const out = new Map<string, string>();
@@ -337,7 +408,8 @@ const TrustPage = () => {
         ) : trust.isError && !t ? (
           <Card><CardContent className="p-6 text-muted-foreground">Couldn't reach the relays to check who is verified. Badges stay off until it loads; try again in a moment.</CardContent></Card>
         ) : t && (
-          <>
+          <StatementsContext.Provider value={statementMap}>
+            {canVerify && me && statements.isSuccess && <StatementCard me={me} current={statementMap.get(me)} />}
             {canVerify && (
               <Card>
                 <CardHeader>
@@ -360,7 +432,7 @@ const TrustPage = () => {
                 {decided.length === 0 ? <p className="text-muted-foreground">No one verified yet.</p> : decided.map((c) => <ClaimRow key={c.address} claim={c} trust={t} me={me} canVerify={canVerify} privateLicense={privateLicenses.get(c.pubkey)} />)}
               </CardContent>
             </Card>
-          </>
+          </StatementsContext.Provider>
         )}
 
         <TrustRootSettings trust={t} />
