@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { ArrowLeft, Check, ExternalLink, Loader2, Lock, MessageCircle, Phone, Send, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, ExternalLink, Loader2, Lock, Phone, Send, ShieldCheck } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
+import { EmptyState } from '@/components/remedy/brand/EmptyState';
+import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -75,8 +77,8 @@ function MessageBubble({ message, prefill }: { message: Message; prefill: string
       <div
         className={
           message.fromMe
-            ? 'max-w-[85%] rounded-2xl rounded-br-sm bg-teal-700 text-white px-4 py-2 space-y-2'
-            : 'max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-4 py-2 space-y-2'
+            ? 'max-w-[85%] rounded-md rounded-ee-none bg-band text-band-foreground px-4 py-2 space-y-2'
+            : 'max-w-[85%] rounded-md rounded-es-none border-[1.5px] border-ink bg-card px-4 py-2 space-y-2'
         }
       >
         {/* The text is a plain fallback for other NIP-17 clients; the contact card replaces it here. */}
@@ -106,7 +108,7 @@ function ShareContact({ onShare, pending }: { onShare: (c: ContactDetail) => voi
     <div className="rounded-xl border p-3 space-y-3">
       <div>
         <p className="font-medium flex items-center gap-2">
-          <Phone className="size-4 text-teal-700" aria-hidden /> Continue on WhatsApp, Signal or Telegram
+          <Phone className="size-4 text-band-ink" aria-hidden /> Continue on WhatsApp, Signal or Telegram
         </p>
         <p className="text-sm text-muted-foreground">
           Only this person sees it, inside this encrypted conversation. It is never added to a public listing.
@@ -233,7 +235,7 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
             <>
               {l.type === 'offer' && user?.pubkey === l.event.pubkey && (
                 <Button
-                  className="w-full bg-teal-700 hover:bg-teal-800"
+                  className="w-full"
                   disabled={closeOffer.isPending}
                   onClick={() => closeOffer.mutate(l, { onSuccess: () => toast({ title: 'Marked as given. Thank you!' }) })}
                 >
@@ -243,7 +245,7 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
               )}
               {ownNeed && (
                 <Button
-                  className="w-full bg-teal-700 hover:bg-teal-800"
+                  className="w-full"
                   disabled={closeNeed.isPending}
                   onClick={() => closeNeed.mutate(ownNeed.d, { onSuccess: () => toast({ title: 'Request closed. Glad you found it.' }) })}
                 >
@@ -263,7 +265,7 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
             </Button>
           )}
           <p className="text-sm text-muted-foreground flex gap-2">
-            <ShieldCheck className="size-4 shrink-0 mt-0.5 text-teal-700" aria-hidden />
+            <ShieldCheck className="size-4 shrink-0 mt-0.5 text-band-ink" aria-hidden />
             Meet somewhere public or at a pharmacy. Check the seal and expiry date before taking any medicine.
           </p>
         </CardContent>
@@ -295,7 +297,6 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
                 {from || (!!user && l?.type === 'need') ? 'End-to-end encrypted' : 'Encrypted, from a one-time identity not linked to you'}
               </p>
               <Button
-                className="bg-teal-700 hover:bg-teal-800"
                 disabled={!draft.trim() || send.isPending}
                 onClick={() => doSend(draft.trim())}
               >
@@ -352,28 +353,17 @@ const MessagesPage = () => {
         <Thread coordinate={listing} peer={peer} />
       ) : (
         <section className="space-y-4">
-          <div className="space-y-1">
-            <h1 className="text-3xl font-bold tracking-tight">Messages</h1>
-            <p className="text-muted-foreground" lang="ar" dir="rtl">الرسائل</p>
+          <PageHeader title="Messages" titleAr="الرسائل" className="mb-0">
             <p className="text-muted-foreground">
               Encrypted conversations about your requests and offers. From here you can move to WhatsApp, Signal or Telegram.
             </p>
-          </div>
+          </PageHeader>
           {identities.length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="py-12 px-8 text-center text-muted-foreground">
-                No conversations yet. Post a request, share a medicine, or tap “Contact” on a listing.
-              </CardContent>
-            </Card>
+            <EmptyState>No conversations yet. Post a request, share a medicine, or tap “Contact” on a listing.</EmptyState>
           ) : conversations.isLoading ? (
             <Skeleton className="h-20 w-full" />
           ) : (conversations.data ?? []).length === 0 ? (
-            <Card className="border-dashed">
-              <CardContent className="py-12 px-8 text-center text-muted-foreground">
-                <MessageCircle className="size-8 mx-auto mb-3 text-teal-700" aria-hidden />
-                No conversations yet. Tap “Contact” on a listing to start one.
-              </CardContent>
-            </Card>
+            <EmptyState>No conversations yet. Tap “Contact” on a listing to start one.</EmptyState>
           ) : (
             <div className="space-y-2">
               {(conversations.data ?? []).map((c) => (

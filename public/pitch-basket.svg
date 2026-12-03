@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d">
+  <title id="t">Remedy: a neighbour lowers a sealed medicine box in a basket</title>
+  <desc id="d">An apartment balcony with a rope and basket. In the basket is a sealed medicine carton with a pink tamper seal, on its way down to the neighbour below.</desc>
+  <defs>
+    <pattern id="perf" width="88" height="24" patternUnits="userSpaceOnUse">
+      <rect width="72" height="24" fill="#00875a"/>
+    </pattern>
+    <path id="arch" d="M0 180V70a70 70 0 0 1 140 0v110z"/>
+  </defs>
+
+  <!-- Sky and the street band -->
+  <rect width="1600" height="900" fill="#ffffff"/>
+  <rect y="780" width="1600" height="120" fill="#00875a"/>
+  <rect y="756" width="1600" height="24" fill="url(#perf)"/>
+
+  <!-- Building on the left -->
+  <rect x="120" y="0" width="760" height="756" fill="#f1f5f3"/>
+  <rect x="120" y="0" width="760" height="756" fill="none" stroke="#0e1b17" stroke-width="6"/>
+  <g stroke="#0e1b17" stroke-width="6">
+    <use href="#arch" x="200" y="60" fill="#ffd6e0"/>
+    <use href="#arch" x="420" y="60" fill="#ffffff"/>
+    <use href="#arch" x="640" y="60" fill="#ffd6e0"/>
+    <use href="#arch" x="200" y="470" fill="#ffffff"/>
+    <use href="#arch" x="640" y="470" fill="#ffffff"/>
+  </g>
+  <!-- Open door at the bottom, where the neighbour waits -->
+  <path d="M400 756V560a90 90 0 0 1 180 0v196z" fill="#0e1b17"/>
+  <path d="M420 756V566a70 70 0 0 1 140 0v190z" fill="#00875a" opacity="0.35"/>
+
+  <!-- Balcony on the first floor -->
+  <rect x="160" y="250" width="700" height="22" rx="6" fill="#0e1b17"/>
+  <g stroke="#0e1b17" stroke-width="10">
+    <path d="M190 272v84M260 272v84M330 272v84M400 272v84M470 272v84M540 272v84M610 272v84M680 272v84M750 272v84M820 272v84"/>
+  </g>
+  <rect x="160" y="350" width="700" height="16" rx="6" fill="#0e1b17"/>
+
+  <!-- Rope from the balcony -->
+  <path d="M830 272q30 140 0 268" fill="none" stroke="#0e1b17" stroke-width="5"/>
+  <path d="M830 540l-70 40M830 540l70 40" stroke="#0e1b17" stroke-width="5"/>
+
+  <!-- Basket with the sealed carton -->
+  <g stroke="#0e1b17" stroke-width="6" stroke-linejoin="round">
+    <path d="M780 520l50-24 50 24v66l-50 24-50-24z" fill="#ffffff"/>
+    <path d="M830 544l50-24v66l-50 24z" fill="#00875a"/>
+    <path d="M780 520l50 24 50-24M830 544v66" fill="none"/>
+    <circle cx="805" cy="580" r="14" fill="#ffd6e0" stroke-width="5"/>
+    <path d="M730 576h200l-26 112H756z" fill="#3ddc97"/>
+  </g>
+  <path d="M746 606h168M752 634h156M758 662h144" stroke="#0e1b17" stroke-width="4" opacity="0.35"/>
+
+  <!-- The big seal: what makes it safe to take -->
+  <g transform="translate(1180 330)">
+    <circle r="230" fill="#ffd6e0"/>
+    <path d="M0 -150l33 24 41-3 14 39 35 21-12 39 12 39-35 21-14 39-41-3L0 150l-33-24-41 3-14-39-35-21 12-39-12-39 35-21 14-39 41 3z" fill="#00875a"/>
+    <path d="M-58 0l40 40 80-88" fill="none" stroke="#ffffff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- A second, perforated seal behind: the AI check that comes first -->
+  <circle cx="1440" cy="620" r="86" fill="none" stroke="#0e1b17" stroke-width="10" stroke-dasharray="30 18"/>
+  <path d="M1404 620l26 26 46-52" fill="none" stroke="#0e1b17" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

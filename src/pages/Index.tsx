@@ -5,6 +5,8 @@ import { Camera, Info, Plus } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { ReportOfferButton } from '@/components/remedy/ReportOfferButton';
+import { EmptyState } from '@/components/remedy/brand/EmptyState';
+import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { ListingCard } from '@/components/remedy/ListingCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -31,7 +33,7 @@ function ListSkeleton() {
   return (
     <div className="space-y-3">
       {[0, 1, 2].map((i) => (
-        <Card key={i}>
+        <Card key={i} className="gap-0 py-0">
           <CardContent className="p-4 space-y-3">
             <Skeleton className="h-5 w-1/2" />
             <Skeleton className="h-4 w-1/3" />
@@ -43,15 +45,6 @@ function ListSkeleton() {
   );
 }
 
-function EmptyState({ children }: { children: React.ReactNode }) {
-  return (
-    <Card className="border-dashed">
-      <CardContent className="py-12 px-8 text-center">
-        <p className="text-muted-foreground max-w-sm mx-auto">{children}</p>
-      </CardContent>
-    </Card>
-  );
-}
 
 const Index = () => {
   useSeoMeta({
@@ -149,30 +142,29 @@ const Index = () => {
 
   return (
     <RemedyLayout>
-      <section className="mb-6 space-y-2">
-        <h1 className="text-4xl font-bold tracking-tight">Find medicine nearby</h1>
+      <PageHeader title="Find medicine nearby" titleAr="دواء قريب منك">
         <p className="text-lg text-muted-foreground">
           Full, unused packages shared by neighbors and pharmacists. Matched by active ingredient, so brand names don't matter.
         </p>
         <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">
           اعثر على الدواء في الأزمات. شارك ما لديك.
         </p>
-        <div className="pt-2 flex flex-wrap gap-2">
-          <Button asChild className="bg-teal-700 hover:bg-teal-800">
+        <div className="pt-1 flex flex-wrap gap-2">
+          <Button asChild className="flex-1 sm:flex-none">
             <Link to="/need">
               <Plus className="size-4" aria-hidden /> I need a medicine
             </Link>
           </Button>
-          <Button asChild variant="outline">
+          <Button asChild variant="outline" className="flex-1 sm:flex-none">
             <Link to="/offer">
               <Camera className="size-4" aria-hidden /> Share unused medicine
             </Link>
           </Button>
         </div>
-      </section>
+      </PageHeader>
 
       {devMode && (
-        <Alert className="mb-6">
+        <Alert className="mb-6 border-[1.5px] border-dashed border-ink/50">
           <Info className="size-4" aria-hidden />
           <AlertDescription>
             Dev mode: the AI checker isn't connected (set <code>VITE_REMEDY_CHECKER_PUBKEYS</code>). Unapproved offers are shown and labelled; with a checker, Remedy hides them.
@@ -182,7 +174,7 @@ const Index = () => {
 
       {matches.length > 0 && (
         <section className="mb-8 space-y-3" aria-labelledby="matches-heading">
-          <h2 id="matches-heading" className="text-2xl font-semibold">Matches for your needs</h2>
+          <h2 id="matches-heading" className="text-2xl font-bold tracking-[-0.01em]">Matches for your needs</h2>
           {matches.map((o) => (
             <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch contactHref={contactHref(o)} {...trustProps(o)} />
           ))}
@@ -219,7 +211,7 @@ const Index = () => {
       </div>
 
       <Tabs defaultValue="offers">
-        <TabsList className="mb-4">
+        <TabsList className="mb-4 w-full sm:w-fit">
           <TabsTrigger value="offers">Available ({shownOffers.length})</TabsTrigger>
           <TabsTrigger value="needs">Needed ({shownNeeds.length})</TabsTrigger>
         </TabsList>
@@ -243,7 +235,9 @@ const Index = () => {
             ))
           )}
           {flaggedOffers.length > 0 && (
-            <div role="note" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200 flex flex-wrap items-center justify-between gap-3">
+            <div role="note" className="overflow-hidden rounded-md border-2 border-flag bg-flag-soft text-sm font-medium text-flag-ink">
+              <div className="hazard-stripe" aria-hidden />
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4">
               <p>
                 {flaggedOffers.length === 1 ? '1 offer was' : `${flaggedOffers.length} offers were`} flagged by a trusted pharmacist or verifier
                 {showFlagged ? ' and are shown above with a warning.' : ' and are hidden.'}
@@ -251,6 +245,7 @@ const Index = () => {
               <Button variant="outline" size="sm" onClick={() => setShowFlagged((v) => !v)}>
                 {showFlagged ? 'Hide flagged' : 'Show anyway'}
               </Button>
+              </div>
             </div>
           )}
         </TabsContent>

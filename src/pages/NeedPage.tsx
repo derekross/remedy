@@ -4,6 +4,7 @@ import { useSeoMeta } from '@unhead/react';
 import { Check, EyeOff, LocateFixed, Loader2 } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
+import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -75,13 +76,10 @@ const NeedPage = () => {
 
   return (
     <RemedyLayout>
-      <section className="mb-6 space-y-2">
-        <h1 className="text-4xl font-bold tracking-tight">I need a medicine</h1>
-        <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">أحتاج دواء</p>
-      </section>
+      <PageHeader title="I need a medicine" titleAr="أحتاج دواء" />
 
-      <Card className="mb-8">
-        <CardContent className="p-6 space-y-6">
+      <Card className="mb-8 border-ink">
+        <CardContent className="p-4 sm:p-6 space-y-6">
           <div className="space-y-2">
             <Label htmlFor="medicine">Medicine (by active ingredient)</Label>
             <Select value={ingredient} onValueChange={chooseMedicine}>
@@ -143,15 +141,15 @@ const NeedPage = () => {
             </div>
           </div>
 
-          <div className="rounded-lg bg-muted p-4 text-sm flex gap-3">
-            <EyeOff className="size-5 shrink-0 text-teal-700" aria-hidden />
+          <div className="rounded-md border-[1.5px] border-ink bg-blush p-4 text-sm text-blush-foreground flex gap-3">
+            <EyeOff className="size-5 shrink-0" aria-hidden />
             <p>
               Posted from a <strong>one-time identity</strong>, not your account. Only the medicine, strength and a rough area
               (about 20 km) are public. Nothing else about you is shared.
             </p>
           </div>
 
-          <Button onClick={submit} disabled={!ready} className="w-full bg-teal-700 hover:bg-teal-800" size="lg">
+          <Button onClick={submit} disabled={!ready} className="w-full" size="lg">
             {postNeed.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
             Post request
           </Button>
@@ -160,7 +158,7 @@ const NeedPage = () => {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-xl">Your requests on this device</CardTitle>
+          <CardTitle className="text-xl font-bold">Your requests on this device</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {needs.length === 0 ? (
@@ -169,7 +167,7 @@ const NeedPage = () => {
             needs.map((n) => {
               const c = findCard(n.ingredient);
               return (
-                <div key={n.d} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div key={n.d} className="flex items-center justify-between gap-3 rounded-md border-[1.5px] border-ink p-3">
                   <div className="min-w-0">
                     <p className="font-medium">
                       {c?.nameEn ?? n.ingredient} {n.strength} <span className="text-muted-foreground capitalize">· {n.form}</span>

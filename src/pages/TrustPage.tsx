@@ -5,7 +5,9 @@ import { nip19 } from 'nostr-tools';
 import { BadgeCheck, Crown, Flag, Loader2, ShieldAlert, ShieldCheck, UserPlus, UserMinus, Users, XCircle } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
-import { Badge } from '@/components/ui/badge';
+import { PageHeader } from '@/components/remedy/brand/PageHeader';
+import { HazardIcon, PharmacistIcon, SealBadge, SealIcon } from '@/components/remedy/brand/SealBadge';
+import { TrustLadder } from '@/components/remedy/brand/TrustLadder';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -91,7 +93,7 @@ function ReportsCard({ me }: { me: string }) {
           <p className="text-muted-foreground">No open reports.</p>
         ) : (
           queue.map(({ offer, r }) => (
-            <div key={offer.event.id} className="rounded-lg border p-4 space-y-2">
+            <div key={offer.event.id} className="rounded-md border-[1.5px] border-ink p-4 space-y-2">
               <p className="font-semibold">
                 {offer.title}
                 {offer.strength && ` · ${offer.strength}`}
@@ -141,7 +143,7 @@ function StatementCard({ me, current }: { me: string; current?: string }) {
   const value = text ?? current ?? '';
   const dirty = value.trim() !== (current ?? '');
   return (
-    <Card className={current ? undefined : 'border-amber-500'}>
+    <Card className={current ? undefined : 'border-2 border-caution-ink bg-caution-soft'}>
       <CardHeader>
         <CardTitle className="text-xl">How you verify</CardTitle>
         <CardDescription>
@@ -227,7 +229,7 @@ function ClaimRow({
     );
 
   return (
-    <div className="rounded-lg border p-4 space-y-3">
+    <div className="rounded-md border-[1.5px] border-ink p-4 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-lg leading-tight">{claim.name}</p>
@@ -249,19 +251,19 @@ function ClaimRow({
           )}
         </div>
         {verdict?.status === 'verified' || isRoot ? (
-          <Badge className="gap-1 bg-teal-700 hover:bg-teal-700">
-            <BadgeCheck className="size-3.5" aria-hidden /> {isRoot ? 'Trust root' : 'Verified'}
-          </Badge>
+          isRoot ? (
+            <SealBadge variant="seal" icon={<SealIcon />}>Trust root</SealBadge>
+          ) : (
+            <SealBadge variant="sticker" icon={<PharmacistIcon />} className="seal-press">Verified</SealBadge>
+          )
         ) : verdict?.status === 'flagged' ? (
-          <Badge variant="destructive" className="gap-1">
-            <ShieldAlert className="size-3.5" aria-hidden /> Flagged
-          </Badge>
+          <SealBadge variant="flag" icon={<HazardIcon />}>Flagged</SealBadge>
         ) : canVerify && verdict?.status === 'disputed' ? (
-          <Badge variant="outline" className="border-amber-600 text-amber-800 dark:text-amber-300">Disputed</Badge>
+          <SealBadge variant="caution">Disputed</SealBadge>
         ) : canVerify && verdict?.status === 'pending' ? (
-          <Badge variant="outline">Partly verified</Badge>
+          <SealBadge variant="perforated">Partly verified</SealBadge>
         ) : (
-          <Badge variant="outline">Waiting</Badge>
+          <SealBadge variant="plain">Waiting</SealBadge>
         )}
       </div>
 
@@ -296,11 +298,11 @@ function ClaimRow({
             </Button>
           ) : (
             <>
-              <Button size="sm" className="bg-teal-700 hover:bg-teal-800" disabled={attestClaim.isPending} onClick={() => act('valid')}>
+              <Button disabled={attestClaim.isPending} onClick={() => act('valid')}>
                 {attestClaim.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <BadgeCheck className="size-4" aria-hidden />}
                 Verify
               </Button>
-              <Button size="sm" variant="outline" disabled={attestClaim.isPending} onClick={() => act('invalid')}>
+              <Button variant="outline" disabled={attestClaim.isPending} onClick={() => act('invalid')}>
                 <XCircle className="size-4" aria-hidden /> Can't verify
               </Button>
             </>
@@ -517,19 +519,13 @@ const TrustPage = () => {
 
   return (
     <RemedyLayout>
-      <section className="mb-6 space-y-2">
-        <h1 className="text-4xl font-bold tracking-tight">Trust</h1>
-        <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">الثقة</p>
-        <ol className="grid gap-2 sm:grid-cols-3 pt-2 text-sm">
-          <li className="rounded-lg bg-muted p-3"><strong>1. Trust root.</strong> A pharmacist the community knows vouches for the first verifiers.</li>
-          <li className="rounded-lg bg-muted p-3"><strong>2. Verifiers.</strong> They check people in person and verify pharmacists and members.</li>
-          <li className="rounded-lg bg-muted p-3"><strong>3. Batch checked.</strong> Verified pharmacists confirm packages are genuine. No company decides.</li>
-        </ol>
-      </section>
+      <PageHeader title="Trust" titleAr="الثقة">
+        <TrustLadder className="pt-2" />
+      </PageHeader>
 
       <div className="space-y-6">
-        <Card>
-          <CardContent className="p-6 flex flex-wrap items-center justify-between gap-4">
+        <Card className="border-ink">
+          <CardContent className="p-4 sm:p-6 flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-sm text-muted-foreground">Your status</p>
               {!user ? (
@@ -537,7 +533,7 @@ const TrustPage = () => {
               ) : trust.isLoading ? (
                 <Skeleton className="h-6 w-40 mt-1" />
               ) : role ? (
-                <p className="text-lg font-semibold flex items-center gap-2"><role.icon className="size-5 text-teal-700" aria-hidden /> {role.label}</p>
+                <p className="text-xl font-bold flex items-center gap-2"><span className="inline-flex size-8 items-center justify-center rounded-full bg-blush text-blush-foreground seal-press"><role.icon className="size-5" aria-hidden /></span> {role.label}</p>
               ) : (
                 <p className="text-lg font-semibold">Not verified yet</p>
               )}
@@ -551,7 +547,7 @@ const TrustPage = () => {
               )}
             </div>
             {user && !trust.isLoading && !role && (
-              <Button asChild className="bg-teal-700 hover:bg-teal-800"><Link to="/verify">Get verified</Link></Button>
+              <Button asChild><Link to="/verify">Get verified</Link></Button>
             )}
           </CardContent>
         </Card>

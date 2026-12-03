@@ -3,10 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { useNostr } from '@nostrify/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, CheckCircle2, Loader2, LocateFixed, RotateCcw, ShieldCheck, XCircle } from 'lucide-react';
+import { Camera, CheckCircle2, Loader2, LocateFixed, RotateCcw, ShieldCheck } from 'lucide-react';
 
 import { LoginArea } from '@/components/auth/LoginArea';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
+import { CheckResultPanel } from '@/components/remedy/brand/CheckResultPanel';
+import { EmptyState } from '@/components/remedy/brand/EmptyState';
+import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -19,6 +22,7 @@ import { checkPackage, requestApproval, type CheckResult } from '@/lib/remedy/ch
 import { KIND_LISTING } from '@/lib/remedy/constants';
 import { offerTags } from '@/lib/remedy/listings';
 import { preparePhoto, type PreparedPhoto } from '@/lib/remedy/photos';
+import { cn } from '@/lib/utils';
 
 type Slot = 'front' | 'seal';
 
@@ -32,14 +36,25 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
   return (
     <label
       htmlFor={inputId}
-      className="relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-2 border-dashed text-center hover:bg-muted focus-within:ring-2 focus-within:ring-ring"
+      className={cn(
+        'relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-md text-center focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+        photo ? 'border-2 border-band' : 'border-[1.5px] border-dashed border-ink bg-muted hover:bg-accent',
+      )}
     >
       {photo ? (
-        <img src={photo.dataUrl} alt={slot.label} className="absolute inset-0 size-full object-cover" />
+        <>
+          <img src={photo.dataUrl} alt={slot.label} className="absolute inset-0 size-full object-cover" />
+          <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-band px-3 py-1.5 text-sm font-semibold text-band-foreground">
+            {slot.label}
+            <CheckCircle2 className="size-4" aria-hidden />
+          </span>
+        </>
       ) : (
         <>
-          <Camera className="size-8 text-teal-700" aria-hidden />
-          <span className="font-medium">{slot.label}</span>
+          <span className="flex size-14 items-center justify-center rounded-md bg-band text-band-foreground">
+            <Camera className="size-7" aria-hidden />
+          </span>
+          <span className="font-semibold">{slot.label}</span>
           <span className="px-4 text-sm text-muted-foreground">{slot.hint}</span>
         </>
       )}
@@ -152,26 +167,19 @@ const OfferPage = () => {
 
   return (
     <RemedyLayout>
-      <section className="mb-6 space-y-2">
-        <h1 className="text-4xl font-bold tracking-tight">Share medicine</h1>
+      <PageHeader title="Share medicine" titleAr="شارك دواء">
         <p className="text-lg text-muted-foreground">
           Only full, unused packages. Take two photos; the AI checker reads the box and approves it before it's listed.
         </p>
-        <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">شارك دواء</p>
-      </section>
+      </PageHeader>
 
       {!user ? (
-        <Card className="border-dashed">
-          <CardContent className="py-12 px-8 text-center space-y-4">
-            <p className="text-muted-foreground max-w-sm mx-auto">
-              Sharing medicine uses your Remedy identity, so neighbors and pharmacists can build trust in you over time. No email or ID needed.
-            </p>
-            <LoginArea className="max-w-60" />
-          </CardContent>
-        </Card>
+        <EmptyState action={<LoginArea className="max-w-60" />}>
+          Sharing medicine uses your Remedy identity, so neighbors and pharmacists can build trust in you over time. No email or ID needed.
+        </EmptyState>
       ) : (
-        <Card>
-          <CardContent className="p-6 space-y-6">
+        <Card className="border-ink">
+          <CardContent className="p-4 sm:p-6 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {SLOTS.map((s) => (
                 <PhotoSlot key={s.id} slot={s} photo={photos[s.id]} onPick={(f) => pick(s.id, f)} />
@@ -185,7 +193,7 @@ const OfferPage = () => {
               <Button
                 onClick={runCheck}
                 disabled={!photos.front || !photos.seal || checking}
-                className="w-full bg-teal-700 hover:bg-teal-800"
+                className="w-full"
                 size="lg"
               >
                 {checking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ShieldCheck className="size-4" aria-hidden />}
@@ -194,33 +202,27 @@ const OfferPage = () => {
             )}
 
             {result && !result.approved && (
-              <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-red-900 dark:bg-red-950 dark:text-red-100 space-y-3">
-                <p className="flex items-center gap-2 font-semibold">
-                  <XCircle className="size-5" aria-hidden /> Not approved
-                </p>
-                <p>{result.reason}</p>
-                <Button variant="outline" onClick={reset}>
+              <CheckResultPanel approved={false} title="Not approved" subtitle={result.reason} titleAr="غير مقبول">
+                <p>Only full packs that have never been opened can be shared. If yours is sealed, retake the photos in daylight with the seal facing the camera.</p>
+                <Button variant="outline" onClick={reset} className="bg-card">
                   <RotateCcw className="size-4" aria-hidden /> Retake photos
                 </Button>
-              </div>
+              </CheckResultPanel>
             )}
 
             {result?.approved && (
               <div className="space-y-6">
-                <div className="rounded-lg border border-teal-600 bg-teal-50 p-4 text-teal-950 dark:bg-teal-950 dark:text-teal-50 space-y-2">
-                  <p className="flex items-center gap-2 font-semibold">
-                    <CheckCircle2 className="size-5" aria-hidden /> AI approved
-                  </p>
-                  <p className="text-xl font-semibold">
+                <CheckResultPanel approved title="AI approved" titleAr="وافق عليه الفحص الآلي">
+                  <p className="text-xl font-bold">
                     {result.listing.nameEn} {result.listing.strength}{' '}
-                    <span className="font-normal capitalize">{result.listing.form}</span>
+                    <span className="font-light capitalize">{result.listing.form}</span>
                   </p>
                   <p lang="ar" dir="rtl">{result.listing.nameAr}</p>
                   <p className="text-sm">
                     Sealed, unused · Exp. {result.listing.expiry}
                     {result.listing.brand && <> · Box: {result.listing.brand}</>}
                   </p>
-                </div>
+                </CheckResultPanel>
 
                 <div className="space-y-2">
                   <Label htmlFor="offer-area">Your area</Label>
@@ -243,7 +245,7 @@ const OfferPage = () => {
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-2">
-                  <Button onClick={publish} disabled={!areaName || publishing} className="sm:flex-1 bg-teal-700 hover:bg-teal-800" size="lg">
+                  <Button onClick={publish} disabled={!areaName || publishing} className="sm:flex-1" size="lg">
                     {publishing && <Loader2 className="size-4 animate-spin" aria-hidden />}
                     List it
                   </Button>

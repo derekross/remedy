@@ -77,12 +77,12 @@ export function KeyBackupCard({ onSaved }: KeyBackupCardProps) {
   return (
     <div className="space-y-4">
       {backedUpAt ? (
-        <p className="flex items-center gap-2 text-sm text-teal-700 dark:text-teal-400">
+        <p className="flex items-center gap-2 text-sm font-medium text-band-ink">
           <CheckCircle2 className="size-4 shrink-0" />
           Backed up on {new Date(backedUpAt * 1000).toLocaleDateString()}. You can save another copy any time.
         </p>
       ) : (
-        <Alert className="border-amber-500/50 text-amber-900 dark:text-amber-200 [&>svg]:text-amber-600">
+        <Alert className="border-2 border-caution-ink bg-caution-soft text-caution-ink [&>svg]:text-caution-ink [&_[data-slot=alert-description]]:text-caution-ink">
           <ShieldAlert className="size-4" />
           <AlertTitle className="line-clamp-none">Not backed up yet · لم يتم النسخ الاحتياطي بعد</AlertTitle>
           <AlertDescription>

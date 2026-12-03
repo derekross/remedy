@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck, ClipboardCheck, Loader2, MapPin, MessageCircle, ShieldCheck, ShieldAlert, Clock } from 'lucide-react';
+import { Clock, Loader2, MapPin, MessageCircle, ShieldAlert } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { HazardIcon, PharmacistIcon, ScanIcon, SealBadge, SealIcon } from '@/components/remedy/brand/SealBadge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Listing } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
 import { findArea } from '@/lib/remedy/areas';
+import { cn } from '@/lib/utils';
 
 interface ListingCardProps {
   listing: Listing;
@@ -43,49 +44,61 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
   const area = listing.area ? findArea(listing.area) : undefined;
   const name = card?.nameEn ?? listing.ingredient;
 
+  const batchChecked = Boolean(batchCheckedBy && batchCheckedBy.length > 0);
+
   return (
-    <Card className={flagged ? 'border-red-500' : isMatch ? 'border-teal-600 ring-1 ring-teal-600' : undefined}>
+    <Card
+      className={cn(
+        'gap-0 overflow-hidden py-0 border-ink',
+        flagged ? 'border-2 border-flag' : isMatch && 'border-band ring-2 ring-band',
+      )}
+    >
+      {flagged ? (
+        <div className="hazard-stripe" aria-hidden />
+      ) : (
+        isMatch && <p className="bg-blush px-4 py-1.5 text-[13px] font-semibold text-blush-foreground">Match for your need</p>
+      )}
       <CardContent className="p-4 space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-lg font-semibold leading-tight">
-              {name} {listing.strength && <span className="font-normal">{listing.strength}</span>}
-            </h3>
-            {card && (
-              <p className="text-muted-foreground" lang="ar" dir="rtl">
-                {card.nameAr}
-              </p>
-            )}
-          </div>
-          <div className="flex flex-col items-end gap-1 shrink-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <h3 className="text-xl font-bold leading-tight tracking-[-0.01em]">
+            {name} {listing.strength && <span className="font-light">{listing.strength}</span>}
+          </h3>
+          {card && (
+            <p className="text-muted-foreground" lang="ar" dir="rtl">
+              {card.nameAr}
+            </p>
+          )}
+        </div>
+
+        {(flagged || batchChecked || posterBadge || listing.type === 'offer') && (
+          <div className="flex flex-wrap items-center gap-2">
             {flagged && (
-              <Badge variant="destructive" className="gap-1">
-                <ShieldAlert className="size-3.5" aria-hidden /> Flagged
-              </Badge>
+              <SealBadge variant="flag" icon={<HazardIcon />}>
+                Flagged
+              </SealBadge>
             )}
-            {isMatch && <Badge className="bg-teal-700 hover:bg-teal-700">Match</Badge>}
-            {batchCheckedBy && batchCheckedBy.length > 0 && (
-              <Badge className="gap-1 bg-emerald-700 hover:bg-emerald-700">
-                <ClipboardCheck className="size-3.5" aria-hidden /> Batch checked
-              </Badge>
+            {batchChecked && (
+              <SealBadge variant="seal" icon={<SealIcon />}>
+                Batch checked
+              </SealBadge>
             )}
             {posterBadge && (
-              <Badge variant="secondary" className="gap-1 text-teal-900 bg-teal-100 dark:bg-teal-900 dark:text-teal-50">
-                <BadgeCheck className="size-3.5" aria-hidden /> {posterBadge === 'pharmacist' ? 'Verified pharmacist' : 'Verified member'}
-              </Badge>
+              <SealBadge variant="sticker" icon={<PharmacistIcon />}>
+                {posterBadge === 'pharmacist' ? 'Verified pharmacist' : 'Verified member'}
+              </SealBadge>
             )}
             {listing.type === 'offer' &&
               (approved ? (
-                <Badge variant="secondary" className="gap-1">
-                  <ShieldCheck className="size-3.5" aria-hidden /> AI approved
-                </Badge>
+                <SealBadge variant="perforated" icon={<ScanIcon />}>
+                  AI approved
+                </SealBadge>
               ) : (
-                <Badge variant="outline" className="gap-1 text-amber-700 border-amber-600">
-                  <ShieldAlert className="size-3.5" aria-hidden /> Not approved
-                </Badge>
+                <SealBadge variant="caution" icon={<ShieldAlert />}>
+                  Not approved
+                </SealBadge>
               ))}
           </div>
-        </div>
+        )}
 
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
           {listing.form && <span className="capitalize">{listing.form}</span>}
@@ -103,26 +116,32 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
           </span>
         </div>
 
-        {batchCheckedBy && batchCheckedBy.length > 0 && (
-          <p className="text-sm text-emerald-800 dark:text-emerald-300">Checked by {batchCheckedBy.join(', ')}</p>
+        {batchChecked && batchCheckedBy && (
+          <p className="text-sm font-medium text-band-ink">Checked by {batchCheckedBy.join(', ')}</p>
         )}
-        {flagged && <p className="text-sm text-red-700 dark:text-red-300">A verifier flagged this. Don't use it without asking a pharmacist.</p>}
+        {flagged && (
+          <p className="text-sm font-semibold text-flag-ink">A verifier flagged this. Don't use it without asking a pharmacist.</p>
+        )}
 
-        {onBatchCheck && (
-          <Button variant="outline" size="sm" onClick={onBatchCheck} disabled={batchCheckPending} className="mr-2">
-            {batchCheckPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ClipboardCheck className="size-4" aria-hidden />}
-            Batch checked
-          </Button>
+        {(onBatchCheck || contactHref || extraActions) && (
+          <div className="flex flex-wrap items-center gap-2">
+            {contactHref && (
+              <Button asChild variant={isMatch ? 'default' : 'outline'} className="flex-1 basis-full sm:basis-auto sm:flex-none">
+                <Link to={contactHref}>
+                  <MessageCircle className="size-4" aria-hidden />
+                  {listing.type === 'offer' ? 'Ask for this · اطلب' : 'I can help · أستطيع المساعدة'}
+                </Link>
+              </Button>
+            )}
+            {onBatchCheck && (
+              <Button variant="outline" onClick={onBatchCheck} disabled={batchCheckPending}>
+                {batchCheckPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <SealIcon className="size-4" />}
+                Batch checked
+              </Button>
+            )}
+            {extraActions}
+          </div>
         )}
-        {contactHref && (
-          <Button asChild variant={isMatch ? 'default' : 'outline'} size="sm" className={isMatch ? 'bg-teal-700 hover:bg-teal-800' : undefined}>
-            <Link to={contactHref}>
-              <MessageCircle className="size-4" aria-hidden />
-              {listing.type === 'offer' ? 'Ask for this · اطلب' : 'I can help · أستطيع المساعدة'}
-            </Link>
-          </Button>
-        )}
-        {extraActions}
       </CardContent>
     </Card>
   );
