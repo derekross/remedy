@@ -172,7 +172,7 @@ const BrainPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title={t('brain.title')}>
+      <PageHeader title={t('brain.title')} back="/">
         <p className="text-lg text-muted-foreground">{t('brain.intro')}</p>
       </PageHeader>
 

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Camera, Info, List, Map as MapIcon, Plus, X } from 'lucide-react';
+import { ArrowRight, Info, List, Map as MapIcon, X } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { ReportOfferButton } from '@/components/remedy/ReportOfferButton';
@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -33,6 +34,26 @@ import { useT } from '@/i18n';
 const AreaMap = lazy(() => import('@/components/remedy/AreaMap'));
 
 const ALL = '__all__';
+
+/** A big tappable card on the home screen, after the team's Apple-style mock. */
+function HomeAction({ to, kicker, title, text, dark }: { to: string; kicker: string; title: string; text: string; dark?: boolean }) {
+  const className = cn(
+    'group block rounded-[28px] p-4 shadow-sm ring-1 transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    dark ? 'bg-[#1d1d1f] text-white ring-black/10 dark:bg-[#2c2c2e]' : 'bg-card text-card-foreground ring-black/[0.04]',
+  );
+  const body = (
+    <div className="flex items-start justify-between gap-3">
+      <div>
+        <div className={cn('text-[12px] font-semibold uppercase tracking-[0.08em]', dark ? 'text-white/60' : 'text-tint')}>{kicker}</div>
+        <div className="mt-1 text-[20px] font-semibold tracking-tight">{title}</div>
+        <p className={cn('mt-1 text-[14px]', dark ? 'text-white/70' : 'text-muted-foreground')}>{text}</p>
+      </div>
+      <ArrowRight className={cn('mt-1 size-6 shrink-0 transition group-hover:translate-x-0.5 rtl:-scale-x-100', dark ? 'text-white/80' : 'text-tint')} aria-hidden />
+    </div>
+  );
+  // In-page jumps (#board) are plain anchors; routes use the router.
+  return to.startsWith('#') ? <a href={to} className={className}>{body}</a> : <Link to={to} className={className}>{body}</Link>;
+}
 const devMode = CHECKER_PUBKEYS.length === 0;
 
 function ListSkeleton() {
@@ -177,23 +198,19 @@ const Index = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title={t('browse.title')}>
-        <p className="text-lg text-muted-foreground">
-          {t('browse.intro')}
-        </p>
-        <div className="pt-1 flex flex-wrap gap-2">
-          <Button asChild className="flex-1 sm:flex-none">
-            <Link to="/need">
-              <Plus className="size-4" aria-hidden /> {t('browse.needCta')}
-            </Link>
-          </Button>
-          <Button asChild variant="outline" className="flex-1 sm:flex-none">
-            <Link to="/offer">
-              <Camera className="size-4" aria-hidden /> {t('browse.shareCta')}
-            </Link>
-          </Button>
-        </div>
+      <PageHeader
+        eyebrow={t('browse.home.eyebrow')}
+        title={<>{t('browse.home.title1')}<br />{t('browse.home.title2')}</>}
+      >
+        <p className="text-[17px] leading-relaxed text-muted-foreground">{t('browse.home.intro')}</p>
       </PageHeader>
+
+      <nav className="mb-3 space-y-3" aria-label={t('browse.title')}>
+        <HomeAction to="/offer" kicker={t('browse.home.share.kicker')} title={t('browse.home.share.title')} text={t('browse.home.share.text')} />
+        <HomeAction to="#board" kicker={t('browse.home.browse.kicker')} title={t('browse.home.browse.title')} text={t('browse.home.browse.text')} />
+        <HomeAction to="/need" dark kicker={t('browse.home.need.kicker')} title={t('browse.home.need.title')} text={t('browse.home.need.text')} />
+      </nav>
+      <p className="mb-10 text-center type-footnote text-muted-foreground">{t('browse.home.principles')}</p>
 
       {devMode && (
         <Alert className="mb-6 border-[1.5px] border-dashed border-ink/50">
@@ -213,20 +230,32 @@ const Index = () => {
         </section>
       )}
 
-      <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Select value={ingredient} onValueChange={setIngredient}>
-          <SelectTrigger className="w-full" aria-label={t('browse.filter.medicine')}>
-            <SelectValue placeholder={t('browse.filter.allMedicines')} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t('browse.filter.allMedicines')}</SelectItem>
-            {SEED_CARDS.map((c) => (
-              <SelectItem key={c.ingredient} value={c.ingredient}>
-                {pick({ en: c.nameEn, ar: c.nameAr, fr: c.nameFr })}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <section id="board" className="mb-4 scroll-mt-20 space-y-3" aria-labelledby="board-heading">
+        <div>
+          <h2 id="board-heading" className="type-title-1">{t('browse.board.title')}</h2>
+          <p className="type-subhead text-muted-foreground">{t('browse.board.intro')}</p>
+        </div>
+        {/* Medicine chips (mock style): All, then medicines that are on the board, or the selected one. */}
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t('browse.filter.medicine')}>
+          {[ALL, ...SEED_CARDS.map((c) => c.ingredient).filter((i) => i === ingredient || [...(offers.data ?? []), ...(needs.data ?? [])].some((l) => l.ingredient === i))].map((i) => {
+            const c = SEED_CARDS.find((x) => x.ingredient === i);
+            const active = ingredient === i;
+            return (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setIngredient(i)}
+                className={cn(
+                  'shrink-0 rounded-full px-3.5 py-2 text-[14px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  active ? 'bg-foreground text-background' : 'bg-card text-card-foreground shadow-sm ring-1 ring-black/[0.05]',
+                )}
+              >
+                {i === ALL ? t('browse.board.all') : c ? pick({ en: c.nameEn, ar: c.nameAr, fr: c.nameFr }) : i}
+              </button>
+            );
+          })}
+        </div>
         <Select value={area} onValueChange={(v) => { setArea(v); setCell(null); }}>
           <SelectTrigger className="w-full" aria-label={t('browse.filter.area')}>
             <SelectValue placeholder={t('browse.filter.allAreas')} />
@@ -240,7 +269,7 @@ const Index = () => {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </section>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup

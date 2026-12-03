@@ -64,6 +64,17 @@ const offer: Translation<typeof en> = {
     denied: 'L’accès à la caméra a été bloqué. Autorisez la caméra dans la barre d’adresse du navigateur, ou choisissez une photo.',
     unavailable: 'Aucune caméra trouvée. Choisissez une photo.',
   },
+  confirm: {
+    ready: 'Prêt',
+    medicine: 'Médicament',
+    brand: 'Boîte',
+    strength: 'Dosage',
+    form: 'Forme',
+    expiry: 'Expiration',
+    package: 'Emballage',
+    sealed: 'Scellé',
+    watermarkNote: 'Ensuite : choisissez une zone approximative (une ville, jamais votre adresse). La photo publiée porte votre npub abrégé en filigrane.',
+  },
 };
 
 export default offer;

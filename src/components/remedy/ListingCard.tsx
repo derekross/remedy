@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Clock, Loader2, MapPin, MessageCircle, ShieldAlert } from 'lucide-react';
+import { nip19 } from 'nostr-tools';
+import { Clock, Loader2, MapPin, MessageCircle } from 'lucide-react';
 
-import { HazardIcon, PharmacistIcon, ScanIcon, SealBadge, SealIcon } from '@/components/remedy/brand/SealBadge';
+import { Pill } from '@/components/remedy/brand/PageHeader';
+import { SealIcon } from '@/components/remedy/brand/SealBadge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import type { Listing } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
 import { findArea } from '@/lib/remedy/areas';
@@ -47,77 +48,76 @@ function formLabel(form: string, t: (key: Key) => string): string {
   return label === key ? form : label;
 }
 
+/** Left-to-right isolate (LRI…PDI): keeps "500 mg" and "2027-03" intact inside Arabic text. */
+const ltr = (s: string) => `\u2066${s}\u2069`;
+
+/** Short npub for photo credit lines: npub1abcd…wxyz. */
+function shortNpub(pubkey: string): string {
+  const n = nip19.npubEncode(pubkey);
+  return `${n.slice(0, 9)}…${n.slice(-4)}`;
+}
+
+/** Package photo, or a tinted tile with the medicine name when there's no photo. */
+function Thumb({ src, name }: { src?: string; name: string }) {
+  return (
+    <div className="relative size-[84px] shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-tint to-[#5ac8fa] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">
+      {src ? (
+        <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="size-full object-cover" />
+      ) : (
+        <span className="flex size-full items-end p-2 text-[11px] font-semibold leading-tight text-white">{name}</span>
+      )}
+    </div>
+  );
+}
+
 export function ListingCard({ listing, approved, isMatch, contactHref, posterBadge, batchCheckedBy, flagged, onBatchCheck, batchCheckPending, extraActions }: ListingCardProps) {
   const card = findCard(listing.ingredient);
   const area = listing.area ? findArea(listing.area) : undefined;
   const { t, pick } = useT();
   const name = card ? pick({ en: card.nameEn, ar: card.nameAr, fr: card.nameFr }) : listing.ingredient;
   const areaName = area ? pick({ en: area.name, ar: area.nameAr, fr: area.nameFr }) : listing.area;
-
   const batchChecked = Boolean(batchCheckedBy && batchCheckedBy.length > 0);
+  const details = [listing.strength && ltr(listing.strength), listing.form && formLabel(listing.form, t)].filter(Boolean).join(' · ');
 
   return (
-    <Card
+    <article
       className={cn(
-        'gap-0 overflow-hidden py-0',
-        flagged ? 'ring-2 ring-inset ring-flag' : isMatch && 'ring-2 ring-inset ring-primary',
+        'overflow-hidden rounded-[22px] bg-card text-card-foreground shadow-sm ring-1 ring-black/[0.04]',
+        flagged ? 'ring-2 ring-flag' : isMatch && 'ring-2 ring-primary',
       )}
     >
       {!flagged && isMatch && <p className="bg-tint-soft px-4 py-1.5 type-footnote font-semibold text-tint">{t('listing.match')}</p>}
-      <CardContent className="p-4 space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <h3 className="type-title-3">
-            {name} {listing.strength && <span className="font-normal text-muted-foreground">{listing.strength}</span>}
-          </h3>
-        </div>
-
-        {(flagged || batchChecked || posterBadge || listing.type === 'offer') && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {flagged && (
-              <SealBadge variant="flag" icon={<HazardIcon />}>
-                {t('listing.badge.flagged')}
-              </SealBadge>
-            )}
-            {batchChecked && (
-              <SealBadge variant="seal" icon={<SealIcon />}>
-                {t('listing.badge.batchChecked')}
-              </SealBadge>
-            )}
-            {posterBadge && (
-              <SealBadge variant="sticker" icon={<PharmacistIcon />}>
-                {posterBadge === 'pharmacist' ? t('listing.badge.pharmacist') : t('listing.badge.member')}
-              </SealBadge>
-            )}
-            {listing.type === 'offer' &&
-              (approved ? (
-                <SealBadge variant="perforated" icon={<ScanIcon />}>
-                  {t('listing.badge.approved')}
-                </SealBadge>
-              ) : (
-                <SealBadge variant="caution" icon={<ShieldAlert />}>
-                  {t('listing.badge.notApproved')}
-                </SealBadge>
-              ))}
+      <div className="space-y-3 p-3">
+        <div className="flex items-start gap-3">
+          <Thumb src={listing.type === 'offer' ? listing.image : undefined} name={name} />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div>
+              <h3 className="text-[18px] font-semibold leading-tight tracking-tight">{name}</h3>
+              {details && <p className="mt-0.5 type-footnote text-muted-foreground">{details}</p>}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {listing.area && (
+                <Pill tone="gray"><MapPin aria-hidden />{areaName}</Pill>
+              )}
+              {flagged && <Pill tone="red">{t('listing.badge.flagged')}</Pill>}
+              {batchChecked && <Pill tone="green">{t('listing.badge.batchChecked')}</Pill>}
+              {posterBadge && (
+                <Pill tone="green">{posterBadge === 'pharmacist' ? t('listing.badge.pharmacist') : t('listing.badge.member')}</Pill>
+              )}
+              {listing.type === 'offer' && (approved
+                ? <Pill tone="blue">{t('listing.badge.approved')}</Pill>
+                : <Pill tone="amber">{t('listing.badge.notApproved')}</Pill>)}
+            </div>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
+              {listing.expiry && <span>{t('listing.expiry', { date: ltr(listing.expiry) })}</span>}
+              <span className="inline-flex items-center gap-1"><Clock className="size-3" aria-hidden />{timeAgo(listing.createdAt, t)}</span>
+              {listing.type === 'offer' && listing.image && <span dir="ltr" className="truncate">{t('listing.photoBy', { npub: shortNpub(listing.event.pubkey) })}</span>}
+            </p>
           </div>
-        )}
-
-        <div className="flex flex-wrap gap-x-4 gap-y-1 type-subhead text-muted-foreground">
-          {listing.form && <span className="capitalize">{formLabel(listing.form, t)}</span>}
-          {listing.area && (
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="size-3.5" aria-hidden />
-              {areaName}
-            </span>
-          )}
-          {listing.expiry && <span>{t('listing.expiry', { date: listing.expiry })}</span>}
-          <span className="inline-flex items-center gap-1">
-            <Clock className="size-3.5" aria-hidden />
-            {timeAgo(listing.createdAt, t)}
-          </span>
         </div>
 
         {batchChecked && batchCheckedBy && (
-          <p className="type-subhead font-medium text-tint">{t('listing.checkedBy', { names: batchCheckedBy.join(t('listing.listSeparator')) })}</p>
+          <p className="type-subhead font-medium text-verified-ink">{t('listing.checkedBy', { names: batchCheckedBy.join(t('listing.listSeparator')) })}</p>
         )}
         {flagged && (
           <p className="type-subhead font-semibold text-flag-ink">{t('listing.flaggedWarning')}</p>
@@ -126,7 +126,7 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
         {(onBatchCheck || contactHref || extraActions) && (
           <div className="flex flex-wrap items-center gap-2">
             {contactHref && (
-              <Button asChild variant={isMatch ? 'default' : 'secondary'} className="flex-1 basis-full sm:basis-auto sm:flex-none">
+              <Button asChild variant={isMatch ? 'default' : 'secondary'} className="flex-1 basis-full rounded-full sm:basis-auto sm:flex-none">
                 <Link to={contactHref}>
                   <MessageCircle className="size-4" aria-hidden />
                   {listing.type === 'offer' ? t('listing.askForThis') : t('listing.canHelp')}
@@ -134,7 +134,7 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
               </Button>
             )}
             {onBatchCheck && (
-              <Button variant="secondary" onClick={onBatchCheck} disabled={batchCheckPending}>
+              <Button variant="secondary" className="rounded-full" onClick={onBatchCheck} disabled={batchCheckPending}>
                 {batchCheckPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <SealIcon className="size-4" />}
                 {t('listing.batchCheckButton')}
               </Button>
@@ -142,7 +142,7 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
             {extraActions}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </article>
   );
 }

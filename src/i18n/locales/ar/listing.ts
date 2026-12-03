@@ -64,6 +64,7 @@ const listing: Translation<typeof en> = {
     failed: 'تعذّر الاتصال بالخوادم',
     failedDescription: 'حاول مجدداً بعد قليل.',
   },
+  photoBy: 'الصورة · {npub}',
 };
 
 export default listing;

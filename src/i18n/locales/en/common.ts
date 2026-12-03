@@ -1,5 +1,6 @@
 /** English source for shared UI: navigation, the disclaimer, the language switcher. */
 const common = {
+  back: 'Back',
   appName: 'Remedy',
   nav: {
     main: 'Main',

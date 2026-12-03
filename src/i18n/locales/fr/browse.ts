@@ -52,6 +52,21 @@ const browse: Translation<typeof en> = {
     empty: 'Rien sur la carte pour l’instant.',
     note: 'Les carrés montrent des zones approximatives (environ 30 à 40 km), jamais l’adresse de quelqu’un. Touchez un carré pour voir ce qu’il contient. Les images de la carte viennent d’OpenStreetMap.',
   },
+  home: {
+    eyebrow: 'Quand les rayons sont vides',
+    title1: 'Trouvez le médicament.',
+    title2: 'Pas seulement la marque.',
+    intro: 'La crise coupe l’approvisionnement. Des médicaments inutilisés dorment chez les gens. Remedy aide les voisins à partager des boîtes scellées, en sécurité.',
+    share: { kicker: 'Partager', title: 'J’ai un médicament inutilisé', text: 'Photographiez une boîte scellée. L’IA la lit. Publiez-la sur le tableau.' },
+    browse: { kicker: 'Parcourir', title: 'Voir ce qui est disponible', text: 'Des boîtes scellées près de vous, par zone approximative seulement.' },
+    need: { kicker: 'Besoin', title: 'J’ai besoin d’un médicament', text: 'Choisissez le médicament. Nous associons le principe actif, quelle que soit la marque.' },
+    principles: 'Pas d’ordonnances · Pas de vente · Zones approximatives · Confiance des pharmaciens',
+  },
+  board: {
+    title: 'Annonces',
+    intro: 'Zones approximatives seulement. Boîtes scellées vérifiées par l’IA.',
+    all: 'Tout',
+  },
 };
 
 export default browse;

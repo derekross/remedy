@@ -2,6 +2,7 @@ import type { Translation } from '../../types';
 import type en from '../en/common';
 
 const common: Translation<typeof en> = {
+  back: 'رجوع',
   appName: 'Remedy',
   nav: {
     main: 'القائمة الرئيسية',

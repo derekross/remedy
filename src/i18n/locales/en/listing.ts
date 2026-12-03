@@ -42,6 +42,7 @@ const listing = {
     failed: 'Couldn’t reach the relays',
     failedDescription: 'Try again in a moment.',
   },
+  photoBy: 'Photo · {npub}',
 };
 
 export default listing;
