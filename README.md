@@ -45,10 +45,36 @@ npm run dev        # the app
 npm run checker    # the AI checker service (needs a vision model)
 ```
 
-Copy `.env.example` to `.env`. The checker talks to any OpenAI-compatible vision
-endpoint (local Ollama by default) and prints its pubkey on start; put that in
-`VITE_REMEDY_CHECKER_PUBKEYS`. Phones need HTTPS for the camera and to reach the
-checker (Tailscale Serve works well).
+Two env files, on purpose:
+
+- `.env` (from `.env.example`): **public** app settings. Anything named `VITE_*`
+  is bundled into the app that every visitor downloads.
+- `checker/.env` (from `checker/.env.example`): the checker's **secrets**, the AI
+  provider key and the checker's nsec. Only `npm run checker` reads it.
+
+The checker talks to any OpenAI-compatible vision endpoint (local Ollama by
+default) and prints its pubkey on start; put that in `VITE_REMEDY_CHECKER_PUBKEYS`.
+Phones need HTTPS for the camera and to reach the checker (Tailscale Serve works
+well; set `CHECKER_PUBLIC_URL` to the HTTPS address).
+
+### Keeping AI keys out of the app
+
+The browser app holds **no AI keys**. Every AI call goes through the checker:
+
+1. **Keys live server-side only**, in `checker/.env` (git-ignored). The build
+   fails if a `VITE_*` variable's name or value looks like a secret
+   (`vite.config.ts`, `noSecretsInBundle`).
+2. **Signed requests.** The app signs each checker call with the user's Nostr key
+   (NIP-98: method, exact URL, body hash, 60-second window, single use). The
+   checker takes the account from the signature, not the request body.
+3. **Limits.** Per account and per IP (10 checks per 10 minutes by default), a
+   daily cap on AI calls, a 6 MB body cap and `max_tokens` on every model call,
+   so a leaked URL can't run up a bill.
+4. **No leaks back.** Provider errors are logged on the checker only; clients get
+   a generic message. `/health` shows only the checker's pubkey.
+5. **Operations.** Use a dedicated provider key with a spend limit and rotate it
+   after the event. Prefer a local model. GitHub secret scanning and push
+   protection are on for this repo.
 
 ```sh
 npm test           # type check, lint, tests, build
