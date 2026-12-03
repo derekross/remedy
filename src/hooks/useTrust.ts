@@ -6,7 +6,9 @@ import type { NostrEvent } from '@nostrify/nostrify';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { DEFAULT_TRUST_ROOTS, KIND_APP_DATA, KIND_ATTESTATION, KIND_ATTESTOR_RECOMMENDATION } from '@/lib/remedy/constants';
 import {
+  addressOwner,
   deletedAddresses,
+  hopWeights,
   MAX_HOPS,
   parseClaim,
   recommendedBy,
@@ -103,7 +105,16 @@ export function useTrust() {
               { signal },
             )
           : [];
-      const claimVerdicts = verdicts(attestations, trusted, 'a');
+      // Two passes: a verifier who is flagged themselves stops counting (roots excepted).
+      const weights = hopWeights(verifiers);
+      let claimVerdicts = verdicts(attestations, weights, 'a', addressOwner);
+      const flaggedVerifiers = claims
+        .filter((cl) => claimVerdicts.get(cl.address)?.status === 'flagged' && (verifiers.get(cl.pubkey) ?? 0) > 0)
+        .map((cl) => cl.pubkey);
+      if (flaggedVerifiers.length > 0) {
+        for (const pk of flaggedVerifiers) weights.delete(pk);
+        claimVerdicts = verdicts(attestations, weights, 'a', addressOwner);
+      }
 
       const pharmacists = new Set<string>();
       const members = new Set<string>();
@@ -114,7 +125,8 @@ export function useTrust() {
           flagged.add(cl.pubkey);
           continue;
         }
-        const verified = v?.status === 'verified' || (cl.role === 'pharmacist' && verifiers.get(cl.pubkey) === 0);
+        const isRootPharmacist = cl.role === 'pharmacist' && verifiers.get(cl.pubkey) === 0;
+        const verified = v?.status === 'verified' || isRootPharmacist;
         if (verified) (cl.role === 'pharmacist' ? pharmacists : members).add(cl.pubkey);
       }
       for (const pk of flagged) {
@@ -135,29 +147,45 @@ export interface OfferTrust {
   flagged: boolean;
 }
 
-/** Batch checks and flags on offers, from verified pharmacists and verifiers only. */
-export function useOfferTrust(offerIds: string[], trust: TrustState | undefined) {
+export interface OfferRef {
+  id: string;
+  pubkey: string;
+}
+
+/**
+ * Batch checks and flags on offers. Verified pharmacists weigh 1 (they can batch
+ * check and flag); verifiers weigh by hop (they can flag). The poster's own
+ * attestations are ignored.
+ */
+export function useOfferTrust(offers: OfferRef[], trust: TrustState | undefined) {
   const { nostr } = useNostr();
-  const signers = useMemo(
-    () => (trust ? [...new Set([...trust.pharmacists, ...trust.verifiers.keys()])] : []),
-    [trust],
-  );
+  const weights = useMemo(() => {
+    if (!trust) return new Map<string, number>();
+    const w = hopWeights(trust.verifiers);
+    for (const pk of trust.pharmacists) w.set(pk, Math.max(w.get(pk) ?? 0, 1));
+    for (const pk of trust.flagged) w.delete(pk);
+    return w;
+  }, [trust]);
+  const signers = useMemo(() => [...weights.keys()].sort(), [weights]);
+  const ids = useMemo(() => offers.map((o) => o.id).sort(), [offers]);
 
   return useQuery({
-    queryKey: ['remedy', 'offer-trust', offerIds, signers],
-    enabled: offerIds.length > 0 && signers.length > 0,
+    queryKey: ['remedy', 'offer-trust', ids, signers],
+    enabled: ids.length > 0 && signers.length > 0,
     queryFn: async (c) => {
       const events = await nostr.query(
-        [{ kinds: [KIND_ATTESTATION], authors: signers, '#e': offerIds, limit: 2000 }],
+        [{ kinds: [KIND_ATTESTATION], authors: signers, '#e': ids, limit: 2000 }],
         { signal: AbortSignal.any([c.signal, AbortSignal.timeout(8000)]) },
       );
-      const v = verdicts(events, new Set(signers), 'e');
+      const owners = new Map(offers.map((o) => [o.id, o.pubkey]));
+      const v = verdicts(events, weights, 'e', (id) => owners.get(id));
       const out = new Map<string, OfferTrust>();
-      for (const id of offerIds) {
+      for (const id of ids) {
         const verdict = v.get(id);
         out.set(id, {
           flagged: verdict?.status === 'flagged',
-          batchCheckedBy: verdict?.status === 'verified' ? verdict.by.filter((pk) => trust?.pharmacists.has(pk)) : [],
+          batchCheckedBy:
+            verdict && verdict.status !== 'flagged' ? verdict.validBy.filter((pk) => trust?.pharmacists.has(pk)) : [],
         });
       }
       return out;
