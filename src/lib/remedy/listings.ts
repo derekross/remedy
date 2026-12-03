@@ -1,6 +1,7 @@
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { APP_TAG, GEOHASH_PRECISION, INGREDIENT_NAMESPACE, KIND_LISTING, NEED_TAG, OFFER_TAG } from './constants';
+import { ASSESSMENT_VERSION, type EvidenceHash } from './assessment';
 
 export type ListingType = 'offer' | 'need';
 
@@ -111,11 +112,14 @@ export interface OfferInput {
   geohash: string;
   /** NIP-92 imeta entries from the Blossom upload, e.g. ["url https://…", "x …"]. */
   imeta: string[];
+  evidence: EvidenceHash[];
+  /** Keep published_at equal to the signed event timestamp, including after an upload. */
+  createdAt: number;
 }
 
 /** Tags for an offer. Fields come from the AI checker's approval, never typed by the user. */
 export function offerTags(input: OfferInput): string[][] {
-  const now = Math.floor(Date.now() / 1000);
+  const now = input.createdAt;
   return [
     ['d', input.d],
     ['title', `${input.nameEn} ${input.strength} ${input.form}`],
@@ -126,6 +130,10 @@ export function offerTags(input: OfferInput): string[][] {
     ['strength', input.strength],
     ['form', input.form],
     ['expiry', input.expiry],
+    ['assessment', ASSESSMENT_VERSION],
+    ['condition', 'appears_sealed'],
+    ['review', 'pharmacist_required'],
+    ...input.evidence.map((e) => ['photo', e.slot, e.sha256]),
     ['location', input.area],
     ['g', input.geohash.slice(0, GEOHASH_PRECISION)],
     ['status', 'active'],
@@ -133,4 +141,13 @@ export function offerTags(input: OfferInput): string[][] {
     ...(input.imeta.length > 0 ? [['imeta', ...input.imeta]] : []),
     ['alt', `Remedy medicine offer: ${input.nameEn} ${input.strength}`],
   ];
+}
+
+/** Create after the upload, keeping the signed timestamp and published_at exactly aligned. */
+export function offerEventTemplate(input: Omit<OfferInput, 'd' | 'createdAt'>) {
+  const createdAt = Math.floor(Date.now() / 1000);
+  return {
+    kind: KIND_LISTING, content: '', created_at: createdAt,
+    tags: offerTags({ ...input, d: crypto.randomUUID(), createdAt }),
+  };
 }
