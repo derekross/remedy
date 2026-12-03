@@ -69,9 +69,34 @@ never used as a URL.
 **Closing.** The listing's author republishes it with `["status","sold"]` once the
 medicine has changed hands ("Mark as given" for offers, "I received it" for needs).
 
+## Verification requests: app data (kind 30078)
+
+A person asks to be verified from `/verify`, after backing up their key. The
+request is a public, replaceable claim signed by their own account key:
+
+| Tag | Example | Notes |
+| --- | --- | --- |
+| `d` | `medex:member-claim` or `medex:pharmacist-claim` | one live claim per role |
+| `t` | `medex` | |
+| `role` | `member` / `pharmacist` | |
+| `name` | `Rania Haddad` | also saved as the kind 0 `name` |
+| `location` | `Beirut` | preset area name |
+| `pharmacy` | `Haddad Pharmacy` | pharmacists only |
+| `license` | `12345` | pharmacists only: Order of Pharmacists registration number |
+| `alt` | human-readable | NIP-31 |
+
+Content is empty. A claim grants nothing by itself: verifiers approve it with a
+kind 31871 attestation about the claimant (not built yet).
+
+## Accounts and key backups (client only, nothing published)
+
+A visitor with no account gets a fresh key on first load, kept in the browser's
+login store. Settings exports it only as a NIP-49 `ncryptsec` (scrypt log_n 16,
+key-security byte `0x02`) inside a text file; the raw `nsec` is never shown or
+downloaded. Restore takes that file plus its password.
+
 ## Planned (not built yet)
 
 - Medicine cards: kind 30078, `d` = `medex:card:<ingredient>`
 - Lessons: kind 30078, `d` = `medex:lesson:<id>`
-- Pharmacist claim: kind 30078, `d` = `medex:pharmacist-claim`
-- Pharmacist trust: 31871 attestations, 31873 recommendations
+- Verification: 31871 attestations by verifiers about a claim's author; 31873 recommendations
