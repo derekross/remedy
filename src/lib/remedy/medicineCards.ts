@@ -3,7 +3,7 @@
  * so brand names don't matter (Panadol = Tylenol = paracetamol).
  *
  * SEED DATA: a starting set so the app works before pharmacist-approved cards
- * (kind 30078, d = medex:card:<ingredient>) are published. Marcel replaces and
+ * (kind 30078, d = medex:card:<ingredient>) are published. The partner pharmacist replaces and
  * extends these; brand lists are examples, not a complete local catalog.
  */
 export interface MedicineCard {
