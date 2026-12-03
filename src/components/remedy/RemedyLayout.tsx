@@ -7,7 +7,8 @@ import { cn } from '@/lib/utils';
 
 const navItems = [
   { to: '/', label: 'Browse', labelAr: 'تصفح' },
-  { to: '/need', label: 'Need medicine', labelAr: 'أحتاج دواء' },
+  { to: '/need', label: 'Need', labelAr: 'أحتاج دواء' },
+  { to: '/offer', label: 'Share', labelAr: 'شارك دواء' },
 ];
 
 export function RemedyLayout({ children }: { children: ReactNode }) {

@@ -99,3 +99,38 @@ export function needTags(input: NeedInput): string[][] {
     ['alt', `Remedy medicine request: ${input.nameEn} ${input.strength}`],
   ];
 }
+
+export interface OfferInput {
+  d: string;
+  ingredient: string;
+  nameEn: string;
+  strength: string;
+  form: string;
+  expiry: string;
+  area: string;
+  geohash: string;
+  /** NIP-92 imeta entries from the Blossom upload, e.g. ["url https://…", "x …"]. */
+  imeta: string[];
+}
+
+/** Tags for an offer. Fields come from the AI checker's approval, never typed by the user. */
+export function offerTags(input: OfferInput): string[][] {
+  const now = Math.floor(Date.now() / 1000);
+  return [
+    ['d', input.d],
+    ['title', `${input.nameEn} ${input.strength} ${input.form}`],
+    ['t', APP_TAG],
+    ['t', OFFER_TAG],
+    ['L', INGREDIENT_NAMESPACE],
+    ['l', input.ingredient, INGREDIENT_NAMESPACE],
+    ['strength', input.strength],
+    ['form', input.form],
+    ['expiry', input.expiry],
+    ['location', input.area],
+    ['g', input.geohash.slice(0, GEOHASH_PRECISION)],
+    ['status', 'active'],
+    ['published_at', String(now)],
+    ...(input.imeta.length > 0 ? [['imeta', ...input.imeta]] : []),
+    ['alt', `Remedy medicine offer: ${input.nameEn} ${input.strength}`],
+  ];
+}

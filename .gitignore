@@ -10,3 +10,6 @@ dist
 .env
 .env.*
 !.env.example
+
+# Remedy checker private key
+checker/.checker-key

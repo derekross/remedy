@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Info, Plus } from 'lucide-react';
+import { Camera, Info, Plus } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { ListingCard } from '@/components/remedy/ListingCard';
@@ -89,10 +89,15 @@ const Index = () => {
         <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">
           اعثر على الدواء في الأزمات. شارك ما لديك.
         </p>
-        <div className="pt-2">
+        <div className="pt-2 flex flex-wrap gap-2">
           <Button asChild className="bg-teal-700 hover:bg-teal-800">
             <Link to="/need">
               <Plus className="size-4" aria-hidden /> I need a medicine
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/offer">
+              <Camera className="size-4" aria-hidden /> Share unused medicine
             </Link>
           </Button>
         </div>

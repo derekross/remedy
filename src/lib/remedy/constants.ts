@@ -27,3 +27,6 @@ export const CHECKER_PUBKEYS: string[] = (import.meta.env.VITE_REMEDY_CHECKER_PU
   .split(',')
   .map((s: string) => s.trim())
   .filter((s: string) => /^[0-9a-f]{64}$/.test(s));
+
+/** URL of the AI checker service (HTTPS in production, e.g. via Tailscale Serve). */
+export const CHECKER_URL: string = (import.meta.env.VITE_REMEDY_CHECKER_URL ?? 'http://localhost:8787').replace(/\/$/, '');

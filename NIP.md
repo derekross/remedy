@@ -30,9 +30,12 @@ listing, never the user's main key. Content is empty: no free text.
 
 ## AI checker approval: Attestation (kind 31871)
 
-Attestations NIP (Nathan Day). The checker service signs, with its own key:
-`["a","30402:<pubkey>:<d>"]`, `["s","valid"]`, optional `valid_to`/`expiration`,
-content = what it saw ("sealed, unused, exp 2027-06"). Clients trust only the
+Attestations NIP (Nathan Day). The checker service (`checker/server.ts`) signs,
+with its own key: `["e","<offer event id>"]`, `["p","<offerer>"]`, `["s","valid"]`,
+`valid_to` and `expiration` = end of the medicine's expiry month, content = what it
+saw ("Sealed, unused, Paracetamol 500 mg tablet, exp 2027-06"). It points at the
+exact event id, so re-publishing the listing with different details drops the
+approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
 ## Planned (not built yet)

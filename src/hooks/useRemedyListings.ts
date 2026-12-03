@@ -5,7 +5,7 @@ import { CHECKER_PUBKEYS, KIND_ATTESTATION, KIND_LISTING, NEED_TAG, OFFER_TAG } 
 import { latestActive, parseListing, type Listing } from '@/lib/remedy/listings';
 
 export interface Offer extends Listing {
-  /** True when an AI checker signed a `valid` attestation for this offer. */
+  /** True when an AI checker signed a `valid` attestation for this exact event (edits drop it). */
   approved: boolean;
 }
 
@@ -38,23 +38,23 @@ export function useOffers() {
       const events = await nostr.query([{ kinds: [KIND_LISTING], '#t': [OFFER_TAG], limit: 300 }], { signal });
       const offers = latestActive(events.map(parseListing).filter((l): l is Listing => l?.type === 'offer'));
 
-      let approvedCoords = new Set<string>();
+      let approvedIds = new Set<string>();
       if (CHECKER_PUBKEYS.length > 0 && offers.length > 0) {
         // Trust boundary: only attestations signed by the configured checker keys count.
         const attestations = await nostr.query(
-          [{ kinds: [KIND_ATTESTATION], authors: CHECKER_PUBKEYS, '#a': offers.map((o) => o.coordinate), limit: 1000 }],
+          [{ kinds: [KIND_ATTESTATION], authors: CHECKER_PUBKEYS, '#e': offers.map((o) => o.event.id), limit: 1000 }],
           { signal },
         );
-        approvedCoords = latestApprovals(attestations);
+        approvedIds = latestApprovals(attestations);
       }
 
-      return offers.map<Offer>((o) => ({ ...o, approved: approvedCoords.has(o.coordinate) }));
+      return offers.map<Offer>((o) => ({ ...o, approved: approvedIds.has(o.event.id) }));
     },
     refetchInterval: 15000,
   });
 }
 
-/** Coordinates whose latest checker attestation (per signer + d) is `valid` and not expired. */
+/** Event ids whose latest checker attestation (per signer + d) is `valid` and not expired. */
 function latestApprovals(events: { pubkey: string; created_at: number; tags: string[][] }[]): Set<string> {
   const now = Math.floor(Date.now() / 1000);
   const latest = new Map<string, (typeof events)[number]>();
@@ -67,9 +67,9 @@ function latestApprovals(events: { pubkey: string; created_at: number; tags: str
   const approved = new Set<string>();
   for (const e of latest.values()) {
     const get = (n: string) => e.tags.find(([t]) => t === n)?.[1];
-    const a = get('a');
+    const id = get('e');
     const validTo = Number(get('valid_to') ?? get('expiration') ?? Infinity);
-    if (a && get('s') === 'valid' && validTo >= now) approved.add(a);
+    if (id && get('s') === 'valid' && validTo >= now) approved.add(id);
   }
   return approved;
 }
