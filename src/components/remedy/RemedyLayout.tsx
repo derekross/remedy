@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Brain, Camera, MessageCircle, Package, Search, Settings, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Camera, MessageCircle, Package, Search, Settings, ShieldCheck, type LucideIcon, MessageCircleQuestion } from 'lucide-react';
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
@@ -41,12 +41,12 @@ function SettingsLink() {
   );
 }
 
-/** The network's brain: cards, lessons and Ask. Lives in the top bar so the tab bar stays at five. */
-function BrainLink() {
+/** The assistant: Ask, plus cards and lessons. Lives in the top bar so the tab bar stays at five. */
+function AssistantLink() {
   const { t } = useT();
   return (
     <NavLink
-      to="/brain"
+      to="/assistant"
       aria-label={t('common.nav.brain')}
       title={t('common.nav.brain')}
       className={({ isActive }) =>
@@ -57,7 +57,7 @@ function BrainLink() {
         )
       }
     >
-      <Brain className="size-[22px]" aria-hidden />
+      <MessageCircleQuestion className="size-[22px]" aria-hidden />
       <span className="hidden min-[380px]:inline">{t('common.nav.brain')}</span>
     </NavLink>
   );
@@ -93,7 +93,7 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ms-auto flex items-center gap-1 sm:ms-0">
-            <BrainLink />
+            <AssistantLink />
             <LanguageSwitcher className="text-tint hover:bg-tint-soft hover:text-tint" />
             <SettingsLink />
           </div>

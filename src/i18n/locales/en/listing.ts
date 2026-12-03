@@ -35,7 +35,7 @@ const listing = {
   report: {
     button: 'Report',
     title: 'Report this offer',
-    description: 'Sent anonymously from a one-time key. Verifiers review reports; a report alone doesn’t hide the offer.',
+    description: 'Anonymous. Verifiers review it.',
     send: 'Send report',
     sent: 'Report sent',
     sentDescription: 'A pharmacist or verifier will review it.',

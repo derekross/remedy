@@ -21,7 +21,7 @@ const settings = {
   },
   backup: {
     title: 'Back up your key',
-    description: 'Your key is your account. Download it as a password-locked file so you can get your account back on another phone.',
+    description: 'Your key is your account. Save a password-locked backup.',
   },
   verify: {
     title: 'Get verified',
@@ -31,7 +31,7 @@ const settings = {
   language: {
     title: 'Language',
     current: 'Now showing: {language}',
-    description: 'Remedy follows your phone’s language. To change it, tap the globe button at the top of the screen.',
+    description: 'Follows your phone. Change it with the globe button.',
   },
   restore: {
     title: 'Restore from backup',
@@ -55,7 +55,7 @@ const settings = {
     description: 'Removes this account from this browser. You’ll get a fresh, empty account.',
     button: 'Sign out',
     confirmTitle: 'Sign out?',
-    confirmBody: 'You can come back to this account later from Settings → Restore from backup, with your backup file and password.',
+    confirmBody: 'You can restore it later with your backup file and password.',
     loseTitle: 'You will lose this account',
     loseBody: 'This account has no backup. If you sign out, it’s gone for good, along with any trust or verification on it. Download a backup first.',
     cancel: 'Cancel',
@@ -63,15 +63,15 @@ const settings = {
   },
   keyBackup: {
     signerTitle: 'Your key is in your signer',
-    signerBody: 'You signed in with a browser extension or signer app, so Remedy never holds your key. Make sure that app has a backup.',
+    signerBody: 'Your signer app holds your key. Make sure it has a backup.',
     backedUpOn: 'Backed up on {date}. You can save another copy any time.',
     notBackedUpTitle: 'Not backed up yet',
-    notBackedUpBody: 'Your account only exists in this browser. If you clear your browser, lose this phone or it breaks, your account is gone for good.',
+    notBackedUpBody: 'This account only exists in this browser. Back it up or you could lose it.',
     password: 'Choose a backup password',
     confirm: 'Type it again',
     tooShort: 'Use at least {min} characters.',
     mismatch: 'The passwords don’t match.',
-    hint: 'The file is locked with this password. Nobody can reset it, so write it down and keep it apart from the file.',
+    hint: 'Nobody can reset this password. Write it down.',
     download: 'Download encrypted backup',
     savedTitle: 'Backup saved',
     savedBody: 'Keep the file and your password somewhere safe, apart from each other.',

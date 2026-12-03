@@ -4,22 +4,22 @@ import type en from '../en/offer';
 const offer: Translation<typeof en> = {
   seo: {
     title: 'Partager un médicament · Remedy',
-    description: 'Photographiez une boîte complète, non utilisée. L’IA l’approuve avant sa publication.',
+    description: 'Partagez un médicament scellé inutilisé.',
   },
   title: 'Partager un médicament',
-  intro: 'Uniquement des boîtes complètes, non utilisées. Prenez deux photos : l’IA lit la boîte et l’approuve avant sa publication.',
-  signIn: 'Partager un médicament utilise votre identité Remedy, pour que voisins et pharmaciens puissent vous faire confiance avec le temps. Ni e-mail ni pièce d’identité.',
+  intro: 'Boîtes scellées et inutilisées uniquement. Deux photos, vérifiées par l’IA.',
+  signIn: 'Connectez-vous pour partager. Ni e-mail ni pièce d’identité.',
   slots: {
     front: { label: 'Face de la boîte', hint: 'Nom, dosage et date d’expiration visibles' },
     seal: { label: 'Scellé ou rabat d’ouverture', hint: 'Montrez qu’elle n’a jamais été ouverte' },
   },
-  photoPrivacy: 'Les données de localisation sont retirées des photos sur votre téléphone. L’IA ne les garde pas ; seule la photo de face est publiée avec une offre approuvée.',
+  photoPrivacy: 'Les données de localisation sont supprimées. Seule la photo de face est publiée.',
   check: 'Vérifier la boîte',
   checking: 'Vérification de la boîte…',
   rejected: {
     title: 'Non approuvé',
     reasonHeading: 'Motif donné par l’IA',
-    help: 'Seules les boîtes complètes jamais ouvertes peuvent être partagées. Si la vôtre est scellée, reprenez les photos à la lumière du jour, scellé face à l’appareil.',
+    help: 'Boîtes scellées uniquement. Si elle l’est, reprenez la photo en bonne lumière, sceau visible.',
     retake: 'Reprendre les photos',
   },
   approved: {
@@ -32,7 +32,7 @@ const offer: Translation<typeof en> = {
     label: 'Votre zone',
     placeholder: 'Choisissez votre zone',
     useLocation: 'Utiliser ma zone approximative',
-    help: 'Seule la zone est publique. Le lieu et l’heure exacts se décident en message privé.',
+    help: 'Seule la zone est publique.',
   },
   list: 'Publier',
   startOver: 'Recommencer',
@@ -61,7 +61,7 @@ const offer: Translation<typeof en> = {
     help: 'Tenez la boîte près de la caméra, avec une bonne lumière, pour que le texte soit net.',
     take: 'Prendre la photo',
     switch: 'Changer de caméra',
-    denied: 'L’accès à la caméra a été bloqué. Autorisez la caméra dans la barre d’adresse du navigateur, ou choisissez une photo.',
+    denied: 'Caméra bloquée. Autorisez-la dans la barre d’adresse, ou choisissez un fichier.',
     unavailable: 'Aucune caméra trouvée. Choisissez une photo.',
   },
   confirm: {
@@ -73,7 +73,7 @@ const offer: Translation<typeof en> = {
     expiry: 'Expiration',
     package: 'Emballage',
     sealed: 'Scellé',
-    watermarkNote: 'Ensuite : choisissez une zone approximative (une ville, jamais votre adresse). La photo publiée porte votre npub abrégé en filigrane.',
+    watermarkNote: 'Choisissez une ville, jamais votre adresse. La photo porte votre npub en filigrane.',
   },
 };
 
