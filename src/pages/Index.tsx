@@ -4,6 +4,7 @@ import { useSeoMeta } from '@unhead/react';
 import { Camera, Info, Plus } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
+import { ReportOfferButton } from '@/components/remedy/ReportOfferButton';
 import { ListingCard } from '@/components/remedy/ListingCard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -230,7 +231,15 @@ const Index = () => {
             <EmptyState>No approved offers match yet. Offers appear here once the AI checker approves a sealed, unused package.</EmptyState>
           ) : (
             shownOffers.map((o) => (
-              <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch={myIngredients.has(o.ingredient)} contactHref={contactHref(o)} {...trustProps(o)} />
+              <ListingCard
+                key={o.coordinate}
+                listing={o}
+                approved={o.approved}
+                isMatch={myIngredients.has(o.ingredient)}
+                contactHref={contactHref(o)}
+                extraActions={user?.pubkey !== o.event.pubkey ? <ReportOfferButton offer={o.event} /> : undefined}
+                {...trustProps(o)}
+              />
             ))
           )}
           {flaggedOffers.length > 0 && (

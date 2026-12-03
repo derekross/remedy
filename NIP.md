@@ -135,6 +135,13 @@ positive); a smaller invalid score = disputed (shown to verifiers only). A verif
 who is flagged stops counting. Roots with a pharmacist claim count as verified
 pharmacists. Clients show no badges until the trust walk has loaded (fail closed).
 
+**Reports.** Anyone can report an offer with NIP-56 kind 1984, signed by a
+fresh one-time key: `["e",<offer id>,"other"]`, `["p",<poster>,"other"]`,
+`["L","medex/report"]`, `["l",<reason>,"medex/report"]` (`counterfeit`, `expired`,
+`opened`, `wrong`, `scam`), `["t","medex"]`. Reports whose `p` isn't the offer's
+poster are ignored. Reports never hide anything: they appear in verifiers' review
+queue, and only a trusted 31871 `invalid` on the offer flags it.
+
 **How I verify.** Verifiers explain their method with an Attestor Proficiency
 Declaration, kind 11871 (replaceable, one per person): `["k","30078"]`,
 `["k","30402"]`, `["t","medex"]`, content = how they check people and medicine.

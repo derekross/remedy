@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { nip19 } from 'nostr-tools';
-import { BadgeCheck, Crown, Loader2, ShieldAlert, ShieldCheck, UserPlus, UserMinus, Users, XCircle } from 'lucide-react';
+import { BadgeCheck, Crown, Flag, Loader2, ShieldAlert, ShieldCheck, UserPlus, UserMinus, Users, XCircle } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +20,10 @@ import { useToast } from '@/hooks/useToast';
 import { useTrust, useTrustRoots, type TrustState } from '@/hooks/useTrust';
 import { useTrustActions } from '@/hooks/useTrustActions';
 import { useSaveStatement, useVerifierStatements } from '@/hooks/useVerifierStatements';
+import { useLocalStorage } from '@/hooks/useLocalStorage';
+import { useOffers } from '@/hooks/useRemedyListings';
+import { useReports } from '@/hooks/useReports';
+import { REPORT_REASONS, type OfferReports, type ReportReason } from '@/lib/remedy/reports';
 import { MAX_HOPS, toHexPubkey, type Claim } from '@/lib/remedy/trust';
 import { LICENSE_SUBJECT, parseLicenseMessage } from '@/lib/remedy/verification';
 
@@ -49,6 +53,82 @@ function PersonName({ pubkey, trust }: { pubkey: string; trust?: TrustState }) {
         <p className="text-sm whitespace-pre-wrap" dir="auto">{statement}</p>
       </PopoverContent>
     </Popover>
+  );
+}
+
+const DISMISSED_KEY = 'remedy:dismissed-reports';
+
+/** Verifier review queue for anonymous reports on offers. */
+function ReportsCard({ me }: { me: string }) {
+  const offers = useOffers();
+  const active = useMemo(() => (offers.data ?? []).filter((o) => o.status === 'active' && o.event.pubkey !== me), [offers.data, me]);
+  const reports = useReports(active.map((o) => o.event));
+  const { batchCheck } = useTrustActions();
+  const { toast } = useToast();
+  // offer id → report count when dismissed; new reports bring it back.
+  const [dismissed, setDismissed] = useLocalStorage<Record<string, number>>(DISMISSED_KEY, {});
+  const dismiss = (id: string, total: number) => setDismissed({ ...dismissed, [id]: total });
+
+  const queue = active
+    .map((o) => ({ offer: o, r: reports.data?.get(o.event.id) }))
+    .filter((x): x is { offer: (typeof active)[number]; r: OfferReports } => Boolean(x.r) && (dismissed[x.offer.event.id] ?? 0) < x.r!.total)
+    .sort((a, b) => b.r.total - a.r.total);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-xl flex items-center gap-2"><Flag className="size-5" aria-hidden /> Reports ({queue.length})</CardTitle>
+        <CardDescription>
+          Anonymous reports on offers. They hide nothing by themselves: check the offer, then flag it if it's a problem.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {reports.isLoading ? (
+          <Skeleton className="h-16 w-full" />
+        ) : queue.length === 0 ? (
+          <p className="text-muted-foreground">No open reports.</p>
+        ) : (
+          queue.map(({ offer, r }) => (
+            <div key={offer.event.id} className="rounded-lg border p-4 space-y-2">
+              <p className="font-semibold">
+                {offer.title}
+                {offer.strength && ` · ${offer.strength}`}
+                {offer.area && <span className="font-normal text-muted-foreground"> · {offer.area}</span>}
+              </p>
+              <ul className="text-sm text-muted-foreground">
+                {(Object.entries(r.reasons) as [ReportReason, number][]).map(([reason, n]) => (
+                  <li key={reason}>{REPORT_REASONS[reason].en}: {n}</li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={batchCheck.isPending}
+                  onClick={() =>
+                    batchCheck.mutate(
+                      { offer: offer.event, status: 'invalid' },
+                      {
+                        onSuccess: () => {
+                          dismiss(offer.event.id, r.total);
+                          toast({ title: 'Offer flagged', description: 'It now shows behind a warning on Browse.' });
+                        },
+                        onError: (e) => toast({ title: 'Couldn’t publish', description: e.message, variant: 'destructive' }),
+                      },
+                    )
+                  }
+                >
+                  <ShieldAlert className="size-4" aria-hidden /> Flag offer
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => dismiss(offer.event.id, r.total)}>
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          ))
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -410,6 +490,7 @@ const TrustPage = () => {
         ) : t && (
           <StatementsContext.Provider value={statementMap}>
             {canVerify && me && statements.isSuccess && <StatementCard me={me} current={statementMap.get(me)} />}
+            {canVerify && me && <ReportsCard me={me} />}
             {canVerify && (
               <Card>
                 <CardHeader>
