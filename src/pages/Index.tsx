@@ -25,7 +25,7 @@ import type { Listing } from '@/lib/remedy/listings';
 import { SEED_CARDS } from '@/lib/remedy/medicineCards';
 
 const ALL = '__all__';
-const devMode = CHECKER_PUBKEYS.length === 0;
+const checkerUnavailable = CHECKER_PUBKEYS.length === 0;
 
 function ListSkeleton() {
   return (
@@ -56,7 +56,7 @@ function EmptyState({ children }: { children: React.ReactNode }) {
 const Index = () => {
   useSeoMeta({
     title: 'Remedy: find medicine in a crisis',
-    description: 'Share full, unused medicine with people who need it. Approved by an AI checker, trusted through pharmacists, and impossible for a platform to delete.',
+    description: 'Find photo-screened medicine offers nearby. Pharmacist inspection is required before transfer.',
   });
 
   const [ingredient, setIngredient] = useState(ALL);
@@ -76,9 +76,9 @@ const Index = () => {
       (l) => (ingredient === ALL || l.ingredient === ingredient) && (area === ALL || l.area === area),
     );
 
-  // Production: only AI-approved offers are shown. Dev mode (no checker configured): show all, labelled.
+  // Requirement: missing checker configuration must never expose unassessed offers as available medicine.
   const approvedOffers = useMemo(
-    () => (offers.data ?? []).filter((o) => devMode || o.approved),
+    () => (offers.data ?? []).filter((o) => o.approved),
     [offers.data],
   );
 
@@ -152,7 +152,7 @@ const Index = () => {
       <section className="mb-6 space-y-2">
         <h1 className="text-4xl font-bold tracking-tight">Find medicine nearby</h1>
         <p className="text-lg text-muted-foreground">
-          Full, unused packages shared by neighbors and pharmacists. Matched by active ingredient, so brand names don't matter.
+          Photo-screened offers from neighbors and pharmacists. A pharmacist must check the actual medicine and local donation rules before transfer.
         </p>
         <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">
           اعثر على الدواء في الأزمات. شارك ما لديك.
@@ -171,11 +171,11 @@ const Index = () => {
         </div>
       </section>
 
-      {devMode && (
+      {checkerUnavailable && (
         <Alert className="mb-6">
           <Info className="size-4" aria-hidden />
           <AlertDescription>
-            Dev mode: the AI checker isn't connected (set <code>VITE_REMEDY_CHECKER_PUBKEYS</code>). Unapproved offers are shown and labelled; with a checker, Remedy hides them.
+            A trusted photo checker is not connected yet. Medicine offers will appear once screening is available.
           </AlertDescription>
         </Alert>
       )}
@@ -228,7 +228,7 @@ const Index = () => {
           {offers.isLoading ? (
             <ListSkeleton />
           ) : shownOffers.length === 0 ? (
-            <EmptyState>No approved offers match yet. Offers appear here once the AI checker approves a sealed, unused package.</EmptyState>
+            <EmptyState>No photo-screened offers match yet. Listed candidates still require pharmacist inspection before transfer.</EmptyState>
           ) : (
             shownOffers.map((o) => (
               <ListingCard
