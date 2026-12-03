@@ -1,23 +1,33 @@
 import { useSeoMeta } from '@unhead/react';
 
-// FIXME: Update this page (the content is just a fallback if you fail to update the page)
-
 const Index = () => {
   useSeoMeta({
-    title: 'Welcome to Your Blank App',
-    description: 'A modern Nostr client application built with React, TailwindCSS, and Nostrify.',
+    title: 'Remedy',
+    description:
+      'Find medicine in a crisis. Share what you have, find what you need, and see which pharmacists to trust. Built on Nostr, so no platform can delete it.',
   });
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100 dark:bg-gray-900">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4 text-gray-900 dark:text-gray-100">
-          Welcome to Your Blank App
-        </h1>
-        <p className="text-xl text-gray-600 dark:text-gray-400">
-          Start building your amazing project here!
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <main className="flex-1 flex items-center justify-center px-6">
+        <div className="text-center space-y-4 max-w-md">
+          <h1 className="text-5xl font-bold">
+            Remedy
+          </h1>
+          <p className="text-xl text-muted-foreground">
+            Find medicine in a crisis. Share what you have.
+          </p>
+          <p className="text-xl text-muted-foreground" lang="ar" dir="rtl">
+            اعثر على الدواء في الأزمات. شارك ما لديك.
+          </p>
+        </div>
+      </main>
+      <footer className="py-4 text-center text-sm text-muted-foreground space-y-1">
+        <p>Not medical advice. Ask a pharmacist.</p>
+        <p lang="ar" dir="rtl">
+          ليست نصيحة طبية. اسأل الصيدلي.
         </p>
-      </div>
+      </footer>
     </div>
   );
 };

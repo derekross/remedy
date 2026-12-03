@@ -7,8 +7,9 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import App from './App.tsx';
 import './index.css';
 
-// FIXME: a custom font should be used. Eg:
-// import '@fontsource-variable/<font-name>';
+// Noto Sans for Latin text, Noto Sans Arabic for Arabic (bundled locally; CSP allows self-hosted fonts only)
+import '@fontsource-variable/noto-sans';
+import '@fontsource-variable/noto-sans-arabic';
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>

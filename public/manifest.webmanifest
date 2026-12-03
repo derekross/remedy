@@ -1,0 +1,14 @@
+{
+  "name": "Remedy",
+  "short_name": "Remedy",
+  "description": "Find medicine in a crisis. Share what you have, find what you need, and see which pharmacists to trust.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "lang": "en",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
