@@ -80,6 +80,10 @@ The browser app holds **no AI keys**. Every AI call goes through the checker:
 npm test           # type check, lint, tests, build
 ```
 
+## Roadmap
+
+Production web app, an Android app on Zapstore, and an nsite mirror on Nostr: see [ROADMAP.md](ROADMAP.md).
+
 ## Credits and license
 
 Built on [MKStack](https://gitlab.com/soapbox-pub/mkstack) (public domain).
