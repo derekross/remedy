@@ -35,6 +35,8 @@ import { generateSecretKey, getPublicKey, nip19 } from 'nostr-tools';
 interface AuthDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Open on this step, e.g. 'login' to skip straight to signing in with an existing key. */
+  initialStep?: 'welcome' | 'login';
 }
 
 type Step = 'welcome' | 'generate' | 'secure' | 'profile' | 'login';
@@ -79,8 +81,8 @@ function downloadNsecFile(nsec: string) {
   document.body.removeChild(a);
 }
 
-const AuthDialog: React.FC<AuthDialogProps> = ({ isOpen, onClose }) => {
-  const [step, setStep] = useState<Step>('welcome');
+const AuthDialog: React.FC<AuthDialogProps> = ({ isOpen, onClose, initialStep = 'welcome' }) => {
+  const [step, setStep] = useState<Step>(initialStep);
 
   // Signup state
   const [nsec, setNsec] = useState('');
@@ -135,7 +137,7 @@ const AuthDialog: React.FC<AuthDialogProps> = ({ isOpen, onClose }) => {
   useEffect(() => {
     if (!isOpen) {
       /* eslint-disable react-hooks/set-state-in-effect */
-      setStep('welcome');
+      setStep(initialStep);
       setNsec('');
       setLoginInput('');
       setShowKey(false);
@@ -152,7 +154,7 @@ const AuthDialog: React.FC<AuthDialogProps> = ({ isOpen, onClose }) => {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
     }
-  }, [isOpen]);
+  }, [isOpen, initialStep]);
 
   // Generate a nostrconnect session and return its URI. The listening effect
   // (keyed on the params) handles the handshake once params are set.

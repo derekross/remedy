@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Cross } from 'lucide-react';
+import { Cross, Settings } from 'lucide-react';
 
-import { LoginArea } from '@/components/auth/LoginArea';
+import { useKeyBackup } from '@/hooks/useKeyBackup';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -11,6 +11,27 @@ const navItems = [
   { to: '/offer', label: 'Share', labelAr: 'شارك دواء' },
   { to: '/messages', label: 'Messages', labelAr: 'الرسائل' },
 ];
+
+/** Settings, with a dot while the account has no backup. */
+function SettingsLink() {
+  const { atRisk } = useKeyBackup();
+  return (
+    <NavLink
+      to="/settings"
+      aria-label={atRisk ? 'Settings: your key is not backed up' : 'Settings'}
+      title={atRisk ? 'Back up your key' : 'Settings'}
+      className={({ isActive }) =>
+        cn(
+          'relative inline-flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          isActive ? 'bg-teal-700 text-white' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+        )
+      }
+    >
+      <Settings className="size-5" />
+      {atRisk && <span className="absolute top-1.5 end-1.5 size-2.5 rounded-full bg-amber-500 ring-2 ring-card" aria-hidden />}
+    </NavLink>
+  );
+}
 
 export function RemedyLayout({ children }: { children: ReactNode }) {
   return (
@@ -41,7 +62,7 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto">
-            <LoginArea className="max-w-48" />
+            <SettingsLink />
           </div>
         </div>
       </header>
