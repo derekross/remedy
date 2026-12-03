@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { useNostrLogin } from '@nostrify/react/login';
 import { getPublicKey, nip19 } from 'nostr-tools';
-import { BadgeCheck, Copy, KeyRound, Loader2, LogOut, Upload } from 'lucide-react';
+import { BadgeCheck, Copy, Globe, KeyRound, Loader2, LogOut, Upload } from 'lucide-react';
 
 import AuthDialog from '@/components/auth/AuthDialog';
 import { KeyBackupCard } from '@/components/remedy/KeyBackupCard';
@@ -28,10 +28,12 @@ import { recordBackup, useKeyBackup } from '@/hooks/useKeyBackup';
 import { useLoginActions } from '@/hooks/useLoginActions';
 import { useSaveProfile } from '@/hooks/useSaveProfile';
 import { useToast } from '@/hooks/useToast';
+import { LANGUAGES, useT } from '@/i18n';
 import { decryptBackup, findNcryptsec } from '@/lib/remedy/keyBackup';
 
 function ProfileCard() {
   const { toast } = useToast();
+  const { t } = useT();
   const { pubkey, holdsKey } = useKeyBackup();
   const author = useAuthor(pubkey);
   const saveProfile = useSaveProfile();
@@ -42,29 +44,27 @@ function ProfileCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Your account · حسابك</CardTitle>
+        <CardTitle>{t('settings.profile.title')}</CardTitle>
         <CardDescription>
-          {holdsKey
-            ? 'Your Remedy account lives in this browser. No email or phone number needed.'
-            : 'You’re signed in through your own Nostr signer.'}
+          {holdsKey ? t('settings.profile.descriptionKey') : t('settings.profile.descriptionSigner')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="public-id">Public ID</Label>
+          <Label htmlFor="public-id">{t('settings.profile.publicId')}</Label>
           <div className="flex gap-2">
             <Input id="public-id" readOnly value={npub} dir="ltr" className="font-mono text-xs" />
             <Button
               type="button"
               variant="outline"
               size="icon"
-              aria-label="Copy public ID"
-              onClick={() => navigator.clipboard.writeText(npub).then(() => toast({ title: 'Copied' }))}
+              aria-label={t('settings.profile.copy')}
+              onClick={() => navigator.clipboard.writeText(npub).then(() => toast({ title: t('settings.profile.copied') }))}
             >
               <Copy className="size-4" />
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">Safe to share. This is how people recognise you.</p>
+          <p className="text-sm text-muted-foreground">{t('settings.profile.publicIdHint')}</p>
         </div>
         <form
           className="space-y-2"
@@ -73,18 +73,18 @@ function ProfileCard() {
             saveProfile.mutate(
               { name: shownName.trim() },
               {
-                onSuccess: () => toast({ title: 'Name saved' }),
-                onError: () => toast({ title: 'Couldn’t reach the relays', description: 'Try again in a moment.', variant: 'destructive' }),
+                onSuccess: () => toast({ title: t('settings.profile.saved') }),
+                onError: () => toast({ title: t('settings.profile.errorTitle'), description: t('settings.profile.errorBody'), variant: 'destructive' }),
               },
             );
           }}
         >
-          <Label htmlFor="display-name">Display name (optional)</Label>
+          <Label htmlFor="display-name">{t('settings.profile.displayName')}</Label>
           <div className="flex gap-2">
             <Input id="display-name" dir="auto" value={shownName} onChange={(e) => setName(e.target.value)} maxLength={60} />
             <Button type="submit" variant="outline" disabled={saveProfile.isPending || !shownName.trim()}>
               {saveProfile.isPending && <Loader2 className="size-4 animate-spin" />}
-              Save
+              {t('settings.profile.save')}
             </Button>
           </div>
         </form>
@@ -95,6 +95,7 @@ function ProfileCard() {
 
 function RestoreCard() {
   const { toast } = useToast();
+  const { t } = useT();
   const login = useLoginActions();
   const [backup, setBackup] = useState('');
   const [password, setPassword] = useState('');
@@ -106,14 +107,14 @@ function RestoreCard() {
     file.text().then((text) => {
       const found = findNcryptsec(text);
       setBackup(found ?? '');
-      setError(found ? '' : 'That file isn’t a Remedy backup.');
+      setError(found ? '' : t('settings.restore.notBackup'));
     });
   };
 
   const restore = () => {
     const ncryptsec = findNcryptsec(backup);
     if (!ncryptsec) {
-      setError('Choose your backup file first.');
+      setError(t('settings.restore.chooseFirst'));
       return;
     }
     setBusy(true);
@@ -125,9 +126,9 @@ function RestoreCard() {
         recordBackup(getPublicKey(nip19.decode(nsec).data as Uint8Array));
         setBackup('');
         setPassword('');
-        toast({ title: 'Account restored', description: 'You’re using your backed-up account on this device.' });
+        toast({ title: t('settings.restore.restoredTitle'), description: t('settings.restore.restoredBody') });
       } catch {
-        setError('Wrong password, or the backup is damaged.');
+        setError(t('settings.restore.wrongPassword'));
       } finally {
         setBusy(false);
       }
@@ -137,8 +138,8 @@ function RestoreCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Restore from backup · استعادة</CardTitle>
-        <CardDescription>On a new phone or browser, open your backup file and enter its password.</CardDescription>
+        <CardTitle>{t('settings.restore.title')}</CardTitle>
+        <CardDescription>{t('settings.restore.description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -149,11 +150,11 @@ function RestoreCard() {
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor="restore-file">Backup file</Label>
+            <Label htmlFor="restore-file">{t('settings.restore.file')}</Label>
             <Input id="restore-file" type="file" accept=".txt,text/plain" onChange={(e) => readFile(e.target.files?.[0])} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="restore-password">Backup password</Label>
+            <Label htmlFor="restore-password">{t('settings.restore.password')}</Label>
             <Input
               id="restore-password"
               type="password"
@@ -165,7 +166,7 @@ function RestoreCard() {
           {error && <p className="text-sm text-destructive">{error}</p>}
           <Button type="submit" variant="outline" disabled={busy || !backup || !password}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
-            Restore
+            {t('settings.restore.button')}
           </Button>
         </form>
       </CardContent>
@@ -176,6 +177,7 @@ function RestoreCard() {
 function SignOutCard() {
   const { logins, removeLogin } = useNostrLogin();
   const { atRisk } = useKeyBackup();
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const current = logins[0];
   if (!current) return null;
@@ -183,31 +185,29 @@ function SignOutCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Sign out</CardTitle>
-        <CardDescription>Removes this account from this browser. You’ll get a fresh, empty account.</CardDescription>
+        <CardTitle>{t('settings.signOut.title')}</CardTitle>
+        <CardDescription>{t('settings.signOut.description')}</CardDescription>
       </CardHeader>
       <CardContent>
         <Button variant="outline" className="text-destructive" onClick={() => setOpen(true)}>
           <LogOut className="size-4" />
-          Sign out
+          {t('settings.signOut.button')}
         </Button>
         <AlertDialog open={open} onOpenChange={setOpen}>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>{atRisk ? 'You will lose this account' : 'Sign out?'}</AlertDialogTitle>
+              <AlertDialogTitle>{atRisk ? t('settings.signOut.loseTitle') : t('settings.signOut.confirmTitle')}</AlertDialogTitle>
               <AlertDialogDescription>
-                {atRisk
-                  ? 'This account has no backup. If you sign out, it’s gone for good, along with any trust or verification on it. Download a backup first.'
-                  : 'You can come back to this account later from Settings → Restore from backup, with your backup file and password.'}
+                {atRisk ? t('settings.signOut.loseBody') : t('settings.signOut.confirmBody')}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogCancel>{t('settings.signOut.cancel')}</AlertDialogCancel>
               <AlertDialogAction
                 variant="destructive"
                 onClick={() => removeLogin(current.id)}
               >
-                {atRisk ? 'Sign out and lose it' : 'Sign out'}
+                {atRisk ? t('settings.signOut.loseAction') : t('settings.signOut.button')}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -218,12 +218,13 @@ function SignOutCard() {
 }
 
 const SettingsPage = () => {
-  useSeoMeta({ title: 'Settings · Remedy', description: 'Back up or restore your Remedy account.' });
+  const { t, lang } = useT();
+  useSeoMeta({ title: t('settings.seo.title'), description: t('settings.seo.description') });
   const [signerOpen, setSignerOpen] = useState(false);
 
   return (
     <RemedyLayout>
-      <PageHeader title="Settings" titleAr="الإعدادات" />
+      <PageHeader title={t('settings.title')} />
 
       <div className="space-y-6">
         <ProfileCard />
@@ -232,10 +233,10 @@ const SettingsPage = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="size-5" />
-              Back up your key · احفظ مفتاحك
+              {t('settings.backup.title')}
             </CardTitle>
             <CardDescription>
-              Your key is your account. Download it as a password-locked file so you can get your account back on another phone.
+              {t('settings.backup.description')}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -247,14 +248,27 @@ const SettingsPage = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BadgeCheck className="size-5" />
-              Get verified · التحقق
+              {t('settings.verify.title')}
             </CardTitle>
-            <CardDescription>Verified members and pharmacists get a badge people can trust.</CardDescription>
+            <CardDescription>{t('settings.verify.description')}</CardDescription>
           </CardHeader>
           <CardContent>
             <Button asChild variant="outline">
-              <Link to="/verify">Start verification</Link>
+              <Link to="/verify">{t('settings.verify.start')}</Link>
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Globe className="size-5" />
+              {t('settings.language.title')}
+            </CardTitle>
+            <CardDescription>{t('settings.language.description')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm font-medium">{t('settings.language.current', { language: LANGUAGES[lang].name })}</p>
           </CardContent>
         </Card>
 
@@ -262,11 +276,11 @@ const SettingsPage = () => {
 
         <Card>
           <CardHeader>
-            <CardTitle>Already use Nostr?</CardTitle>
-            <CardDescription>Sign in with your own key, a browser extension or a signer app instead.</CardDescription>
+            <CardTitle>{t('settings.nostr.title')}</CardTitle>
+            <CardDescription>{t('settings.nostr.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button variant="outline" onClick={() => setSignerOpen(true)}>Use my own key or signer</Button>
+            <Button variant="outline" onClick={() => setSignerOpen(true)}>{t('settings.nostr.button')}</Button>
             <AuthDialog isOpen={signerOpen} onClose={() => setSignerOpen(false)} initialStep="login" />
           </CardContent>
         </Card>

@@ -1,6 +1,8 @@
 import { generateSecretKey, nip19 } from 'nostr-tools';
 import { decrypt, encrypt } from 'nostr-tools/nip49';
 
+import { translate, type Lang } from '@/i18n/core';
+
 /**
  * Remedy gives every new visitor a key straight away, so nobody has to "sign up".
  * The key lives in this browser (the login store in localStorage). A backup is
@@ -52,20 +54,20 @@ export function backupFileName(npub: string): string {
   return `remedy-key-backup-${npub.slice(5, 13)}.txt`;
 }
 
-export function backupFileText(ncryptsec: string, npub: string): string {
+/**
+ * The backup file: a short note in the language in use (`lang`), then the
+ * Public ID and the `ncryptsec`. Restoring only reads the `ncryptsec1…` line
+ * (findNcryptsec), so the note's language doesn't matter.
+ */
+export function backupFileText(ncryptsec: string, npub: string, lang: Lang = 'en'): string {
   return [
-    'REMEDY KEY BACKUP · نسخة احتياطية لمفتاح Remedy',
+    'REMEDY KEY BACKUP',
     '',
-    'This file is your Remedy account. It is locked with the password you chose.',
-    'Keep it somewhere safe and private. Nobody can recover it for you if you lose',
-    'it or forget the password: not Remedy, not a pharmacist, not anyone.',
+    translate(lang, 'settings.backupFile.intro'),
     '',
-    'هذا الملف هو حسابك في Remedy، وهو مقفل بكلمة المرور التي اخترتها.',
-    'احفظه في مكان آمن وخاص. لا أحد يستطيع استعادته إذا فقدته أو نسيت كلمة المرور.',
+    translate(lang, 'settings.backupFile.restore'),
     '',
-    'To restore: Remedy → Settings → Restore from backup.',
-    '',
-    `Public ID: ${npub}`,
+    translate(lang, 'settings.backupFile.publicId', { npub }),
     '',
     ncryptsec,
     '',

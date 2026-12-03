@@ -1,6 +1,90 @@
 import type { Translation } from '../../types';
 import type en from '../en/settings';
 
-const settings: Translation<typeof en> = {};
+const settings: Translation<typeof en> = {
+  seo: {
+    title: 'Réglages · Remedy',
+    description: 'Sauvegardez ou restaurez votre compte Remedy.',
+  },
+  title: 'Réglages',
+  profile: {
+    title: 'Votre compte',
+    descriptionKey: 'Votre compte Remedy vit dans ce navigateur. Ni e-mail ni numéro de téléphone nécessaire.',
+    descriptionSigner: 'Vous êtes connecté avec votre propre signataire Nostr.',
+    publicId: 'Identifiant public',
+    copy: 'Copier l’identifiant public',
+    copied: 'Copié',
+    publicIdHint: 'Vous pouvez le partager. C’est ainsi que les gens vous reconnaissent.',
+    displayName: 'Nom affiché (facultatif)',
+    save: 'Enregistrer',
+    saved: 'Nom enregistré',
+    errorTitle: 'Impossible de joindre les relais',
+    errorBody: 'Réessayez dans un instant.',
+  },
+  backup: {
+    title: 'Sauvegarder votre clé',
+    description: 'Votre clé, c’est votre compte. Téléchargez-la dans un fichier protégé par mot de passe pour récupérer votre compte sur un autre téléphone.',
+  },
+  verify: {
+    title: 'Se faire vérifier',
+    description: 'Les membres et pharmaciens vérifiés reçoivent un badge digne de confiance.',
+    start: 'Commencer la vérification',
+  },
+  language: {
+    title: 'Langue',
+    current: 'Langue actuelle : {language}',
+    description: 'Remedy suit la langue de votre téléphone. Pour la changer, touchez le bouton globe en haut de l’écran.',
+  },
+  restore: {
+    title: 'Restaurer une sauvegarde',
+    description: 'Sur un nouveau téléphone ou navigateur, ouvrez votre fichier de sauvegarde et saisissez son mot de passe.',
+    file: 'Fichier de sauvegarde',
+    password: 'Mot de passe de la sauvegarde',
+    button: 'Restaurer',
+    notBackup: 'Ce fichier n’est pas une sauvegarde Remedy.',
+    chooseFirst: 'Choisissez d’abord votre fichier de sauvegarde.',
+    wrongPassword: 'Mot de passe incorrect, ou sauvegarde endommagée.',
+    restoredTitle: 'Compte restauré',
+    restoredBody: 'Vous utilisez votre compte sauvegardé sur cet appareil.',
+  },
+  nostr: {
+    title: 'Vous utilisez déjà Nostr ?',
+    description: 'Connectez-vous plutôt avec votre propre clé, une extension de navigateur ou une application de signature.',
+    button: 'Utiliser ma clé ou mon signataire',
+  },
+  signOut: {
+    title: 'Se déconnecter',
+    description: 'Retire ce compte de ce navigateur. Vous obtiendrez un nouveau compte vide.',
+    button: 'Se déconnecter',
+    confirmTitle: 'Se déconnecter ?',
+    confirmBody: 'Vous pourrez revenir à ce compte plus tard via Réglages → Restaurer une sauvegarde, avec votre fichier de sauvegarde et son mot de passe.',
+    loseTitle: 'Vous allez perdre ce compte',
+    loseBody: 'Ce compte n’a pas de sauvegarde. Si vous vous déconnectez, il disparaît pour de bon, avec la confiance et la vérification qui y sont liées. Téléchargez d’abord une sauvegarde.',
+    cancel: 'Annuler',
+    loseAction: 'Me déconnecter et le perdre',
+  },
+  keyBackup: {
+    signerTitle: 'Votre clé est dans votre signataire',
+    signerBody: 'Vous êtes connecté avec une extension de navigateur ou une application de signature : Remedy ne détient jamais votre clé. Vérifiez que cette application a une sauvegarde.',
+    backedUpOn: 'Sauvegardé le {date}. Vous pouvez enregistrer une autre copie quand vous voulez.',
+    notBackedUpTitle: 'Pas encore sauvegardé',
+    notBackedUpBody: 'Votre compte n’existe que dans ce navigateur. Si vous effacez le navigateur, perdez ce téléphone ou s’il tombe en panne, votre compte disparaît pour de bon.',
+    password: 'Choisissez un mot de passe de sauvegarde',
+    confirm: 'Retapez-le',
+    tooShort: 'Utilisez au moins {min} caractères.',
+    mismatch: 'Les mots de passe ne correspondent pas.',
+    hint: 'Le fichier est verrouillé avec ce mot de passe. Personne ne peut le réinitialiser : notez-le et gardez-le à part du fichier.',
+    download: 'Télécharger la sauvegarde chiffrée',
+    savedTitle: 'Sauvegarde enregistrée',
+    savedBody: 'Gardez le fichier et le mot de passe en lieu sûr, séparément.',
+    failedTitle: 'Impossible de créer la sauvegarde',
+    failedBody: 'Veuillez réessayer.',
+  },
+  backupFile: {
+    intro: 'Ce fichier est votre compte Remedy. Il est verrouillé avec le mot de passe que vous avez choisi.\nGardez-le en lieu sûr et privé. Personne ne peut le récupérer pour vous si vous le perdez\nou oubliez le mot de passe : ni Remedy, ni un pharmacien, ni personne.',
+    restore: 'Pour restaurer : Remedy → Réglages → Restaurer une sauvegarde.',
+    publicId: 'Identifiant public : {npub}',
+  },
+};
 
 export default settings;

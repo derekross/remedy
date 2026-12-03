@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useKeyBackup } from '@/hooks/useKeyBackup';
 import { useToast } from '@/hooks/useToast';
+import { useT } from '@/i18n';
 import {
   backupFileName,
   backupFileText,
@@ -28,6 +29,7 @@ interface KeyBackupCardProps {
  */
 export function KeyBackupCard({ onSaved }: KeyBackupCardProps) {
   const { toast } = useToast();
+  const { t, lang, formatDate } = useT();
   const { pubkey, nsec, holdsKey, backedUpAt, markBackedUp } = useKeyBackup();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -40,9 +42,9 @@ export function KeyBackupCard({ onSaved }: KeyBackupCardProps) {
     return (
       <Alert>
         <KeyRound className="size-4" />
-        <AlertTitle className="line-clamp-none">Your key is in your signer</AlertTitle>
+        <AlertTitle className="line-clamp-none">{t('settings.keyBackup.signerTitle')}</AlertTitle>
         <AlertDescription>
-          You signed in with a browser extension or signer app, so Remedy never holds your key. Make sure that app has a backup.
+          {t('settings.keyBackup.signerBody')}
         </AlertDescription>
       </Alert>
     );
@@ -59,15 +61,15 @@ export function KeyBackupCard({ onSaved }: KeyBackupCardProps) {
       try {
         const ncryptsec = encryptNsec(nsec, password);
         const npub = nip19.npubEncode(pubkey);
-        downloadTextFile(backupFileName(npub), backupFileText(ncryptsec, npub));
+        downloadTextFile(backupFileName(npub), backupFileText(ncryptsec, npub, lang));
         markBackedUp();
         setPassword('');
         setConfirm('');
         setTouched(false);
-        toast({ title: 'Backup saved', description: 'Keep the file and your password somewhere safe, apart from each other.' });
+        toast({ title: t('settings.keyBackup.savedTitle'), description: t('settings.keyBackup.savedBody') });
         onSaved?.();
       } catch {
-        toast({ title: 'Couldn’t make the backup', description: 'Please try again.', variant: 'destructive' });
+        toast({ title: t('settings.keyBackup.failedTitle'), description: t('settings.keyBackup.failedBody'), variant: 'destructive' });
       } finally {
         setSaving(false);
       }
@@ -79,14 +81,14 @@ export function KeyBackupCard({ onSaved }: KeyBackupCardProps) {
       {backedUpAt ? (
         <p className="flex items-center gap-2 text-sm font-medium text-band-ink">
           <CheckCircle2 className="size-4 shrink-0" />
-          Backed up on {new Date(backedUpAt * 1000).toLocaleDateString()}. You can save another copy any time.
+          {t('settings.keyBackup.backedUpOn', { date: formatDate(backedUpAt * 1000) })}
         </p>
       ) : (
         <Alert className="border-2 border-caution-ink bg-caution-soft text-caution-ink [&>svg]:text-caution-ink [&_[data-slot=alert-description]]:text-caution-ink">
           <ShieldAlert className="size-4" />
-          <AlertTitle className="line-clamp-none">Not backed up yet · لم يتم النسخ الاحتياطي بعد</AlertTitle>
+          <AlertTitle className="line-clamp-none">{t('settings.keyBackup.notBackedUpTitle')}</AlertTitle>
           <AlertDescription>
-            Your account only exists in this browser. If you clear your browser, lose this phone or it breaks, your account is gone for good.
+            {t('settings.keyBackup.notBackedUpBody')}
           </AlertDescription>
         </Alert>
       )}
@@ -99,7 +101,7 @@ export function KeyBackupCard({ onSaved }: KeyBackupCardProps) {
         }}
       >
         <div className="space-y-2">
-          <Label htmlFor="backup-password">Choose a backup password</Label>
+          <Label htmlFor="backup-password">{t('settings.keyBackup.password')}</Label>
           <Input
             id="backup-password"
             type="password"
@@ -109,7 +111,7 @@ export function KeyBackupCard({ onSaved }: KeyBackupCardProps) {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="backup-confirm">Type it again</Label>
+          <Label htmlFor="backup-confirm">{t('settings.keyBackup.confirm')}</Label>
           <Input
             id="backup-confirm"
             type="password"
@@ -119,15 +121,15 @@ export function KeyBackupCard({ onSaved }: KeyBackupCardProps) {
           />
         </div>
         {touched && problem === 'too-short' && (
-          <p className="text-sm text-destructive">Use at least {MIN_PASSWORD_LENGTH} characters.</p>
+          <p className="text-sm text-destructive">{t('settings.keyBackup.tooShort', { min: MIN_PASSWORD_LENGTH })}</p>
         )}
-        {touched && problem === 'mismatch' && <p className="text-sm text-destructive">The passwords don’t match.</p>}
+        {touched && problem === 'mismatch' && <p className="text-sm text-destructive">{t('settings.keyBackup.mismatch')}</p>}
         <p className="text-sm text-muted-foreground">
-          The file is locked with this password. Nobody can reset it, so write it down and keep it apart from the file.
+          {t('settings.keyBackup.hint')}
         </p>
         <Button type="submit" className="w-full sm:w-auto" disabled={saving}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-          Download encrypted backup · تنزيل النسخة
+          {t('settings.keyBackup.download')}
         </Button>
       </form>
     </div>
