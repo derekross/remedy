@@ -7,9 +7,8 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import App from './App.tsx';
 import './index.css';
 
-// Noto Sans for Latin text, Noto Sans Arabic for Arabic (bundled locally; CSP allows self-hosted fonts only)
-import '@fontsource-variable/noto-sans';
-import '@fontsource-variable/noto-sans-arabic';
+// Readex Pro: one variable family that draws both Latin and Arabic (bundled locally; CSP allows self-hosted fonts only)
+import '@fontsource-variable/readex-pro';
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>

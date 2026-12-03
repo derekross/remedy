@@ -5,6 +5,7 @@ import { AlertTriangle, BadgeCheck, CheckCircle2, KeyRound, Loader2, Pill, UserC
 
 import { KeyBackupCard } from '@/components/remedy/KeyBackupCard';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
+import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -128,10 +129,7 @@ const VerifyPage = () => {
 
   return (
     <RemedyLayout>
-      <section className="mb-6 space-y-2">
-        <h1 className="text-4xl font-bold tracking-tight">Get verified</h1>
-        <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">احصل على التحقق</p>
-      </section>
+      <PageHeader title="Get verified" titleAr="احصل على التحقق" />
 
       {step === 'role' && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -143,10 +141,12 @@ const VerifyPage = () => {
                 setRole(r);
                 setStep('warning');
               }}
-              className="text-start rounded-xl border bg-card p-6 space-y-2 hover:border-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="text-start rounded-md border-[1.5px] border-ink bg-card p-6 space-y-2 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              {r === 'member' ? <UserCheck className="size-8 text-teal-700" /> : <Pill className="size-8 text-teal-700" />}
-              <p className="text-xl font-semibold">{ROLE_LABEL[r].en}</p>
+              <span className={r === 'member' ? 'flex size-12 items-center justify-center rounded-full border-2 border-ink bg-blush text-blush-foreground' : 'flex size-12 items-center justify-center rounded-full bg-band text-band-foreground'}>
+                {r === 'member' ? <UserCheck className="size-6" /> : <Pill className="size-6" />}
+              </span>
+              <p className="text-xl font-bold">{ROLE_LABEL[r].en}</p>
               <p className="text-muted-foreground" lang="ar" dir="rtl">{ROLE_LABEL[r].ar}</p>
               <p className="text-sm text-muted-foreground">
                 {r === 'member'
@@ -163,7 +163,7 @@ const VerifyPage = () => {
           <CardHeader>
             <StepHeader n={1} title="Before you start" />
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle className="size-5 text-amber-600" />
+              <AlertTriangle className="size-5 text-caution-ink" />
               Your key will carry your reputation
             </CardTitle>
             <CardDescription>
@@ -172,7 +172,7 @@ const VerifyPage = () => {
           </CardHeader>
           <CardContent className="space-y-4">
             {PROMISES.map((p) => (
-              <label key={p.id} className="flex gap-3 rounded-lg border p-4 cursor-pointer has-[:checked]:border-teal-700">
+              <label key={p.id} className="flex gap-3 rounded-md border-[1.5px] border-border p-4 cursor-pointer has-[:checked]:border-band has-[:checked]:bg-accent">
                 <Checkbox
                   className="mt-1"
                   checked={Boolean(accepted[p.id])}
@@ -294,7 +294,7 @@ const VerifyPage = () => {
         <Card>
           <CardContent className="p-6 space-y-4">
             <p className="flex items-center gap-2 text-xl font-semibold">
-              <CheckCircle2 className="size-6 text-teal-700" />
+              <CheckCircle2 className="size-6 text-band-ink seal-press" />
               Request sent · تم إرسال الطلب
             </p>
             {role === 'pharmacist' && (
@@ -305,7 +305,7 @@ const VerifyPage = () => {
               </p>
             )}
             <p>
-              A verifier will check your details. When they approve, the <BadgeCheck className="inline size-4 text-teal-700" /> badge shows on this account.
+              A verifier will check your details. When they approve, the <BadgeCheck className="inline size-4 text-band-ink" /> badge shows on this account.
             </p>
             <Alert>
               <KeyRound className="size-4" />

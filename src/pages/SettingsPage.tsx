@@ -8,6 +8,7 @@ import { BadgeCheck, Copy, KeyRound, Loader2, LogOut, Upload } from 'lucide-reac
 import AuthDialog from '@/components/auth/AuthDialog';
 import { KeyBackupCard } from '@/components/remedy/KeyBackupCard';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
+import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -222,10 +223,7 @@ const SettingsPage = () => {
 
   return (
     <RemedyLayout>
-      <section className="mb-6 space-y-2">
-        <h1 className="text-4xl font-bold tracking-tight">Settings</h1>
-        <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">الإعدادات</p>
-      </section>
+      <PageHeader title="Settings" titleAr="الإعدادات" />
 
       <div className="space-y-6">
         <ProfileCard />
