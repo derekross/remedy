@@ -3,12 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { useNostr } from '@nostrify/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, CheckCircle2, Loader2, LocateFixed, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Camera, CheckCircle2, Loader2, LocateFixed, RotateCcw, ShieldCheck, Video } from 'lucide-react';
 
 import { LoginArea } from '@/components/auth/LoginArea';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { CheckResultPanel } from '@/components/remedy/brand/CheckResultPanel';
 import { EmptyState } from '@/components/remedy/brand/EmptyState';
+import { WebcamCapture } from '@/components/remedy/WebcamCapture';
 import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,6 +25,7 @@ import { KIND_LISTING } from '@/lib/remedy/constants';
 import { offerTags } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
 import { preparePhoto, type PreparedPhoto } from '@/lib/remedy/photos';
+import { canUseWebcam } from '@/lib/remedy/webcam';
 import { cn } from '@/lib/utils';
 
 type Slot = 'front' | 'seal';
@@ -47,7 +49,10 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
   const { t } = useT();
   const inputId = `photo-${slot.id}`;
   const label = t(slot.label);
+  const [webcamOpen, setWebcamOpen] = useState(false);
+  const [webcam] = useState(canUseWebcam);
   return (
+    <div className="space-y-2">
     <label
       htmlFor={inputId}
       className={cn(
@@ -85,6 +90,15 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
         }}
       />
     </label>
+    {webcam && (
+      <>
+        <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setWebcamOpen(true)}>
+          <Video className="size-4" aria-hidden /> {t('offer.camera.use')}
+        </Button>
+        <WebcamCapture open={webcamOpen} onOpenChange={setWebcamOpen} title={label} onCapture={onPick} />
+      </>
+    )}
+    </div>
   );
 }
 

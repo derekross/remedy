@@ -55,6 +55,14 @@ const offer: Translation<typeof en> = {
     pen: 'stylo',
     vial: 'flacon',
   },
+  camera: {
+    use: 'Utiliser la caméra',
+    help: 'Tenez la boîte près de la caméra, avec une bonne lumière, pour que le texte soit net.',
+    take: 'Prendre la photo',
+    switch: 'Changer de caméra',
+    denied: 'L’accès à la caméra a été bloqué. Autorisez la caméra dans la barre d’adresse du navigateur, ou choisissez une photo.',
+    unavailable: 'Aucune caméra trouvée. Choisissez une photo.',
+  },
 };
 
 export default offer;
