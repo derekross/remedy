@@ -53,7 +53,8 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
                 end
                 className={({ isActive }) =>
                   cn(
-                    'flex-1 sm:flex-none text-center rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    // Keep all five navigation links within the required 360px mobile layout.
+                    'flex-1 sm:flex-none text-center rounded-lg px-2 sm:px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     isActive ? 'bg-teal-700 text-white' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )
                 }

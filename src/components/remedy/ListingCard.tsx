@@ -11,7 +11,7 @@ import { findArea } from '@/lib/remedy/areas';
 
 interface ListingCardProps {
   listing: Listing;
-  /** For offers: whether the AI checker approved it. Undefined for needs. */
+  /** For offers: whether a trusted photo screen is valid. Undefined for needs. */
   approved?: boolean;
   /** Highlight as a match for one of the user's needs. */
   isMatch?: boolean;
@@ -77,7 +77,7 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
             {listing.type === 'offer' &&
               (approved ? (
                 <Badge variant="secondary" className="gap-1">
-                  <ShieldCheck className="size-3.5" aria-hidden /> AI approved
+                  <ShieldCheck className="size-3.5" aria-hidden /> Photo screened
                 </Badge>
               ) : (
                 <Badge variant="outline" className="gap-1 text-amber-700 border-amber-600">
@@ -114,6 +114,8 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
             Batch checked
           </Button>
         )}
+        {listing.type === 'offer' && approved && <p className="text-sm text-amber-800 dark:text-amber-200">Pharmacist inspection required before transfer. Photos cannot verify authenticity, storage history or safety.</p>}
+
         {contactHref && (
           <Button asChild variant={isMatch ? 'default' : 'outline'} size="sm" className={isMatch ? 'bg-teal-700 hover:bg-teal-800' : undefined}>
             <Link to={contactHref}>
