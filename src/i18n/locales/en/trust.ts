@@ -31,12 +31,12 @@ const trust = {
     verifier: 'Verifier (step {hop})',
     member: 'Verified member',
   },
-  loadError: 'Couldn’t reach the relays to check who is verified. Badges stay off until it loads; try again in a moment.',
+  loadError: 'Couldn’t load verification. Try again.',
   statement: {
     title: 'How you verify',
     descriptionCurrent: 'People see this when they tap your name, so they know what your verification means.',
-    descriptionEmpty: 'Tell people how you check someone before you verify them. Trust is easier to give when it can be explained.',
-    placeholder: 'Example: I only verify pharmacists I’ve met in person and whose registration I checked with the pharmacists’ order.',
+    descriptionEmpty: 'Say how you check people before verifying them.',
+    placeholder: 'e.g. I only verify pharmacists I’ve met in person.',
     publish: 'Publish statement',
     withdraw: 'Withdraw statement',
     published: 'Statement published',
@@ -44,7 +44,7 @@ const trust = {
   },
   reports: {
     title: 'Reports ({count})',
-    description: 'Anonymous reports on offers. They hide nothing by themselves: check the offer, then flag it if it’s a problem.',
+    description: 'Anonymous reports. Check the offer, then flag it if needed.',
     empty: 'No open reports.',
     reasonCount: '{reason}: {count}',
     flag: 'Flag offer',
@@ -54,7 +54,7 @@ const trust = {
   },
   pending: {
     title: 'Waiting for verification ({count})',
-    description: 'Only verify people you’ve checked yourself: in person, or their license with the pharmacists’ order.',
+    description: 'Only verify people you’ve checked yourself.',
     empty: 'Nobody is waiting.',
   },
   decided: {
@@ -101,7 +101,7 @@ const trust = {
   },
   roots: {
     title: 'Who you trust',
-    intro: 'Everyone’s trust starts with a few people. They vouch for verifiers, who verify pharmacists. You decide who those people are.',
+    intro: 'Trust starts with a few people you choose.',
     sourceAccountPrivate: 'Your choice, saved privately (encrypted, only you can read it) to your account.',
     sourceAccountPublic: 'Your choice, saved publicly to your account.',
     sourceDevice: 'Your choice, on this device only.',

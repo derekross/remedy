@@ -37,7 +37,7 @@ const HOST = process.env.CHECKER_HOST ?? '127.0.0.1';
 const TRUST_PROXY = process.env.CHECKER_TRUST_PROXY === 'true';
 const AI_BASE_URL = (process.env.CHECKER_AI_BASE_URL ?? 'http://localhost:11434/v1').replace(/\/$/, '');
 const AI_MODEL = process.env.CHECKER_AI_MODEL ?? 'gemma3:12b';
-/** Model for Ask the brain (text only). Defaults to the vision model. */
+/** Model for the assistant's /ask (text only). Defaults to the vision model. */
 const TEXT_MODEL = process.env.CHECKER_TEXT_MODEL || AI_MODEL;
 const AI_KEY = process.env.CHECKER_AI_KEY ?? '';
 const MIN_CONFIDENCE = Number(process.env.CHECKER_MIN_CONFIDENCE ?? 0.7);

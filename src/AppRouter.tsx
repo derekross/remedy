@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ScrollToTop } from "./components/ScrollToTop";
 
 import Index from "./pages/Index";
@@ -24,7 +24,8 @@ export function AppRouter() {
         <Route path="/verify" element={<VerifyPage />} />
         <Route path="/trust" element={<TrustPage />} />
         <Route path="/messages" element={<MessagesPage />} />
-        <Route path="/brain" element={<BrainPage />} />
+        <Route path="/assistant" element={<BrainPage />} />
+        <Route path="/brain" element={<Navigate to="/assistant" replace />} />
         {/* NIP-19 route for npub1, note1, naddr1, nevent1, nprofile1 */}
         <Route path="/:nip19" element={<NIP19Page />} />
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

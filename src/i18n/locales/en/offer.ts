@@ -2,22 +2,22 @@
 const offer = {
   seo: {
     title: 'Share medicine · Remedy',
-    description: 'Scan a full, unused package. The AI checker approves it before it is listed.',
+    description: 'Share a sealed, unused medicine.',
   },
   title: 'Share medicine',
-  intro: 'Only full, unused packages. Take two photos; the AI checker reads the box and approves it before it’s listed.',
-  signIn: 'Sharing medicine uses your Remedy identity, so neighbors and pharmacists can build trust in you over time. No email or ID needed.',
+  intro: 'Sealed, unused packages only. Two photos; AI checks them.',
+  signIn: 'Log in to share. No email or ID needed.',
   slots: {
     front: { label: 'Front of the box', hint: 'Name, strength and expiry visible' },
     seal: { label: 'Seal or opening flap', hint: 'Show that it has never been opened' },
   },
-  photoPrivacy: 'Photos are stripped of location data on your phone. The AI checker doesn’t keep them; only the front photo is published with an approved listing.',
+  photoPrivacy: 'Location data is removed. Only the front photo is published.',
   check: 'Check package',
   checking: 'Checking the package…',
   rejected: {
     title: 'Not approved',
     reasonHeading: 'Reason from the AI checker',
-    help: 'Only full packs that have never been opened can be shared. If yours is sealed, retake the photos in daylight with the seal facing the camera.',
+    help: 'Sealed packs only. If it is sealed, retake in good light with the seal visible.',
     retake: 'Retake photos',
   },
   approved: {
@@ -30,7 +30,7 @@ const offer = {
     label: 'Your area',
     placeholder: 'Choose your area',
     useLocation: 'Use my approximate area',
-    help: 'Only the area is public. Exact place and time are agreed in a private message.',
+    help: 'Only the area is public.',
   },
   list: 'List it',
   startOver: 'Start over',
@@ -59,7 +59,7 @@ const offer = {
     help: 'Hold the box close, in good light, so the text is sharp.',
     take: 'Take photo',
     switch: 'Switch camera',
-    denied: 'Camera access was blocked. Allow the camera in your browser’s address bar, or choose a photo instead.',
+    denied: 'Camera blocked. Allow it in the address bar, or choose a file.',
     unavailable: 'No camera found. Choose a photo instead.',
   },
   confirm: {
@@ -71,7 +71,7 @@ const offer = {
     expiry: 'Expiry',
     package: 'Package',
     sealed: 'Sealed',
-    watermarkNote: 'Next: pick a rough area (a city, never your address). The published photo gets your short npub as a watermark.',
+    watermarkNote: 'Pick a city, never your address. The photo is watermarked with your npub.',
   },
 };
 

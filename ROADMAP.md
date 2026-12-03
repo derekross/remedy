@@ -34,7 +34,7 @@ An nsite serves the static build from Blossom servers, listed in signed Nostr ev
 - [ ] Stricter four-photo checker (PR #11, lukcode46): measure on 10–20 real boxes, then merge with the fixes requested in review
 - [ ] Measure the vision model on real Arabic, French and English boxes; pick the production model
 - [ ] Pharmacist-published medicine cards (kind 30078 `medex:card:<ingredient>`), replacing the seed cards
-- [ ] Counterfeit lessons from Marcel and other verified pharmacists in the brain
+- [ ] Counterfeit lessons from Marcel and other verified pharmacists for the assistant
 - [ ] Self-hosted map tiles, so viewers' areas aren't visible to OpenStreetMap
 - [ ] Persistent checker state (single-use checks and rate limits survive restarts), key rotation, monitoring
 - [ ] Branch protection on `main` (PR + passing `test` check)

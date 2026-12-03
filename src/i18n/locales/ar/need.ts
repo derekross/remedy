@@ -4,12 +4,12 @@ import type en from '../en/need';
 const need: Translation<typeof en> = {
   seo: {
     title: 'أحتاج دواء · Remedy',
-    description: 'اطلب دواء بدون حساب. لا يظهر للعموم إلا الدواء ومنطقة تقريبية.',
+    description: 'اطلب دواءً. لا حاجة لحساب.',
   },
   title: 'أحتاج دواء',
   medicineLabel: 'الدواء (حسب المادة الفعالة)',
   medicinePlaceholder: 'اختر دواء',
-  brandHint: 'اسم الماركة لا يهم: أي ماركة بنفس المادة الفعالة تطابق طلبك.',
+  brandHint: 'أي ماركة بالمادة الفعالة نفسها تُعتبر مطابقة.',
   strength: 'التركيز',
   form: 'الشكل',
   areaLabel: 'منطقتك',

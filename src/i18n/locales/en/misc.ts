@@ -2,7 +2,7 @@
 const misc = {
   notFound: {
     seoTitle: '404 - Page not found',
-    seoDescription: 'The page you are looking for could not be found. Return to the home page to continue browsing.',
+    seoDescription: 'Page not found.',
     message: 'Oops! Page not found',
     home: 'Return to Home',
   },
