@@ -7,7 +7,8 @@
     "dev": "npm i --silent && vite",
     "build": "npm i --silent && vite build -l error && cp dist/index.html dist/404.html && echo 'Project built successfully!'",
     "test": "npm i --silent && tsc --noEmit && eslint --cache && vitest run --reporter=dot --silent && vite build -l error && cp dist/index.html dist/404.html && echo 'All tests passed!'",
-    "checker": "node checker/server.ts"
+    "checker": "node checker/server.ts",
+    "build:checker": "rolldown checker/server.ts --platform node --format esm --file checker/dist/server.mjs"
   },
   "dependencies": {
     "@daypicker/react": "^10.0.2",

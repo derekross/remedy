@@ -13,3 +13,6 @@ dist
 
 # Remedy checker private key
 checker/.checker-key
+
+# Bundled checker (built in CI)
+checker/dist

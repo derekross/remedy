@@ -1,0 +1,71 @@
+name: Deploy to nostr01
+
+# Builds the app and the checker on every push to main and deploys both to nostr01.
+# Does nothing until the repo variable REMEDY_DOMAIN and the five PROD_* secrets exist.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ vars.REMEDY_DOMAIN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build app for production
+        env:
+          VITE_REMEDY_CHECKER_URL: https://${{ vars.REMEDY_DOMAIN }}/api
+          VITE_REMEDY_CHECKER_PUBKEYS: ${{ vars.VITE_REMEDY_CHECKER_PUBKEYS }}
+          VITE_REMEDY_TRUST_ROOTS: ${{ vars.VITE_REMEDY_TRUST_ROOTS }}
+        run: npm run build
+      - name: Build checker (one file, Node built-ins only)
+        run: npm run build:checker
+
+      # Switches are load-bearing on nostr01 (see the deploy-nostr01 notes):
+      # no -p + --omit-dir-times (webroot is root:deployers), --delete (hashed bundles),
+      # and never delete .well-known (ACME challenges).
+      - name: Deploy app
+        uses: burnett01/rsync-deployments@v9
+        with:
+          switches: -rlt --omit-dir-times --delete --exclude='.well-known/'
+          path: dist/
+          remote_path: ${{ secrets.PROD_PATH }}
+          remote_host: ${{ secrets.PROD_HOST }}
+          remote_port: ${{ secrets.PROD_PORT }}
+          remote_user: ${{ secrets.PROD_USER }}
+          remote_key: ${{ secrets.PROD_SSH_KEY }}
+      - name: Deploy checker
+        uses: burnett01/rsync-deployments@v9
+        with:
+          switches: -rlt --omit-dir-times
+          path: checker/dist/server.mjs
+          remote_path: /opt/remedy-checker/
+          remote_host: ${{ secrets.PROD_HOST }}
+          remote_port: ${{ secrets.PROD_PORT }}
+          remote_user: ${{ secrets.PROD_USER }}
+          remote_key: ${{ secrets.PROD_SSH_KEY }}
+      # Written last, as its own step: the path unit restarts the checker when it changes,
+      # so the restart never sees a half-copied server.mjs.
+      - name: Signal restart
+        run: |
+          mkdir -p signal && echo "${{ github.sha }}" > signal/.deployed
+      - uses: burnett01/rsync-deployments@v9
+        with:
+          switches: -rlt --omit-dir-times
+          path: signal/.deployed
+          remote_path: /opt/remedy-checker/
+          remote_host: ${{ secrets.PROD_HOST }}
+          remote_port: ${{ secrets.PROD_PORT }}
+          remote_user: ${{ secrets.PROD_USER }}
+          remote_key: ${{ secrets.PROD_SSH_KEY }}

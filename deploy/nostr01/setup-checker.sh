@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Set up the Remedy checker on nostr01, AFTER setup-site.sh has created <domain>.
+# Run as root:  sudo DRY_RUN=1 bash setup-checker.sh <domain>   (prints, changes nothing)
+#               sudo bash setup-checker.sh <domain> 2>&1 | tee /tmp/setup-remedy-checker.log
+# Idempotent. Rolls back the nginx change if nginx -t or the reload fails.
+set -euo pipefail
+
+DOMAIN="${1:?usage: setup-checker.sh <domain>}"
+DRY_RUN="${DRY_RUN:-0}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+NODE_MAJOR=24
+VHOST="/etc/nginx/sites-available/$DOMAIN"
+SNIP="/etc/nginx/snippets/remedy-api.conf"
+APP_DIR=/opt/remedy-checker
+ENV_DIR=/etc/remedy-checker
+
+say() { printf '%s\n' "$*"; }
+run() { if [ "$DRY_RUN" = 1 ]; then say "  [dry-run] $*"; else "$@"; fi; }
+
+[ "$(id -u)" = 0 ] || { say "Run with sudo."; exit 1; }
+[ -f "$VHOST" ] || { say "No vhost $VHOST. Run setup-site.sh $DOMAIN first."; exit 1; }
+grep -q "listen 443" "$VHOST" || { say "$VHOST has no 443 server block yet."; exit 1; }
+
+say "=== Node.js $NODE_MAJOR in /opt/node (checksum-verified) ==="
+if [ -x /opt/node/bin/node ] && /opt/node/bin/node --version | grep -q "^v$NODE_MAJOR\."; then
+  say "  $(/opt/node/bin/node --version) already installed"
+else
+  base="https://nodejs.org/dist/latest-v$NODE_MAJOR.x"
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL "$base/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
+  file="$(grep -oE "node-v[0-9.]+-linux-x64\.tar\.xz" "$tmp/SHASUMS256.txt" | head -1)"
+  say "  $file"
+  if [ "$DRY_RUN" != 1 ]; then
+    curl -fsSL "$base/$file" -o "$tmp/$file"
+    (cd "$tmp" && grep " $file\$" SHASUMS256.txt | sha256sum -c -)
+    rm -rf /opt/node.new && mkdir -p /opt/node.new
+    tar -xJf "$tmp/$file" -C /opt/node.new --strip-components=1 --no-same-owner
+    rm -rf /opt/node.old; [ -d /opt/node ] && mv /opt/node /opt/node.old; mv /opt/node.new /opt/node
+    say "  installed $(/opt/node/bin/node --version)"
+  fi
+fi
+
+say "=== Service user and folders ==="
+id remedy-checker >/dev/null 2>&1 || run useradd --system --no-create-home --shell /usr/sbin/nologin remedy-checker
+# GitHub Actions (user deploy, group deployers) writes server.mjs here; the service only reads it.
+run install -d -o root -g deployers -m 2775 "$APP_DIR"
+run install -d -o root -g remedy-checker -m 0750 "$ENV_DIR"
+if [ -f "$ENV_DIR/checker.env" ]; then
+  say "  $ENV_DIR/checker.env exists, left as is"
+elif [ "$DRY_RUN" != 1 ]; then
+  sed "s/DOMAIN/$DOMAIN/g" "$HERE/checker.env.example" > "$ENV_DIR/checker.env"
+  chown root:remedy-checker "$ENV_DIR/checker.env"; chmod 0640 "$ENV_DIR/checker.env"
+  say "  wrote $ENV_DIR/checker.env: fill in CHECKER_AI_BASE_URL, CHECKER_AI_MODEL, CHECKER_AI_KEY"
+fi
+
+say "=== systemd units ==="
+for u in remedy-checker.service remedy-checker-restart.service remedy-checker-restart.path; do
+  run install -o root -g root -m 0644 "$HERE/$u" "/etc/systemd/system/$u"
+done
+run systemctl daemon-reload
+run systemctl enable remedy-checker.service remedy-checker-restart.path
+run systemctl start remedy-checker-restart.path
+
+say "=== nginx: /api -> 127.0.0.1:8787 ==="
+if grep -q "remedy-api.conf" "$VHOST"; then
+  say "  already included in $VHOST"
+elif [ "$DRY_RUN" = 1 ]; then
+  say "  [dry-run] would install $SNIP and add 'include $SNIP;' before the first location in the 443 block of $VHOST:"
+  sed 's/^/    /' "$HERE/remedy-api.conf"
+else
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  cp -a "$VHOST" "$VHOST.bak-$stamp"
+  install -o root -g root -m 0644 "$HERE/remedy-api.conf" "$SNIP"
+  # Insert before the first 'location' that follows 'listen 443' (the HTTPS server block).
+  awk -v inc="    include $SNIP;" '
+    /listen 443/ { in443 = 1 }
+    in443 && !done && /^[[:space:]]*location[[:space:]]/ { print inc; print ""; done = 1 }
+    { print }
+  ' "$VHOST.bak-$stamp" > "$VHOST"
+  rollback() { say "  ROLLING BACK nginx change"; cp -a "$VHOST.bak-$stamp" "$VHOST"; rm -f "$SNIP"; nginx -t && systemctl reload nginx; exit 1; }
+  grep -q "include $SNIP;" "$VHOST" || { say "  could not find a location in the 443 block"; rollback; }
+  nginx -t || rollback
+  mark="$(wc -l < /var/log/nginx/error.log)"
+  systemctl reload nginx; sleep 2
+  if tail -n "+$((mark+1))" /var/log/nginx/error.log | grep -qi emerg; then say "  reload DID NOT APPLY"; rollback; fi
+  say "  nginx reloaded (backup: $VHOST.bak-$stamp)"
+fi
+
+say ""
+say "Next:"
+say "  1. sudoedit $ENV_DIR/checker.env   (AI endpoint, model, key)"
+say "  2. Deploy server.mjs (GitHub Actions on merge to main, or copy it to $APP_DIR)"
+say "  3. sudo systemctl restart remedy-checker && journalctl -u remedy-checker -n 20"
+say "     The journal prints the checker pubkey: set it as the VITE_REMEDY_CHECKER_PUBKEYS repo variable."
+say "Checker setup for $DOMAIN done."
