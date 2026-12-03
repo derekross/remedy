@@ -5,14 +5,15 @@ import { Camera, MessageCircle, Package, Search, Settings, ShieldCheck, type Luc
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
 import { useKeyBackup } from '@/hooks/useKeyBackup';
+import { LanguageSwitcher, useT, type Key } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-const navItems: { to: string; label: string; labelAr: string; icon: LucideIcon; primary?: boolean }[] = [
-  { to: '/', label: 'Browse', labelAr: 'تصفح', icon: Package },
-  { to: '/need', label: 'Need', labelAr: 'أحتاج دواء', icon: Search },
-  { to: '/offer', label: 'Share', labelAr: 'شارك دواء', icon: Camera, primary: true },
-  { to: '/messages', label: 'Messages', labelAr: 'الرسائل', icon: MessageCircle },
-  { to: '/trust', label: 'Trust', labelAr: 'الثقة', icon: ShieldCheck },
+const navItems: { to: string; labelKey: Key; icon: LucideIcon; primary?: boolean }[] = [
+  { to: '/', labelKey: 'common.nav.browse', icon: Package },
+  { to: '/need', labelKey: 'common.nav.need', icon: Search },
+  { to: '/offer', labelKey: 'common.nav.share', icon: Camera, primary: true },
+  { to: '/messages', labelKey: 'common.nav.messages', icon: MessageCircle },
+  { to: '/trust', labelKey: 'common.nav.trust', icon: ShieldCheck },
 ];
 
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-band-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-band';
@@ -20,11 +21,12 @@ const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible
 /** Settings, with a dot while the account has no backup. */
 function SettingsLink() {
   const { atRisk } = useKeyBackup();
+  const { t } = useT();
   return (
     <NavLink
       to="/settings"
-      aria-label={atRisk ? 'Settings: your key is not backed up' : 'Settings'}
-      title={atRisk ? 'Back up your key' : 'Settings'}
+      aria-label={atRisk ? t('common.nav.settingsAtRisk') : t('common.nav.settings')}
+      title={atRisk ? t('common.nav.backUpKey') : t('common.nav.settings')}
       className={({ isActive }) =>
         cn(
           'relative inline-flex size-11 items-center justify-center rounded-md transition-colors',
@@ -40,15 +42,16 @@ function SettingsLink() {
 }
 
 export function RemedyLayout({ children }: { children: ReactNode }) {
+  const { t } = useT();
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <header className="sticky top-0 z-20 bg-band text-band-foreground">
         <div className="mx-auto flex max-w-3xl items-center gap-4 px-4 py-2">
-          <NavLink to="/" className={cn('rounded-md py-1 pe-1', focusRing)} aria-label="Remedy, browse medicine">
+          <NavLink to="/" className={cn('rounded-md py-1 pe-1', focusRing)} aria-label={t('common.nav.home')}>
             <Logo tile />
           </NavLink>
           {/* Wide screens: tabs in the header band. Phones use the bottom bar below. */}
-          <nav className="hidden flex-1 gap-1 sm:flex" aria-label="Main">
+          <nav className="hidden flex-1 gap-1 sm:flex" aria-label={t('common.nav.main')}>
             {navItems.map((item) => (
               <NavLink
                 key={item.to}
@@ -62,11 +65,12 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
                   )
                 }
               >
-                {item.label}
+                {t(item.labelKey)}
               </NavLink>
             ))}
           </nav>
-          <div className="ms-auto">
+          <div className="ms-auto flex items-center gap-1">
+            <LanguageSwitcher className="text-band-foreground hover:bg-band-foreground/15 hover:text-band-foreground" />
             <SettingsLink />
           </div>
         </div>
@@ -85,8 +89,8 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
 
       {/* Phones: thumb-reach tab bar with Share as the raised centre action. */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t-[1.5px] border-ink bg-background pb-[env(safe-area-inset-bottom)] sm:hidden">
-        <nav className="flex items-start justify-around px-1" aria-label="Main">
-          {navItems.map(({ to, label, icon: Icon, primary }) => (
+        <nav className="flex items-start justify-around px-1" aria-label={t('common.nav.main')}>
+          {navItems.map(({ to, labelKey, icon: Icon, primary }) => (
             <NavLink
               key={to}
               to={to}
@@ -109,12 +113,12 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
                     >
                       <Icon className="size-6" aria-hidden />
                     </span>
-                    {label}
+                    {t(labelKey)}
                   </>
                 ) : (
                   <>
                     <Icon className="size-6" strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
-                    {label}
+                    {t(labelKey)}
                   </>
                 )
               }
