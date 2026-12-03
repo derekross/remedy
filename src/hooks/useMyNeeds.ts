@@ -14,7 +14,8 @@ export function useMyNeeds() {
   const publish = async (need: StoredNeed) => {
     const event = signNeed(need);
     await nostr.event(event, { signal: AbortSignal.timeout(8000) });
-    await queryClient.invalidateQueries({ queryKey: ['remedy', 'needs'] });
+    // Also refreshes any open conversation showing this listing.
+    await queryClient.invalidateQueries({ queryKey: ['remedy'] });
     return event;
   };
 

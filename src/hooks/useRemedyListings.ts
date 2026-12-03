@@ -1,8 +1,11 @@
 import { useNostr } from '@nostrify/react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 
 import { CHECKER_PUBKEYS, KIND_ATTESTATION, KIND_LISTING, NEED_TAG, OFFER_TAG } from '@/lib/remedy/constants';
 import { latestActive, parseListing, type Listing } from '@/lib/remedy/listings';
+import { parseCoordinate } from '@/lib/remedy/messages';
 
 export interface Offer extends Listing {
   /** True when an AI checker signed a `valid` attestation for this exact event (edits drop it). */
@@ -72,4 +75,44 @@ function latestApprovals(events: { pubkey: string; created_at: number; tags: str
     if (id && get('s') === 'valid' && validTo >= now) approved.add(id);
   }
   return approved;
+}
+
+/** One listing by its coordinate, including closed ones (a conversation can outlive its listing). */
+export function useListing(coordinate: string | undefined) {
+  const { nostr } = useNostr();
+  return useQuery({
+    queryKey: ['remedy', 'listing', coordinate],
+    enabled: !!coordinate,
+    queryFn: async (c) => {
+      const coord = coordinate ? parseCoordinate(coordinate) : undefined;
+      if (!coord) return null;
+      const events = await nostr.query(
+        [{ kinds: [KIND_LISTING], authors: [coord.pubkey], '#d': [coord.d], limit: 5 }],
+        { signal: AbortSignal.any([c.signal, AbortSignal.timeout(8000)]) },
+      );
+      const latest = events.sort((a, b) => b.created_at - a.created_at)[0];
+      return (latest && parseListing(latest)) ?? null;
+    },
+  });
+}
+
+/** Mark the user's own offer as given: republish it with `status: sold`. */
+export function useCloseOffer() {
+  const { nostr } = useNostr();
+  const { user } = useCurrentUser();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (listing: Listing) => {
+      if (!user || listing.event.pubkey !== user.pubkey) throw new Error('Only the person who shared it can close this offer');
+      const tags = listing.event.tags.map((t) => (t[0] === 'status' ? ['status', 'sold'] : t));
+      const event = await user.signer.signEvent({
+        kind: KIND_LISTING,
+        content: listing.event.content,
+        tags,
+        created_at: Math.max(Math.floor(Date.now() / 1000), listing.event.created_at + 1),
+      });
+      await nostr.event(event, { signal: AbortSignal.timeout(8000) });
+      await queryClient.invalidateQueries({ queryKey: ['remedy'] });
+    },
+  });
 }

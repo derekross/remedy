@@ -38,6 +38,37 @@ exact event id, so re-publishing the listing with different details drops the
 approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
+## Private messages: NIP-17 (kind 14, sealed and gift-wrapped)
+
+Contacting someone about a listing is a NIP-17 message (kind 14 rumor, NIP-59
+kind 13 seal, kind 1059 gift wrap). Each message is wrapped twice: once for the
+recipient and once for the sender, so it shows up in the sender's own thread.
+Wraps go to the app's relays; Remedy doesn't read kind 10050 inbox relay lists yet.
+
+| Tag | Example | Notes |
+| --- | --- | --- |
+| `p` | `<recipient pubkey>` | NIP-17 |
+| `a` | `30402:<listing author>:<d>` | the listing the conversation is about |
+| `subject` | `Need: Paracetamol 500 mg tablet` | NIP-17 conversation title |
+| `contact` | `["contact","whatsapp","96170123456"]` | optional, see below |
+
+**Who sends.** A need's replies arrive at its one-time key. Someone asking for an
+offer writes from a new one-time key made for that conversation and kept on the
+device, so their request can't be tied to their account. A logged-in helper
+answering a need writes from their account. Anyone else uses a one-time key too.
+
+**Moving to WhatsApp, Signal or Telegram.** A `contact` tag carries a channel
+(`whatsapp`, `signal` or `telegram`) and a value: an international phone number as
+digits only (no `+`), or a Telegram username. It is only ever sent inside a
+gift-wrapped message to one person, never in a public event. The message content
+also states the detail in plain text for other NIP-17 clients. Clients validate the
+value and build the link themselves (`https://wa.me/<digits>`,
+`https://signal.me/#p/+<digits>`, `https://t.me/<username>`); a received string is
+never used as a URL.
+
+**Closing.** The listing's author republishes it with `["status","sold"]` once the
+medicine has changed hands ("Mark as given" for offers, "I received it" for needs).
+
 ## Planned (not built yet)
 
 - Medicine cards: kind 30078, `d` = `medex:card:<ingredient>`

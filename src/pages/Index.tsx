@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useIdentities } from '@/hooks/useMessages';
 import { useMyNeeds } from '@/hooks/useMyNeeds';
 import { useNeeds, useOffers } from '@/hooks/useRemedyListings';
 import { AREAS } from '@/lib/remedy/areas';
@@ -58,6 +59,12 @@ const Index = () => {
   const offers = useOffers();
   const needs = useNeeds();
   const { needs: myNeeds } = useMyNeeds();
+  const identities = useIdentities();
+  const myPubkeys = useMemo(() => new Set(identities.map((i) => i.pubkey)), [identities]);
+  const contactHref = (l: Listing) =>
+    myPubkeys.has(l.event.pubkey)
+      ? undefined
+      : `/messages?${new URLSearchParams({ listing: l.coordinate, peer: l.event.pubkey })}`;
 
   const filter = <T extends Listing>(items: T[] | undefined): T[] =>
     (items ?? []).filter(
@@ -116,7 +123,7 @@ const Index = () => {
         <section className="mb-8 space-y-3" aria-labelledby="matches-heading">
           <h2 id="matches-heading" className="text-2xl font-semibold">Matches for your needs</h2>
           {matches.map((o) => (
-            <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch />
+            <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch contactHref={contactHref(o)} />
           ))}
         </section>
       )}
@@ -163,7 +170,7 @@ const Index = () => {
             <EmptyState>No approved offers match yet. Offers appear here once the AI checker approves a sealed, unused package.</EmptyState>
           ) : (
             shownOffers.map((o) => (
-              <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch={myIngredients.has(o.ingredient)} />
+              <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch={myIngredients.has(o.ingredient)} contactHref={contactHref(o)} />
             ))
           )}
         </TabsContent>
@@ -174,7 +181,7 @@ const Index = () => {
           ) : shownNeeds.length === 0 ? (
             <EmptyState>No open requests match. Requests are posted without an account, showing only the medicine and a rough area.</EmptyState>
           ) : (
-            shownNeeds.map((n) => <ListingCard key={n.coordinate} listing={n} />)
+            shownNeeds.map((n) => <ListingCard key={n.coordinate} listing={n} contactHref={contactHref(n)} />)
           )}
         </TabsContent>
       </Tabs>

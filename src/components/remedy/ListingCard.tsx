@@ -1,6 +1,8 @@
-import { MapPin, ShieldCheck, ShieldAlert, Clock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MapPin, MessageCircle, ShieldCheck, ShieldAlert, Clock } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Listing } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
@@ -12,6 +14,8 @@ interface ListingCardProps {
   approved?: boolean;
   /** Highlight as a match for one of the user's needs. */
   isMatch?: boolean;
+  /** Link to a private conversation with whoever posted it. Omit for your own listings. */
+  contactHref?: string;
 }
 
 function timeAgo(ts: number): string {
@@ -22,7 +26,7 @@ function timeAgo(ts: number): string {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
-export function ListingCard({ listing, approved, isMatch }: ListingCardProps) {
+export function ListingCard({ listing, approved, isMatch, contactHref }: ListingCardProps) {
   const card = findCard(listing.ingredient);
   const area = listing.area ? findArea(listing.area) : undefined;
   const name = card?.nameEn ?? listing.ingredient;
@@ -71,6 +75,15 @@ export function ListingCard({ listing, approved, isMatch }: ListingCardProps) {
             {timeAgo(listing.createdAt)}
           </span>
         </div>
+
+        {contactHref && (
+          <Button asChild variant={isMatch ? 'default' : 'outline'} size="sm" className={isMatch ? 'bg-teal-700 hover:bg-teal-800' : undefined}>
+            <Link to={contactHref}>
+              <MessageCircle className="size-4" aria-hidden />
+              {listing.type === 'offer' ? 'Ask for this · اطلب' : 'I can help · أستطيع المساعدة'}
+            </Link>
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

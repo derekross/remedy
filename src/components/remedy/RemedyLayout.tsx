@@ -9,6 +9,7 @@ const navItems = [
   { to: '/', label: 'Browse', labelAr: 'تصفح' },
   { to: '/need', label: 'Need', labelAr: 'أحتاج دواء' },
   { to: '/offer', label: 'Share', labelAr: 'شارك دواء' },
+  { to: '/messages', label: 'Messages', labelAr: 'الرسائل' },
 ];
 
 export function RemedyLayout({ children }: { children: ReactNode }) {
