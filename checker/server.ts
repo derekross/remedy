@@ -1,420 +1,228 @@
-/**
- * Remedy AI checker service.
- *
- * Receives two photos of a medicine package (front + seal), asks a vision model
- * (any OpenAI-compatible endpoint; local Ollama by default) what it sees, applies
- * Remedy's approval rule, and on approval signs an Attestation (kind 31871) with
- * the checker's own key. The key never leaves this service, so approvals can't
- * be forged. Photos are processed in memory and never stored.
- *
- * Secrets (the AI provider key, the checker nsec) live only here, in
- * checker/.env, never in the app's VITE_* env. Every request must carry NIP-98
- * auth, and calls are rate limited, so the checker isn't an open AI proxy.
- *
- * Run:  node checker/server.ts   (reads checker/.env if present)
- * Env:  see checker/.env.example
- */
+/** Photo evidence screening only. Medicine release still requires a pharmacist's physical review. */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
+import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent } from 'nostr-tools';
+import { z } from 'zod';
+import { ASSESSMENT_VERSION, CheckRequestSchema, type CheckResult } from '../src/lib/remedy/assessment.ts';
+import { listingMatchesCheck, type PendingCheck } from './attestation.ts';
+import { RequestError, validatePhotos } from './images.ts';
+import { evaluatePackage, expiryEnd } from './policy.ts';
+import { analyzeViews } from './vision.ts';
 
-import { SEED_CARDS, type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
-
-// Secrets come from checker/.env only (not the app's root .env).
+// Preserve the project's separation of public app settings and server-only secrets.
 const ENV_FILE = join(dirname(fileURLToPath(import.meta.url)), '.env');
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
-const PORT = Number(process.env.CHECKER_PORT ?? 8787);
+function integerEnv(name: string, fallback: number, min: number, max: number): number {
+  const value = Number(process.env[name] ?? fallback);
+  if (!Number.isInteger(value) || value < min || value > max) throw new Error(`Invalid ${name}.`);
+  return value;
+}
+const PORT = integerEnv('CHECKER_PORT', 8787, 1, 65535);
+const HOST = process.env.CHECKER_HOST ?? '127.0.0.1';
+const PUBLIC_URLS = (process.env.CHECKER_PUBLIC_URL ?? `http://localhost:${PORT}`).split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+if (PUBLIC_URLS.length === 0) throw new Error('Configure at least one CHECKER_PUBLIC_URL.');
 const AI_BASE_URL = (process.env.CHECKER_AI_BASE_URL ?? 'http://localhost:11434/v1').replace(/\/$/, '');
 const AI_MODEL = process.env.CHECKER_AI_MODEL ?? 'gemma3:12b';
-const AI_KEY = process.env.CHECKER_AI_KEY ?? '';
-const MIN_CONFIDENCE = Number(process.env.CHECKER_MIN_CONFIDENCE ?? 0.7);
-const ALLOWED_ORIGINS = (process.env.CHECKER_ALLOWED_ORIGINS ?? '*').split(',').map((s) => s.trim());
-const MAX_BODY = 6 * 1024 * 1024;
-/** Public base URL(s) clients sign in NIP-98 `u` tags, e.g. https://checker.example.ts.net */
-const PUBLIC_URLS = (process.env.CHECKER_PUBLIC_URL ?? `http://localhost:${PORT}`)
-  .split(',')
-  .map((s) => s.trim().replace(/\/$/, ''))
-  .filter(Boolean);
-const RATE_LIMIT = Number(process.env.CHECKER_RATE_LIMIT ?? 10);
-const RATE_WINDOW_MS = Number(process.env.CHECKER_RATE_WINDOW_MIN ?? 10) * 60 * 1000;
-const DAILY_LIMIT = Number(process.env.CHECKER_DAILY_LIMIT ?? 500);
-const MAX_TOKENS = Number(process.env.CHECKER_MAX_TOKENS ?? 600);
-const AUTH_MAX_AGE_S = 60;
+const MIN_CONFIDENCE = Number(process.env.CHECKER_MIN_CONFIDENCE ?? 0.9);
+if (!Number.isFinite(MIN_CONFIDENCE) || MIN_CONFIDENCE < 0.9 || MIN_CONFIDENCE > 1) throw new Error('CHECKER_MIN_CONFIDENCE must be between 0.9 and 1.');
+const ALLOWED_ORIGINS = (process.env.CHECKER_ALLOWED_ORIGINS ?? 'http://localhost:8080,http://127.0.0.1:8080').split(',').map((s) => s.trim());
+if (ALLOWED_ORIGINS.includes('*') || ALLOWED_ORIGINS.includes('null')) throw new Error('Configure explicit CHECKER_ALLOWED_ORIGINS, not a wildcard or null.');
+for (const value of [...PUBLIC_URLS, AI_BASE_URL, ...ALLOWED_ORIGINS]) {
+  const url = new URL(value);
+  if (url.username || url.password || url.search || url.hash || !(url.protocol === 'https:'
+    || (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))) {
+    throw new Error('Checker URLs must use HTTPS, except loopback HTTP for local development.');
+  }
+}
+const CONCURRENCY = integerEnv('CHECKER_MAX_CONCURRENT', 2, 1, 8);
+const RATE = integerEnv('CHECKER_REQUESTS_PER_MINUTE', 10, 1, 100);
+const CHECK_RATE = integerEnv('CHECKER_RATE_LIMIT', 10, 1, 100);
+const CHECK_WINDOW = integerEnv('CHECKER_RATE_WINDOW_MIN', 10, 1, 60) * 60_000;
+const DAILY_LIMIT = integerEnv('CHECKER_DAILY_LIMIT', 500, 2, 10_000);
+const MAX_TOKENS = integerEnv('CHECKER_MAX_TOKENS', 8192, 512, 16_384);
+const MAX_BODY = 36 * 1024 * 1024;
 const PENDING_TTL_MS = 15 * 60 * 1000;
-
-const KIND_LISTING = 30402;
-const KIND_ATTESTATION = 31871;
-const INGREDIENT_NAMESPACE = 'medex/ingredient';
-
-// ---------- checker key ----------
+const MAX_PENDING = 1000;
+const EventSchema = z.object({
+  id: z.string().regex(/^[0-9a-f]{64}$/), pubkey: z.string().regex(/^[0-9a-f]{64}$/),
+  sig: z.string().regex(/^[0-9a-f]{128}$/), kind: z.number().int(), created_at: z.number().int(),
+  content: z.string().max(1024), tags: z.array(z.array(z.string().max(2048)).min(1).max(10)).max(64),
+}).strict();
 
 function loadKey(): Uint8Array {
-  const nsec = process.env.CHECKER_NSEC;
+  const file = join(dirname(fileURLToPath(import.meta.url)), '.checker-key');
+  const nsec = process.env.CHECKER_NSEC || (existsSync(file) ? readFileSync(file, 'utf8').trim() : undefined);
   if (nsec) {
     const decoded = nip19.decode(nsec);
-    if (decoded.type !== 'nsec') throw new Error('CHECKER_NSEC must be an nsec');
+    if (decoded.type !== 'nsec') throw new Error('Checker identity must be an nsec.');
     return decoded.data;
   }
-  const file = join(dirname(fileURLToPath(import.meta.url)), '.checker-key');
-  if (existsSync(file)) return nip19.decode(readFileSync(file, 'utf8').trim()).data as Uint8Array;
-  const sk = generateSecretKey();
-  writeFileSync(file, nip19.nsecEncode(sk) + '\n', { mode: 0o600 });
-  return sk;
+  const key = generateSecretKey();
+  writeFileSync(file, nip19.nsecEncode(key) + '\n', { mode: 0o600, flag: 'wx' });
+  return key;
 }
-
 const SK = loadKey();
 const CHECKER_PUBKEY = getPublicKey(SK);
+const pending = new Map<string, PendingCheck>();
+const replay = new Map<string, number>();
+const rate = new Map<string, { count: number; until: number }>();
+let active = 0;
+let budgetDay = Math.floor(Date.now() / 86_400_000);
+let reservedCalls = 0;
 
-// ---------- vision model ----------
-
-interface VisionResult {
-  readable: boolean;
-  brand: string | null;
-  ingredient: string | null;
-  strength: string | null;
-  form: string | null;
-  expiry: string | null; // YYYY-MM
-  batch: string | null;
-  controlled: boolean;
-  sealed: boolean;
-  unused: boolean;
-  opening_signs: string[];
-  confidence: number;
-}
-
-const PROMPT = `You check photos of medicine packages for a medicine-sharing app.
-Photo 1 is the front of the package. Photo 2 shows the seal or opening flap.
-Packaging may be in Arabic, French or English.
-
-Return ONLY a JSON object with these keys:
-- "readable": true if you can read the medicine name and strength
-- "brand": brand name on the box, or null
-- "ingredient": the active ingredient as a lowercase international nonproprietary name (e.g. "paracetamol"), or null
-- "strength": e.g. "500 mg", or null
-- "form": one of "tablet", "capsule", "syrup", "suspension", "inhaler", "pen", "vial", "cream", or null
-- "expiry": expiry date as "YYYY-MM", or null if not visible
-- "batch": batch/lot number, or null
-- "controlled": true if this is a controlled or high-risk medicine (opioids, benzodiazepines, stimulants, etc.)
-- "sealed": true only if the package looks factory-sealed and never opened
-- "unused": true only if nothing appears to have been removed
-- "opening_signs": list any signs of opening: torn or lifted flap, broken seal sticker, cut tape, opened or empty blister, loose pills, damaged packaging. Empty list if none.
-- "confidence": 0 to 1, how sure you are about all of the above
-
-Be strict: if you are not sure a package is sealed, set "sealed" to false. Never guess an expiry date.`;
-
-async function askVisionModel(photos: string[]): Promise<VisionResult> {
-  const res = await fetch(`${AI_BASE_URL}/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(AI_KEY ? { authorization: `Bearer ${AI_KEY}` } : {}) },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      temperature: 0,
-      max_tokens: MAX_TOKENS,
-      response_format: { type: 'json_object' },
-      messages: [
-        {
-          role: 'user',
-          content: [{ type: 'text', text: PROMPT }, ...photos.map((url) => ({ type: 'image_url', image_url: { url } }))],
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120_000),
-  });
-  if (!res.ok) {
-    // Upstream detail is logged here only; clients get a generic error.
-    console.error(`[ai] provider returned ${res.status}: ${(await res.text()).slice(0, 200).replace(/\s+/g, ' ')}`);
-    throw new Error('Vision model error');
-  }
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const text = data.choices?.[0]?.message?.content ?? '';
-  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-  const raw = JSON.parse(json) as Partial<VisionResult>;
-  return {
-    readable: raw.readable === true,
-    brand: raw.brand ?? null,
-    ingredient: raw.ingredient ? String(raw.ingredient).trim().toLowerCase() : null,
-    strength: raw.strength ?? null,
-    form: raw.form ? String(raw.form).toLowerCase() : null,
-    expiry: raw.expiry && /^\d{4}-\d{2}$/.test(raw.expiry) ? raw.expiry : null,
-    batch: raw.batch ?? null,
-    controlled: raw.controlled === true,
-    sealed: raw.sealed === true,
-    unused: raw.unused === true,
-    opening_signs: Array.isArray(raw.opening_signs) ? raw.opening_signs.map(String) : [],
-    confidence: typeof raw.confidence === 'number' ? raw.confidence : 0,
-  };
-}
-
-// ---------- approval rule (the rule lives here, not in the model) ----------
-
-interface Decision {
-  approved: boolean;
-  reason: string | null;
-  card?: MedicineCard;
-}
-
-function cardFor(ingredient: string | null, brand: string | null): MedicineCard | undefined {
-  // Medicine cards win over the model: map brand names to the card's ingredient.
-  const byIngredient = SEED_CARDS.find((c) => c.ingredient === ingredient);
-  if (byIngredient) return byIngredient;
-  const b = brand?.toLowerCase();
-  return b ? SEED_CARDS.find((c) => c.brands.some((x) => x.toLowerCase() === b)) : undefined;
-}
-
-function decide(v: VisionResult): Decision {
-  const card = cardFor(v.ingredient, v.brand);
-  const nowYm = new Date().toISOString().slice(0, 7);
-  if (!v.readable) return { approved: false, reason: 'Can’t read the box clearly. Retake the photo in good light.' };
-  if (v.controlled || card?.controlled) return { approved: false, reason: 'Controlled medicines can’t be shared on Remedy.' };
-  if (!card) return { approved: false, reason: 'This medicine isn’t in Remedy’s pharmacist-approved list yet.' };
-  if (v.opening_signs.length > 0) return { approved: false, reason: `The package looks opened: ${v.opening_signs.join(', ')}.` };
-  if (!v.sealed || !v.unused) return { approved: false, reason: 'Only full, unused, sealed packages can be shared.' };
-  if (!v.expiry) return { approved: false, reason: 'Can’t see the expiry date. Include it in the photo.' };
-  if (v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
-  if (!v.strength) return { approved: false, reason: 'Can’t read the strength. Retake the photo.' };
-  if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Not sure enough about this package. Retake both photos.' };
-  return { approved: true, reason: null, card };
-}
-
-// ---------- pending approvals ----------
-
-interface Pending {
-  pubkey: string;
-  ingredient: string;
-  strength: string;
-  form: string;
-  expiry: string;
-  summary: string;
-  expires: number;
-}
-
-const pending = new Map<string, Pending>();
-setInterval(() => {
+function prune() {
   const now = Date.now();
-  for (const [id, p] of pending) if (p.expires < now) pending.delete(id);
-}, 60_000).unref();
-
-const tagValue = (e: Event, name: string) => e.tags.find(([n]) => n === name)?.[1];
-
-/** End of the expiry month, unix seconds. */
-function endOfMonth(ym: string): number {
-  const [y, m] = ym.split('-').map(Number);
-  return Math.floor(Date.UTC(y, m, 1) / 1000) - 1;
+  for (const [id, p] of pending) if (p.expiresAt <= now) pending.delete(id);
+  for (const [id, expires] of replay) if (expires <= now) replay.delete(id);
+  for (const [id, r] of rate) if (r.until <= now) rate.delete(id);
 }
+setInterval(prune, 30_000).unref();
 
-// ---------- HTTP ----------
-
-async function readBody(req: IncomingMessage): Promise<Buffer> {
+async function readBody(req: IncomingMessage, limit: number): Promise<string> {
+  if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') throw new RequestError('Use application/json.', 415);
+  if (Number(req.headers['content-length'] ?? 0) > limit) throw new RequestError('Request too large.', 413);
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw new HttpError(413, 'Photos too large');
+    if (size > limit) throw new RequestError('Request too large.', 413);
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks);
+  return Buffer.concat(chunks).toString('utf8');
 }
 
-function parseJson(raw: Buffer): Record<string, unknown> {
+function authenticate(req: IncomingMessage, raw: string, pubkey: string) {
+  const header = req.headers.authorization;
+  if (!header?.startsWith('Nostr ') || header.length > 8192) throw new RequestError('A signed NIP-98 authorization is required.', 401);
   try {
-    return JSON.parse(raw.toString('utf8')) as Record<string, unknown>;
-  } catch {
-    throw new HttpError(400, 'Body must be JSON');
-  }
+    const event = EventSchema.parse(JSON.parse(Buffer.from(header.slice(6), 'base64').toString('utf8')));
+    const expected = [['method', 'POST'], ['payload', createHash('sha256').update(raw).digest('hex')]];
+    const urls = event.tags.filter((t) => t[0] === 'u');
+    const nonce = event.tags.filter((t) => t[0] === 'nonce');
+    if (event.kind !== 27235 || event.content !== '' || event.pubkey !== pubkey || !verifyEvent(event)
+      || Math.abs(event.created_at - Math.floor(Date.now() / 1000)) > 60 || event.tags.length !== 3 + nonce.length
+      || urls.length !== 1 || urls[0].length !== 2 || !PUBLIC_URLS.some((base) => urls[0][1] === `${base}${req.url}`)
+      || nonce.length > 1 || nonce.some((t) => t.length !== 2 || !/^[0-9a-f-]{36}$/.test(t[1]))
+      || expected.some((t) => event.tags.filter((e) => JSON.stringify(e) === JSON.stringify(t)).length !== 1)
+      || replay.has(event.id) || replay.size >= 2000) throw new Error('Invalid authorization.');
+    replay.set(event.id, Date.now() + 120_000);
+  } catch { throw new RequestError('Invalid, expired or reused NIP-98 authorization.', 401); }
 }
 
-// ---------- NIP-98 auth ----------
-
-const seenAuth = new Map<string, number>();
-
-class HttpError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-/** Verify a NIP-98 Authorization header for this request and body; returns the signer's pubkey. */
-function verifyAuth(req: IncomingMessage, path: string, raw: Buffer): string {
-  const header = req.headers.authorization ?? '';
-  const m = /^Nostr\s+([A-Za-z0-9+/=_-]+)$/.exec(header);
-  if (!m) throw new HttpError(401, 'Sign in to use the checker (missing Nostr auth)');
-  let event: Event;
-  try {
-    event = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')) as Event;
-  } catch {
-    throw new HttpError(401, 'Bad auth token');
-  }
-  const tagOf = (n: string) => event.tags?.find((t) => t[0] === n)?.[1];
-  if (event.kind !== 27235 || !verifyEvent(event)) throw new HttpError(401, 'Bad auth signature');
-  if (Math.abs(Date.now() / 1000 - event.created_at) > AUTH_MAX_AGE_S) throw new HttpError(401, 'Auth expired; check your clock');
-  if (tagOf('method') !== req.method) throw new HttpError(401, 'Auth is for another method');
-  const u = (tagOf('u') ?? '').replace(/\/$/, '');
-  if (!PUBLIC_URLS.some((base) => u === `${base}${path}`)) throw new HttpError(401, 'Auth is for another URL');
-  const hash = createHash('sha256').update(raw).digest('hex');
-  if (tagOf('payload') !== hash) throw new HttpError(401, 'Auth does not match the request body');
-  // NIP-98 has no nonce: remember token ids for the window so one can't be replayed.
+function reserveVisionBudget(pubkey: string, ip: string) {
   const now = Date.now();
-  for (const [id, t] of seenAuth) if (t < now) seenAuth.delete(id);
-  if (seenAuth.has(event.id)) throw new HttpError(401, 'Auth already used');
-  seenAuth.set(event.id, now + 2 * AUTH_MAX_AGE_S * 1000);
-  return event.pubkey;
+  const keys = [`account:${pubkey}`, `checks-ip:${ip}`];
+  if (rate.size + keys.filter((key) => !rate.has(key)).length > 2000) throw new RequestError('Checker is busy.', 503);
+  const counters = keys.map((key) => rate.get(key) ?? { count: 0, until: now + CHECK_WINDOW });
+  if (counters.some((counter) => counter.count >= CHECK_RATE)) throw new RequestError('Too many checks. Wait a few minutes and try again.', 429);
+  const today = Math.floor(now / 86_400_000);
+  if (today !== budgetDay) { budgetDay = today; reservedCalls = 0; }
+  // Reserve both passes atomically before the first call; failed/cancelled attempts retain their reservation.
+  if (reservedCalls + 2 > DAILY_LIMIT) throw new RequestError('The checker is at its daily limit. Try again tomorrow.', 429);
+  reservedCalls += 2;
+  keys.forEach((key, i) => rate.set(key, { count: counters[i].count + 1, until: counters[i].until }));
 }
 
-// ---------- rate limits ----------
+async function check(raw: string, req: IncomingMessage, signal: AbortSignal): Promise<CheckResult> {
+  const body = CheckRequestSchema.parse(JSON.parse(raw));
+  authenticate(req, raw, body.pubkey);
+  prune();
+  if (pending.size >= MAX_PENDING) throw new RequestError('Checker is busy. Try again later.', 503);
+  const photos = await validatePhotos(body.photos);
+  prune();
+  if (signal.aborted) throw new RequestError('Assessment cancelled.', 408);
+  reserveVisionBudget(body.pubkey, req.socket.remoteAddress ?? 'unknown');
+  const observations = await analyzeViews(photos, {
+    baseUrl: AI_BASE_URL, model: AI_MODEL, reviewModel: process.env.CHECKER_REVIEW_MODEL || AI_MODEL,
+    key: process.env.CHECKER_AI_KEY ?? '', structured: process.env.CHECKER_STRUCTURED_OUTPUT === 'true', maxTokens: MAX_TOKENS,
+  }, signal).catch(() => { throw new RequestError('Image assessment was unavailable or invalid. No clearance was issued. Try again.', 502); });
+  if (signal.aborted) throw new RequestError('Assessment cancelled.', 408);
+  const { assessment, listing } = evaluatePackage(observations, body.declaration, photos.map((p) => p.slot), MIN_CONFIDENCE);
+  if (!listing) return { approved: false, reason: assessment.reasons[0]?.message ?? 'Pharmacist review is required.', assessment };
+  const checkId = randomUUID();
+  const evidence = photos.map(({ slot, sha256 }) => ({ slot, sha256 }));
+  const summary = `Visible label: ${listing.nameEn} ${listing.strength} ${listing.form}, expiry ${listing.expiry}. Seals appear intact in photos. Pharmacist inspection required before transfer.`;
+  const expiresAt = Date.now() + PENDING_TTL_MS;
+  pending.set(checkId, { pubkey: body.pubkey, listing, evidence, summary, expiresAt });
+  return { approved: true, assessment, checkId, listing, evidence, summary, expiresAt, checker: CHECKER_PUBKEY };
+}
 
-const hits = new Map<string, number[]>();
-let day = new Date().toISOString().slice(0, 10);
-let aiCallsToday = 0;
-
-function rateLimit(keys: string[]) {
+function attest(raw: string, req: IncomingMessage) {
+  const body = z.object({ checkId: z.string().uuid(), event: EventSchema }).strict().parse(JSON.parse(raw));
+  authenticate(req, raw, body.event.pubkey);
+  const p = pending.get(body.checkId);
   const now = Date.now();
-  for (const key of keys) {
-    const recent = (hits.get(key) ?? []).filter((t) => t > now - RATE_WINDOW_MS);
-    if (recent.length >= RATE_LIMIT) throw new HttpError(429, 'Too many checks. Wait a few minutes and try again.');
-    hits.set(key, recent);
+  if (!p || p.expiresAt <= now) throw new RequestError('Check expired. Photograph and assess the package again.', 410);
+  if (!verifyEvent(body.event)) throw new RequestError('Invalid listing signature.', 400);
+  // Exact-event retries are idempotent when relay publication fails; another event cannot reuse this check.
+  if (p.attestation) {
+    if (p.eventId !== body.event.id) throw new RequestError('This check is already bound to another listing.', 409);
+    return { attestation: p.attestation };
   }
-  const today = new Date().toISOString().slice(0, 10);
-  if (today !== day) {
-    day = today;
-    aiCallsToday = 0;
-  }
-  if (aiCallsToday >= DAILY_LIMIT) throw new HttpError(429, 'The checker is at its daily limit. Try again tomorrow.');
-  for (const key of keys) hits.get(key)!.push(now);
-  aiCallsToday++;
-}
-
-function clientIp(req: IncomingMessage): string {
-  // Behind Tailscale Serve / a reverse proxy on this machine, trust X-Forwarded-For.
-  const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
-  return fwd || req.socket.remoteAddress || 'unknown';
+  if (!listingMatchesCheck(body.event, p, now)) throw new RequestError('Listing or photo hashes do not match the assessed package.', 403);
+  const seconds = Math.floor(now / 1000);
+  const validTo = Math.min(expiryEnd(p.listing.expiry)!, seconds + 86400);
+  const attestation = finalizeEvent({
+    kind: 31871, created_at: seconds, content: p.summary,
+    tags: [
+      ['d', `${CHECKER_PUBKEY}:medex-approval:${body.event.tags.find((t) => t[0] === 'd')![1]}`],
+      ['e', body.event.id], ['p', body.event.pubkey], ['s', 'valid'],
+      ['valid_to', String(validTo)], ['expiration', String(validTo)], ['t', 'medex'],
+      ['assessment', ASSESSMENT_VERSION], ['review', 'pharmacist_required'],
+      ['alt', 'Remedy photo screening of a medicine listing; not a safety certification'],
+    ],
+  }, SK);
+  p.attestation = attestation;
+  p.eventId = body.event.id;
+  return { attestation };
 }
 
 function send(res: ServerResponse, status: number, body: unknown) {
-  res.writeHead(status, { 'content-type': 'application/json' });
+  if (res.destroyed) return;
+  res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
   res.end(JSON.stringify(body));
 }
 
-function cors(req: IncomingMessage, res: ServerResponse) {
-  const origin = req.headers.origin ?? '';
-  if (ALLOWED_ORIGINS.includes('*')) res.setHeader('access-control-allow-origin', '*');
-  else if (ALLOWED_ORIGINS.includes(origin)) res.setHeader('access-control-allow-origin', origin);
+const server = createServer(async (req, res) => {
+  const origin = req.headers.origin;
+  res.setHeader('vary', 'Origin');
+  if (origin && !ALLOWED_ORIGINS.includes(origin)) return send(res, 403, { error: 'Origin is not allowed.' });
+  if (origin) res.setHeader('access-control-allow-origin', origin);
   res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
   res.setHeader('access-control-allow-headers', 'content-type, authorization');
-}
-
-async function handleCheck(pubkey: string, ip: string, body: Record<string, unknown>) {
-  const photos = Array.isArray(body.photos) ? body.photos.map(String) : [];
-  if (photos.length !== 2 || !photos.every((p) => p.startsWith('data:image/'))) {
-    return [400, { error: 'Send exactly two photos (front and seal) as image data URLs' }] as const;
-  }
-  rateLimit([`pk:${pubkey}`, `ip:${ip}`]);
-
-  const vision = await askVisionModel(photos);
-  const decision = decide(vision);
-  console.log(`[check] ${pubkey.slice(0, 8)} ${decision.approved ? 'APPROVED' : 'REJECTED'} ${vision.ingredient ?? '?'} ${vision.strength ?? ''} ${decision.reason ?? ''}`);
-
-  if (!decision.approved || !decision.card) {
-    return [200, { approved: false, reason: decision.reason, seen: vision }] as const;
-  }
-
-  const card = decision.card;
-  const form = vision.form && card.forms.includes(vision.form) ? vision.form : card.forms[0];
-  const checkId = randomUUID();
-  const summary = `Sealed, unused, ${card.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
-  pending.set(checkId, {
-    pubkey,
-    ingredient: card.ingredient,
-    strength: vision.strength!,
-    form,
-    expiry: vision.expiry!,
-    summary,
-    expires: Date.now() + PENDING_TTL_MS,
-  });
-
-  return [200, {
-    approved: true,
-    checkId,
-    listing: { ingredient: card.ingredient, nameEn: card.nameEn, nameAr: card.nameAr, strength: vision.strength, form, expiry: vision.expiry, brand: vision.brand },
-    summary,
-    checker: CHECKER_PUBKEY,
-  }] as const;
-}
-
-async function handleAttest(pubkey: string, body: Record<string, unknown>) {
-  const checkId = String(body.checkId ?? '');
-  const event = body.event as Event | undefined;
-  const p = pending.get(checkId);
-  if (!p) return [404, { error: 'Unknown or expired check. Scan the package again.' }] as const;
-  if (pubkey !== p.pubkey) return [403, { error: 'This check belongs to another account' }] as const;
-  if (!event || !verifyEvent(event)) return [400, { error: 'Invalid or unsigned event' }] as const;
-  if (event.pubkey !== p.pubkey || event.kind !== KIND_LISTING) return [403, { error: 'Event does not belong to this check' }] as const;
-
-  // The listing must say exactly what the checker approved.
-  const ingredient = event.tags.find(([n, , ns]) => n === 'l' && ns === INGREDIENT_NAMESPACE)?.[1];
-  const mismatch =
-    ingredient !== p.ingredient ||
-    tagValue(event, 'strength') !== p.strength ||
-    tagValue(event, 'form') !== p.form ||
-    tagValue(event, 'expiry') !== p.expiry ||
-    !event.tags.some(([n, v]) => n === 't' && v === 'medex-have');
-  if (mismatch) return [403, { error: 'Listing does not match what the checker approved' }] as const;
-
-  const validTo = endOfMonth(p.expiry);
-  const attestation = finalizeEvent(
-    {
-      kind: KIND_ATTESTATION,
-      created_at: Math.floor(Date.now() / 1000),
-      content: `AI check: ${p.summary}. Machine check, not a guarantee; look for a pharmacist's Batch checked.`,
-      tags: [
-        ['d', `${CHECKER_PUBKEY}:medex-approval:${tagValue(event, 'd')}`],
-        ['e', event.id],
-        ['p', event.pubkey],
-        ['s', 'valid'],
-        ['valid_to', String(validTo)],
-        ['expiration', String(validTo)],
-        ['t', 'medex'],
-        ['alt', 'Remedy AI checker approval of a medicine listing'],
-      ],
-    },
-    SK,
-  );
-  pending.delete(checkId);
-  console.log(`[attest] ${event.id.slice(0, 8)} signed`);
-  return [200, { attestation }] as const;
-}
-
-const server = createServer(async (req, res) => {
-  cors(req, res);
   if (req.method === 'OPTIONS') return void res.writeHead(204).end();
+  if (req.method === 'GET' && req.url === '/health') return send(res, 200, { ok: true, checker: CHECKER_PUBKEY, version: ASSESSMENT_VERSION });
+  if (req.method !== 'POST' || !['/check', '/attest'].includes(req.url ?? '')) return send(res, 404, { error: 'Not found.' });
+  prune();
+  // Do not trust client-controlled X-Forwarded-For. A reverse proxy must additionally enforce per-client limits.
+  const ip = `requests-ip:${req.socket.remoteAddress ?? 'unknown'}`;
+  const counter = rate.get(ip) ?? { count: 0, until: Date.now() + 60_000 };
+  if (rate.size >= 2000 && !rate.has(ip)) return send(res, 503, { error: 'Checker is busy.' });
+  rate.set(ip, counter);
+  if (++counter.count > RATE) { res.setHeader('retry-after', '60'); return send(res, 429, { error: 'Too many requests. Wait a minute.' }); }
+  if (active >= CONCURRENCY) { res.setHeader('retry-after', '10'); return send(res, 503, { error: 'Checker is busy. Try again shortly.' }); }
+  active++;
+  const controller = new AbortController();
+  const disconnect = () => { if (!res.writableEnded) controller.abort(); };
+  res.on('close', disconnect);
   try {
-    if (req.method === 'GET' && req.url === '/health') {
-      return send(res, 200, { ok: true, checker: CHECKER_PUBKEY });
-    }
-    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest')) {
-      const raw = await readBody(req);
-      const pubkey = verifyAuth(req, req.url, raw);
-      const body = parseJson(raw);
-      const [status, out] = req.url === '/check' ? await handleCheck(pubkey, clientIp(req), body) : await handleAttest(pubkey, body);
-      return send(res, status, out);
-    }
-    send(res, 404, { error: 'Not found' });
-  } catch (err) {
-    const status = err instanceof HttpError ? err.status : 500;
-    if (status === 500) console.error('[error]', (err as Error).message);
-    else console.warn(`[${status}]`, (err as Error).message);
-    send(res, status, { error: status === 500 ? 'Checker failed. Try again.' : (err as Error).message });
-  }
+    const raw = await readBody(req, req.url === '/check' ? MAX_BODY : 64 * 1024);
+    const body = req.url === '/check' ? await check(raw, req, controller.signal) : attest(raw, req);
+    send(res, 200, body);
+  } catch (error) {
+    const status = error instanceof RequestError ? error.status : error instanceof z.ZodError || error instanceof SyntaxError ? 400 : 500;
+    // Never log photos, extracted label text, keys, donor identities or upstream provider bodies.
+    if (status === 500) console.error('Checker internal error.');
+    send(res, status, { error: error instanceof RequestError ? error.message : status === 400 ? 'Malformed request. Check the photos and required fields.' : 'Checker failed. No clearance was issued.' });
+  } finally { active--; res.off('close', disconnect); }
 });
-
-server.listen(PORT, () => {
-  console.log(`Remedy AI checker on http://localhost:${PORT}`);
-  console.log(`Model: ${AI_MODEL} at ${AI_BASE_URL} (key ${AI_KEY ? 'set' : 'not set'})`);
-  console.log(`NIP-98 URLs accepted: ${PUBLIC_URLS.join(', ')}`);
-  console.log(`Checker pubkey (put in VITE_REMEDY_CHECKER_PUBKEYS): ${CHECKER_PUBKEY}`);
+server.requestTimeout = 30_000;
+server.headersTimeout = 15_000;
+server.listen(PORT, HOST, () => {
+  console.log(`Remedy photo checker listening on ${HOST}:${PORT}`);
+  console.log(`Checker pubkey (VITE_REMEDY_CHECKER_PUBKEYS): ${CHECKER_PUBKEY}`);
 });
