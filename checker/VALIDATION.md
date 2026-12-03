@@ -14,6 +14,9 @@ from PRs #21, #22, #23 and #24. Existing PR branches were not modified.
   runner, the same script was executed with Git Bash as npm's script shell because
   the repository script uses Unix `cp`.
 - `npm run build:checker` passed, producing the Node ESM checker bundle.
+- Chromium smoke checks rendered Home and Share without console errors. Share showed
+  all five photo inputs in English and Arabic/RTL, kept analysis disabled without a
+  trusted checker, and had no horizontal overflow at the tested 1000px viewport.
 - The v2 port handles empty/null model replies without a 500, rejects truncated
   output, supports the upstream optional reasoning switch, and applies the
   cosmetic-wear backstop without discarding explicit or unknown tamper evidence.
