@@ -31,6 +31,8 @@ const brain: Translation<typeof en> = {
     card: 'Fiche médicament',
     lesson: 'Leçon de pharmacien',
     stock: 'Sur Remedy maintenant',
+    brain: 'Le cerveau de Marcel',
+    registry: 'Liste du ministère de la Santé (Liban)',
   },
   lessons: {
     header: 'Leçons de pharmaciens vérifiés',

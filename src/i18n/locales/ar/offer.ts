@@ -74,6 +74,10 @@ const offer: Translation<typeof en> = {
     expiry: 'تاريخ الانتهاء',
     package: 'التغليف',
     sealed: 'مختومة',
+    registry: 'وزارة الصحة اللبنانية',
+    registered: 'مسجّل',
+    registeredNotMarketed: 'مسجّل، غير مسوّق',
+    notRegistered: 'غير موجود على اللائحة',
     watermarkNote: 'اختر مدينة، لا عنوانك أبداً. الصورة تحمل علامة مائية بمعرّف npub الخاص بك.',
   },
 };

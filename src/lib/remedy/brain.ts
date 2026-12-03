@@ -26,9 +26,13 @@ export const LIMITS = {
 } as const;
 
 export interface BrainSource {
-  /** `card:<ingredient>`, `lesson:<pubkey8>:<id>` or `stock:<ingredient>`; cited as [id]. */
+  /**
+   * `card:<ingredient>`, `lesson:<pubkey8>:<id>` or `stock:<ingredient>` (sent by the app), or
+   * `brain:<n>` (a section of Marcel's Finite brain) and `registry:<BRAND>` (Lebanon's MoPH
+   * lists), which only the checker adds: the app can't send those types (validateAsk). Cited as [id].
+   */
   id: string;
-  type: 'card' | 'lesson' | 'stock';
+  type: 'card' | 'lesson' | 'stock' | 'brain' | 'registry';
   title: string;
   text: string;
 }
@@ -210,7 +214,13 @@ export function citedIds(answer: string, knownIds: Set<string>): string[] {
 
 export interface AskRequest { question: string; lang: BrainLang; sources: BrainSource[] }
 
-export interface BrainAnswer { answer: string; citations: string[]; status: 'answered' | 'refused' | 'not_found' }
+export interface BrainAnswer {
+  answer: string;
+  citations: string[];
+  status: 'answered' | 'refused' | 'not_found';
+  /** Sources the checker added (Marcel's brain, the MoPH registry), so the app can show what was cited. */
+  sources?: BrainSource[];
+}
 
 export function validateAsk(body: unknown): AskRequest | string {
   if (!body || typeof body !== 'object') return 'Invalid request';

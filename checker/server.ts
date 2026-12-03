@@ -15,6 +15,9 @@
  * Env:  see checker/.env.example
  */
 import { jsonObjectIn, tamperSigns } from './reply.ts';
+import { brandsInQuestion, brandSummary, matchBox, type RegistryMatch } from './registry.ts';
+import { currentRegistry, initFinite, searchBrain, startRegistry } from './finite.ts';
+import { controlledIngredients } from '../src/lib/remedy/controlled.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -25,7 +28,7 @@ import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, typ
 import { SEED_CARDS, type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
 import { clientIp } from './net.ts';
 import { answerQuestion } from './brain.ts';
-import { validateAsk } from '../src/lib/remedy/brain.ts';
+import { isDoseOrDiagnosisQuestion, validateAsk, type BrainSource } from '../src/lib/remedy/brain.ts';
 
 // Secrets come from checker/.env only (not the app's root .env).
 const ENV_FILE = join(dirname(fileURLToPath(import.meta.url)), '.env');
@@ -88,6 +91,9 @@ function loadKey(): Uint8Array {
 }
 
 const SK = loadKey();
+// Marcel's Finite brain: the MoPH registry (cached next to the checker key) and wiki search for the Assistant.
+const FINITE = initFinite();
+startRegistry(process.env.STATE_DIRECTORY ?? dirname(fileURLToPath(import.meta.url)));
 const CHECKER_PUBKEY = getPublicKey(SK);
 
 // ---------- vision model ----------
@@ -100,7 +106,8 @@ interface VisionResult {
   form: string | null;
   expiry: string | null; // YYYY-MM
   batch: string | null;
-  controlled: boolean;
+  /** Every active ingredient printed on the box: the controlled list decides on these, not the model. */
+  ingredients: string[];
   sealed: boolean;
   unused: boolean;
   opening_signs: string[];
@@ -119,7 +126,7 @@ Return ONLY a JSON object with these keys:
 - "form": one of "tablet", "capsule", "syrup", "suspension", "inhaler", "pen", "vial", "cream", or null
 - "expiry": expiry date as "YYYY-MM", or null if not visible
 - "batch": batch/lot number, or null
-- "controlled": true if this is a controlled or high-risk medicine (opioids, benzodiazepines, stimulants, etc.)
+- "ingredients": EVERY active ingredient printed on the box, as lowercase international nonproprietary names, e.g. ["paracetamol", "codeine phosphate"]. Combination products list each one. Read them from the box; do not guess
 - "sealed": true if the package has not been opened since it left the factory. Many boxes have no seal sticker or tamper band: a closing flap that is still glued shut and intact counts as sealed. A missing sticker is not a reason to say false.
 - "unused": true only if nothing appears to have been removed
 - "opening_signs": evidence the package was OPENED or TAMPERED WITH, only: a torn, lifted, cut or re-glued flap; a broken, cut or peeled seal sticker or tamper band; cut or re-applied tape; opened, pushed-through or empty blister pockets; loose pills; a punctured or missing bottle seal. Empty list if none.
@@ -172,7 +179,7 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
     form: raw.form ? String(raw.form).toLowerCase() : null,
     expiry: raw.expiry && /^\d{4}-\d{2}$/.test(raw.expiry) ? raw.expiry : null,
     batch: raw.batch ?? null,
-    controlled: raw.controlled === true,
+    ingredients: Array.isArray(raw.ingredients) ? raw.ingredients.map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 10) : [],
     sealed: raw.sealed === true,
     unused: raw.unused === true,
     // Backstop: drop signs that only describe cosmetic wear (creases, scuffs), keep anything about opening.
@@ -224,7 +231,11 @@ function decide(v: VisionResult): Decision {
   const card = cardFor(v.ingredient, v.brand);
   const nowYm = new Date().toISOString().slice(0, 7);
   if (!v.readable) return { approved: false, reason: 'Can’t read the box clearly. Retake the photo in good light.' };
-  if (v.controlled || card?.controlled) return { approved: false, reason: 'Controlled medicines can’t be shared on Remedy.' };
+  // The list decides, not the model's opinion: same box, same answer.
+  const controlled = controlledIngredients([v.ingredient, ...v.ingredients]);
+  if (controlled.length > 0 || card?.controlled) {
+    return { approved: false, reason: `Controlled medicines can’t be shared on Remedy${controlled.length ? ` (${controlled.join(', ')})` : ''}.` };
+  }
   if (!card) return { approved: false, reason: 'This medicine isn’t in Remedy’s pharmacist-approved list yet.' };
   if (v.opening_signs.length > 0) return { approved: false, reason: `The package looks opened: ${v.opening_signs.join(', ')}.` };
   if (!v.sealed || !v.unused) return { approved: false, reason: 'Only full, unused, sealed packages can be shared.' };
@@ -244,6 +255,7 @@ interface Pending {
   form: string;
   expiry: string;
   summary: string;
+  registry: RegistryMatch;
   expires: number;
 }
 
@@ -376,6 +388,9 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   const form = vision.form && card.forms.includes(vision.form) ? vision.form : card.forms[0];
   const checkId = randomUUID();
   const summary = `Sealed, unused, ${card.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
+  // Lebanon's MoPH lists, from Marcel's brain: a label, never a reason to reject (boxes come from abroad too).
+  const registry = matchBox(currentRegistry(), vision.brand, vision.strength, vision.form);
+  if (registry.status !== 'unavailable') console.log(`[registry] ${vision.brand ?? '?'} ${vision.strength ?? ''}: ${registry.status === 'registered' ? `${registry.marketed ? 'marketed' : 'registered, not marketed'} ${registry.regNo}` : 'not on the MoPH lists'}`);
   pending.set(checkId, {
     pubkey,
     ingredient: card.ingredient,
@@ -383,6 +398,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
     form,
     expiry: vision.expiry!,
     summary,
+    registry,
     expires: Date.now() + PENDING_TTL_MS,
   });
 
@@ -391,6 +407,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
     checkId,
     listing: { ingredient: card.ingredient, nameEn: card.nameEn, nameAr: card.nameAr, strength: vision.strength, form, expiry: vision.expiry, brand: vision.brand },
     summary,
+    registry,
     checker: CHECKER_PUBKEY,
   }] as const;
 }
@@ -419,7 +436,7 @@ async function handleAttest(pubkey: string, body: Record<string, unknown>) {
     {
       kind: KIND_ATTESTATION,
       created_at: Math.floor(Date.now() / 1000),
-      content: `AI check: ${p.summary}. Machine check, not a guarantee; look for a pharmacist's Batch checked.`,
+      content: `AI check: ${p.summary}.${registryNote(p.registry)} Machine check, not a guarantee; look for a pharmacist's Batch checked.`,
       tags: [
         ['d', `${CHECKER_PUBKEY}:medex-approval:${tagValue(event, 'd')}`],
         ['e', event.id],
@@ -428,6 +445,7 @@ async function handleAttest(pubkey: string, body: Record<string, unknown>) {
         ['valid_to', String(validTo)],
         ['expiration', String(validTo)],
         ['t', 'medex'],
+        ...registryTags(p.registry),
         ['alt', 'Remedy AI checker approval of a medicine listing'],
       ],
     },
@@ -438,14 +456,50 @@ async function handleAttest(pubkey: string, body: Record<string, unknown>) {
   return [200, { attestation }] as const;
 }
 
+/** Registry facts for brands the question names, then the brain's best sections. Never prices. */
+async function serverSources(question: string): Promise<BrainSource[]> {
+  const reg = currentRegistry();
+  const registry: BrainSource[] = reg
+    ? brandsInQuestion(reg, question).map((key) => ({
+      id: `registry:${key.replace(/ /g, '-')}`.slice(0, 80),
+      type: 'registry' as const,
+      title: `${key}: Lebanon MoPH lists (${reg.release})`,
+      text: brandSummary(reg, key).slice(0, 800),
+    }))
+    : [];
+  const hits = await searchBrain(question, 4);
+  const brain: BrainSource[] = hits.map((h, i) => ({
+    id: `brain:${i + 1}`,
+    type: 'brain' as const,
+    title: [h.title, h.heading].filter(Boolean).join(' · ').slice(0, 120),
+    text: h.snippet.replace(/\s+/g, ' ').slice(0, 800),
+  }));
+  return [...registry, ...brain];
+}
+
+/** `["registry", "lb-moph", <reg. no>, <list date>, "marketed" | "not-marketed"]` when the box matched. */
+function registryTags(r: RegistryMatch): string[][] {
+  return r.status === 'registered' ? [['registry', 'lb-moph', r.regNo, r.release, r.marketed ? 'marketed' : 'not-marketed']] : [];
+}
+
+function registryNote(r: RegistryMatch): string {
+  if (r.status === 'registered') return ` Registered with Lebanon's MoPH (reg. ${r.regNo}, ${r.marketed ? 'marketed' : 'not marketed'}, lists of ${r.release}).`;
+  if (r.status === 'not_found') return ` Not on Lebanon's MoPH lists of ${r.release}.`;
+  return '';
+}
+
 async function handleAsk(pubkey: string, ip: string, body: Record<string, unknown>) {
   const ask = validateAsk(body);
   if (typeof ask === 'string') return [400, { error: ask }] as const;
   // Separate buckets from photo checks, same limits and the same daily AI cap.
   rateLimit([`ask-pk:${pubkey}`, `ask-ip:${ip}`]);
-  const out = await answerQuestion(ask, askTextModel);
-  console.log(`[ask] ${pubkey.slice(0, 8)} ${out.status} ${out.citations.length} citations`);
-  return [200, out] as const;
+  // Server-side sources: Marcel's brain and the MoPH registry. Skipped for dose/diagnosis
+  // questions, which are refused before anything is sent anywhere.
+  const extra = isDoseOrDiagnosisQuestion(ask.question) ? [] : await serverSources(ask.question);
+  const out = await answerQuestion({ ...ask, sources: [...ask.sources, ...extra] }, askTextModel);
+  console.log(`[ask] ${pubkey.slice(0, 8)} ${out.status} ${out.citations.length} citations (${extra.length} from Finite)`);
+  const cited = extra.filter((s) => out.citations.includes(s.id));
+  return [200, cited.length ? { ...out, sources: cited } : out] as const;
 }
 
 const server = createServer(async (req, res) => {
@@ -477,6 +531,7 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`Remedy AI checker on http://${HOST}:${PORT}${TRUST_PROXY ? ' (trusting X-Forwarded-For from loopback)' : ''}`);
   console.log(`Model: ${AI_MODEL} at ${AI_BASE_URL} (key ${AI_KEY ? 'set' : 'not set'})`);
+  console.log(FINITE ? `Finite brain: ${FINITE.brain} (as ${FINITE.pubkey.slice(0, 8)}…)` : 'Finite brain: off (CHECKER_FINITE_BRAIN not set)');
   console.log(`NIP-98 URLs accepted: ${PUBLIC_URLS.join(', ')}`);
   console.log(`Checker pubkey (put in VITE_REMEDY_CHECKER_PUBKEYS): ${CHECKER_PUBKEY}`);
 });

@@ -10,6 +10,9 @@ const listing: Translation<typeof en> = {
     member: 'Membre vérifié',
     approved: 'Approuvé par l’IA',
     notApproved: 'Non approuvé',
+    registered: 'Enregistré au ministère',
+    registeredNotMarketed: 'Enregistré au ministère, non commercialisé',
+    registryHelp: 'Sur la liste du ministère de la Santé publique libanais, n° {regNo} ({date})',
   },
   forms: {
     tablet: 'comprimé',

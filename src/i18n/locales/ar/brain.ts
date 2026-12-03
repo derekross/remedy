@@ -31,6 +31,8 @@ const brain: Translation<typeof en> = {
     card: 'بطاقة دواء',
     lesson: 'درس من صيدلي',
     stock: 'على Remedy الآن',
+    brain: 'دماغ مارسيل',
+    registry: 'لائحة وزارة الصحة اللبنانية',
   },
   lessons: {
     header: 'دروس من صيادلة موثّقين',

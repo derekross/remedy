@@ -16,6 +16,8 @@ interface ListingCardProps {
   listing: Listing;
   /** For offers: whether the AI checker approved it. Undefined for needs. */
   approved?: boolean;
+  /** For approved offers: the checker found the box in Lebanon's MoPH lists. */
+  registry?: { regNo: string; release: string; marketed: boolean };
   /** Highlight as a match for one of the user's needs. */
   isMatch?: boolean;
   /** Link to a private conversation with whoever posted it. Omit for your own listings. */
@@ -70,7 +72,7 @@ function Thumb({ src, name }: { src?: string; name: string }) {
   );
 }
 
-export function ListingCard({ listing, approved, isMatch, contactHref, posterBadge, batchCheckedBy, flagged, onBatchCheck, batchCheckPending, extraActions }: ListingCardProps) {
+export function ListingCard({ listing, approved, registry, isMatch, contactHref, posterBadge, batchCheckedBy, flagged, onBatchCheck, batchCheckPending, extraActions }: ListingCardProps) {
   const card = findCard(listing.ingredient);
   const area = listing.area ? findArea(listing.area) : undefined;
   const { t, pick } = useT();
@@ -103,6 +105,11 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
               {batchChecked && <Pill tone="green">{t('listing.badge.batchChecked')}</Pill>}
               {posterBadge && (
                 <Pill tone="green">{posterBadge === 'pharmacist' ? t('listing.badge.pharmacist') : t('listing.badge.member')}</Pill>
+              )}
+              {listing.type === 'offer' && approved && registry && (
+                <span title={t('listing.badge.registryHelp', { regNo: registry.regNo, date: registry.release })}>
+                  <Pill tone="blue">{registry.marketed ? t('listing.badge.registered') : t('listing.badge.registeredNotMarketed')}</Pill>
+                </span>
               )}
               {listing.type === 'offer' && (approved
                 ? <Pill tone="blue">{t('listing.badge.approved')}</Pill>

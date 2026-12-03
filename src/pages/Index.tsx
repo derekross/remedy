@@ -225,7 +225,7 @@ const Index = () => {
         <section className="mb-8 space-y-3" aria-labelledby="matches-heading">
           <h2 id="matches-heading" className="text-2xl font-bold tracking-[-0.01em]">{t('browse.matchesHeading')}</h2>
           {matches.map((o) => (
-            <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch contactHref={contactHref(o)} {...trustProps(o)} />
+            <ListingCard key={o.coordinate} listing={o} approved={o.approved} registry={o.registry} isMatch contactHref={contactHref(o)} {...trustProps(o)} />
           ))}
         </section>
       )}
@@ -321,7 +321,7 @@ const Index = () => {
               <ListingCard
                 key={o.coordinate}
                 listing={o}
-                approved={o.approved}
+                approved={o.approved} registry={o.registry}
                 isMatch={myIngredients.has(o.ingredient)}
                 contactHref={contactHref(o)}
                 extraActions={user?.pubkey !== o.event.pubkey ? <ReportOfferButton offer={o.event} /> : undefined}

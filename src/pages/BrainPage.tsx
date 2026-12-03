@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { useSeoMeta } from '@unhead/react';
-import { BookOpen, Brain, FileText, Loader2, Package, ShieldAlert, Sparkles } from 'lucide-react';
+import { BookOpen, Brain, FileText, Landmark, Library, Loader2, Package, ShieldAlert, Sparkles } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { ListIcon, ListRow, ListSection } from '@/components/remedy/brand/List';
@@ -23,7 +23,7 @@ import { SEED_CARDS } from '@/lib/remedy/medicineCards';
 import { cn } from '@/lib/utils';
 
 const ANY = '__any__';
-const SOURCE_ICON = { card: Package, lesson: BookOpen, stock: FileText } as const;
+const SOURCE_ICON = { card: Package, lesson: BookOpen, stock: FileText, brain: Library, registry: Landmark } as const;
 
 /** The answer, with each citation shown as a small numbered chip pointing at its source below. */
 function AnswerView({ result, sources }: { result: BrainAnswer; sources: BrainSource[] }) {
@@ -159,7 +159,8 @@ const BrainPage = () => {
     const sources = buildSources({ question: q, cards: SEED_CARDS, lessons: lessons.data ?? [], offers: liveOffers, needs: needs.data ?? [] });
     try {
       const answer = await askBrain(user.signer, { question: q.trim().slice(0, LIMITS.question), lang, sources });
-      setResult({ answer, sources });
+      // The checker adds Marcel's brain and the MoPH registry; show those it cited alongside ours.
+      setResult({ answer, sources: [...sources, ...(answer.sources ?? []).filter((s) => s.type === 'brain' || s.type === 'registry')] });
     } catch (e) {
       setResult(null);
       setError((e as Error).message && !/fetch/i.test((e as Error).message) ? (e as Error).message : t('brain.ask.failed'));

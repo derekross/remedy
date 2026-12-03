@@ -303,6 +303,9 @@ const OfferPage = () => {
                     [t('offer.confirm.form'), formLabel(result.listing.form)],
                     [t('offer.confirm.expiry'), `\u2066${result.listing.expiry}\u2069`],
                     [t('offer.confirm.package'), t('offer.confirm.sealed')],
+                    ...(result.registry?.status === 'registered'
+                      ? [[t('offer.confirm.registry'), `${result.registry.marketed ? t('offer.confirm.registered') : t('offer.confirm.registeredNotMarketed')} · \u2066${result.registry.regNo}\u2069`]]
+                      : result.registry?.status === 'not_found' ? [[t('offer.confirm.registry'), t('offer.confirm.notRegistered')]] : []),
                   ] as [string, string][]).map(([label, value]) => (
                     <div key={label} className="flex items-center justify-between gap-4 px-4 py-3">
                       <dt className="text-[15px] text-muted-foreground">{label}</dt>
