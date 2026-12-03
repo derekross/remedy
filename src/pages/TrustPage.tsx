@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { nip19 } from 'nostr-tools';
@@ -13,10 +13,12 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useConversations } from '@/hooks/useMessages';
 import { useToast } from '@/hooks/useToast';
 import { useTrust, useTrustRoots, type TrustState } from '@/hooks/useTrust';
 import { useTrustActions } from '@/hooks/useTrustActions';
 import { MAX_HOPS, toHexPubkey, type Claim } from '@/lib/remedy/trust';
+import { LICENSE_SUBJECT, parseLicenseMessage } from '@/lib/remedy/verification';
 
 const shortNpub = (pk: string) => {
   const n = nip19.npubEncode(pk);
@@ -39,7 +41,20 @@ function roleLabel(trust: TrustState, pk: string): { label: string; icon: typeof
   return undefined;
 }
 
-function ClaimRow({ claim, trust, me, canVerify }: { claim: Claim; trust: TrustState; me?: string; canVerify: boolean }) {
+function ClaimRow({
+  claim,
+  trust,
+  me,
+  canVerify,
+  privateLicense,
+}: {
+  claim: Claim;
+  trust: TrustState;
+  me?: string;
+  canVerify: boolean;
+  /** Registration number the pharmacist sent this verifier privately. */
+  privateLicense?: string;
+}) {
   const { attestClaim } = useTrustActions();
   const { toast } = useToast();
   const verdict = trust.claimVerdicts.get(claim.address);
@@ -70,7 +85,17 @@ function ClaimRow({ claim, trust, me, canVerify }: { claim: Claim; trust: TrustS
             {claim.pharmacy && ` · ${claim.pharmacy}`}
             {claim.area && ` · ${claim.area}`}
           </p>
-          {claim.license && <p className="text-sm text-muted-foreground">License: {claim.license}</p>}
+          {canVerify && claim.role === 'pharmacist' && (
+            <p className="text-sm text-muted-foreground">
+              {privateLicense ? (
+                <>Registration number (sent to you privately): <span dir="ltr" className="font-medium text-foreground">{privateLicense}</span></>
+              ) : claim.publicLicense ? (
+                <>Registration number (published publicly in an old request): <span dir="ltr">{claim.publicLicense}</span></>
+              ) : (
+                'No registration number sent to you. Ask for it in person.'
+              )}
+            </p>
+          )}
         </div>
         {verdict?.status === 'verified' || isRoot ? (
           <Badge className="gap-1 bg-teal-700 hover:bg-teal-700">
@@ -240,6 +265,21 @@ const TrustPage = () => {
   const trust = useTrust();
   const me = user?.pubkey;
   const t = trust.data;
+  const conversations = useConversations();
+  // Registration numbers pharmacists sent this account privately (latest per sender).
+  const privateLicenses = useMemo(() => {
+    const out = new Map<string, string>();
+    const msgs = (conversations.data ?? [])
+      .filter((c) => c.me === me)
+      .flatMap((c) => c.messages)
+      .filter((m) => !m.fromMe && m.subject === LICENSE_SUBJECT)
+      .sort((a, b) => a.createdAt - b.createdAt);
+    for (const m of msgs) {
+      const license = parseLicenseMessage(m.text);
+      if (license) out.set(m.peer, license);
+    }
+    return out;
+  }, [conversations.data, me]);
   const myHop = me && t ? t.verifiers.get(me) : undefined;
   const canVerify = myHop !== undefined;
   const role = me && t ? roleLabel(t, me) : undefined;
@@ -305,7 +345,7 @@ const TrustPage = () => {
                   <CardDescription>Only verify people you've checked yourself: in person, or their license with the pharmacists' order.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {pending.length === 0 ? <p className="text-muted-foreground">Nobody is waiting.</p> : pending.map((c) => <ClaimRow key={c.address} claim={c} trust={t} me={me} canVerify />)}
+                  {pending.length === 0 ? <p className="text-muted-foreground">Nobody is waiting.</p> : pending.map((c) => <ClaimRow key={c.address} claim={c} trust={t} me={me} canVerify privateLicense={privateLicenses.get(c.pubkey)} />)}
                 </CardContent>
               </Card>
             )}
@@ -317,7 +357,7 @@ const TrustPage = () => {
                 <CardTitle className="text-xl">Verified and flagged ({decided.length})</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {decided.length === 0 ? <p className="text-muted-foreground">No one verified yet.</p> : decided.map((c) => <ClaimRow key={c.address} claim={c} trust={t} me={me} canVerify={canVerify} />)}
+                {decided.length === 0 ? <p className="text-muted-foreground">No one verified yet.</p> : decided.map((c) => <ClaimRow key={c.address} claim={c} trust={t} me={me} canVerify={canVerify} privateLicense={privateLicenses.get(c.pubkey)} />)}
               </CardContent>
             </Card>
           </>

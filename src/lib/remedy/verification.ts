@@ -13,9 +13,25 @@ export interface ClaimInput {
   area: string;
   /** Pharmacists only. */
   pharmacy?: string;
-  /** Pharmacists only: registration number with the Order of Pharmacists. */
-  license?: string;
 }
+
+/** Subject of the private message that carries a pharmacist's registration number. */
+export const LICENSE_SUBJECT = 'Pharmacist registration number (private)';
+
+/**
+ * The registration number never goes in the public claim. It is sent only to
+ * verifiers, as an encrypted NIP-17 message (see VerifyPage), because a public,
+ * permanent license number can identify and endanger a pharmacist.
+ */
+export function licenseMessage(license: string): string {
+  return `Registration number: ${license}\n\nSent privately for my Remedy pharmacist verification. Please don't share it.`;
+}
+
+export function parseLicenseMessage(text: string): string | undefined {
+  return /^Registration number: (.+)$/m.exec(text)?.[1]?.trim() || undefined;
+}
+
+export const claimAddress = (pubkey: string, role: VerificationRole) => `${KIND_APP_DATA}:${pubkey}:${CLAIM_D[role]}`;
 
 /**
  * A verification claim: "this key belongs to <name>, a pharmacist at <pharmacy>".
@@ -32,7 +48,6 @@ export function claimTemplate(input: ClaimInput) {
   ];
   if (input.role === 'pharmacist') {
     if (input.pharmacy) tags.push(['pharmacy', input.pharmacy]);
-    if (input.license) tags.push(['license', input.license]);
   }
   tags.push([
     'alt',

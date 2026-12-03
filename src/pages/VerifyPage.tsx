@@ -13,12 +13,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuthor } from '@/hooks/useAuthor';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useSendMessage } from '@/hooks/useMessages';
+import { useTrust } from '@/hooks/useTrust';
 import { useKeyBackup } from '@/hooks/useKeyBackup';
 import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { useSaveProfile } from '@/hooks/useSaveProfile';
 import { useToast } from '@/hooks/useToast';
 import { AREAS } from '@/lib/remedy/areas';
-import { claimTemplate, type VerificationRole } from '@/lib/remedy/verification';
+import { claimAddress, claimTemplate, LICENSE_SUBJECT, licenseMessage, type VerificationRole } from '@/lib/remedy/verification';
 
 type Step = 'role' | 'warning' | 'backup' | 'details' | 'done';
 
@@ -65,6 +68,14 @@ const VerifyPage = () => {
   const author = useAuthor(pubkey);
   const saveProfile = useSaveProfile();
   const { mutateAsync: publish } = useNostrPublish();
+  const { user } = useCurrentUser();
+  const trust = useTrust();
+  const sendMessage = useSendMessage();
+  // The license goes only to the trust roots and the verifiers they chose directly.
+  const licenseRecipients = [...(trust.data?.verifiers ?? new Map<string, number>())]
+    .filter(([pk, hop]) => hop <= 1 && pk !== user?.pubkey)
+    .map(([pk]) => pk);
+  const [licenseSentTo, setLicenseSentTo] = useState(0);
 
   const [step, setStep] = useState<Step>('role');
   const [role, setRole] = useState<VerificationRole>('member');
@@ -88,9 +99,25 @@ const VerifyPage = () => {
     setSending(true);
     try {
       await saveProfile.mutateAsync({ name: shownName.trim() });
-      await publish(
-        claimTemplate({ role, name: shownName.trim(), area, pharmacy: pharmacy.trim(), license: license.trim() }),
-      );
+      await publish(claimTemplate({ role, name: shownName.trim(), area, pharmacy: pharmacy.trim() }));
+      if (role === 'pharmacist' && user) {
+        let sent = 0;
+        for (const peer of licenseRecipients) {
+          try {
+            await sendMessage.mutateAsync({
+              useAccount: true,
+              peer,
+              coordinate: claimAddress(user.pubkey, 'pharmacist'),
+              subject: LICENSE_SUBJECT,
+              text: licenseMessage(license.trim()),
+            });
+            sent++;
+          } catch {
+            // Keep going: one unreachable verifier shouldn't block the others.
+          }
+        }
+        setLicenseSentTo(sent);
+      }
       setStep('done');
     } catch {
       toast({ title: 'Couldn’t reach the relays', description: 'Nothing was lost. Try again in a moment.', variant: 'destructive' });
@@ -208,7 +235,7 @@ const VerifyPage = () => {
             <StepHeader n={3} title="Your details" />
             <CardTitle>{ROLE_LABEL[role].en} · {ROLE_LABEL[role].ar}</CardTitle>
             <CardDescription>
-              These details are public, so people can check who vouched for what. Don’t add your phone number or home address.
+              Your name, area and pharmacy are public, so people can check who vouched for what. Don’t add your phone number or home address.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -245,6 +272,9 @@ const VerifyPage = () => {
                   <div className="space-y-2">
                     <Label htmlFor="verify-license">Order of Pharmacists registration number</Label>
                     <Input id="verify-license" dir="ltr" value={license} onChange={(e) => setLicense(e.target.value)} maxLength={30} />
+                    <p className="text-sm text-muted-foreground">
+                      Private: sent encrypted only to the trust root and the verifiers they chose, never published.
+                    </p>
                   </div>
                 </>
               )}
@@ -267,6 +297,13 @@ const VerifyPage = () => {
               <CheckCircle2 className="size-6 text-teal-700" />
               Request sent · تم إرسال الطلب
             </p>
+            {role === 'pharmacist' && (
+              <p className="text-sm text-muted-foreground">
+                {licenseSentTo > 0
+                  ? `Your registration number was sent privately (encrypted) to ${licenseSentTo} verifier${licenseSentTo === 1 ? '' : 's'}. It isn't in your public request.`
+                  : 'No verifier could be reached yet, so your registration number wasn\u2019t sent. Show it to a verifier in person; it isn\u2019t in your public request.'}
+              </p>
+            )}
             <p>
               A verifier will check your details. When they approve, the <BadgeCheck className="inline size-4 text-teal-700" /> badge shows on this account.
             </p>

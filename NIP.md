@@ -82,11 +82,17 @@ request is a public, replaceable claim signed by their own account key:
 | `name` | `Rania Haddad` | also saved as the kind 0 `name` |
 | `location` | `Beirut` | preset area name |
 | `pharmacy` | `Haddad Pharmacy` | pharmacists only |
-| `license` | `12345` | pharmacists only: Order of Pharmacists registration number |
 | `alt` | human-readable | NIP-31 |
 
 Content is empty. A claim grants nothing by itself: verifiers approve it with a
-kind 31871 attestation about the claimant (not built yet).
+kind 31871 attestation about the claimant (see Trust below).
+
+**The registration number is never public.** A pharmacist's Order of Pharmacists
+number is sent as a NIP-17 private message (kind 14 rumor, sealed and
+gift-wrapped) from the claimant's account to each trust root and step-1 verifier:
+`subject` = `Pharmacist registration number (private)`, `["a","30078:<pubkey>:medex:pharmacist-claim"]`,
+content `Registration number: <number>` plus a note. Older claims carried a public
+`license` tag; clients still read it for verifiers, but no longer write it.
 
 ## Accounts and key backups (client only, nothing published)
 
