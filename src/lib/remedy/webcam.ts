@@ -13,6 +13,12 @@ export function isMobileDevice(nav: Pick<Navigator, 'userAgent' | 'maxTouchPoint
   return /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent) || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
 }
 
+/** A live camera works here (camera API and a secure page), on any device. */
+export function hasLiveCamera(): boolean {
+  return typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia) && window.isSecureContext;
+}
+
+/** Laptops: the photo tile opens the live camera instead of a file picker. */
 export function canUseWebcam(): boolean {
   return typeof navigator !== 'undefined'
     && Boolean(navigator.mediaDevices?.getUserMedia)
