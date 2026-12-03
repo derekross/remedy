@@ -97,7 +97,7 @@ const OfferPage = () => {
     if (!user || !photos.front || !photos.seal) return;
     setChecking(true);
     try {
-      setResult(await checkPackage(user.pubkey, [photos.front.dataUrl, photos.seal.dataUrl]));
+      setResult(await checkPackage(user.signer, [photos.front.dataUrl, photos.seal.dataUrl]));
     } catch (err) {
       toast({ title: 'AI checker unavailable', description: (err as Error).message, variant: 'destructive' });
     } finally {
@@ -137,7 +137,7 @@ const OfferPage = () => {
           imeta: uploaded.map((t) => t.join(' ')),
         }),
       });
-      const attestation = await requestApproval(result.checkId, event);
+      const attestation = await requestApproval(user.signer, result.checkId, event);
       await nostr.event(event, { signal: AbortSignal.timeout(8000) });
       await nostr.event(attestation, { signal: AbortSignal.timeout(8000) });
       await queryClient.invalidateQueries({ queryKey: ['remedy', 'offers'] });

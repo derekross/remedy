@@ -1,4 +1,4 @@
-import type { NostrEvent } from '@nostrify/nostrify';
+import { NIP98Client, type NostrEvent, type NostrSigner } from '@nostrify/nostrify';
 
 import { CHECKER_URL } from './constants';
 
@@ -16,8 +16,13 @@ export type CheckResult =
   | { approved: true; checkId: string; listing: ApprovedListing; summary: string; checker: string }
   | { approved: false; reason: string };
 
-async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${CHECKER_URL}${path}`, {
+/**
+ * POST to the checker, signed with NIP-98 by the user's own key. The app holds
+ * no AI keys: the checker owns them and only answers signed, rate-limited requests.
+ */
+async function post<T>(signer: NostrSigner, path: string, body: unknown): Promise<T> {
+  const client = new NIP98Client({ signer });
+  const res = await client.fetch(`${CHECKER_URL.replace(/\/$/, '')}${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -29,12 +34,12 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** Send the front and seal photos to the AI checker. */
-export function checkPackage(pubkey: string, photos: [string, string]): Promise<CheckResult> {
-  return post<CheckResult>('/check', { pubkey, photos });
+export function checkPackage(signer: NostrSigner, photos: [string, string]): Promise<CheckResult> {
+  return post<CheckResult>(signer, '/check', { photos });
 }
 
 /** Ask the checker to sign its approval of the exact listing event. */
-export async function requestApproval(checkId: string, event: NostrEvent): Promise<NostrEvent> {
-  const { attestation } = await post<{ attestation: NostrEvent }>('/attest', { checkId, event });
+export async function requestApproval(signer: NostrSigner, checkId: string, event: NostrEvent): Promise<NostrEvent> {
+  const { attestation } = await post<{ attestation: NostrEvent }>(signer, '/attest', { checkId, event });
   return attestation;
 }

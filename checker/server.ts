@@ -7,20 +7,25 @@
  * the checker's own key. The key never leaves this service, so approvals can't
  * be forged. Photos are processed in memory and never stored.
  *
- * Run:  node checker/server.ts
- * Env:  CHECKER_PORT (8787), CHECKER_AI_BASE_URL (http://localhost:11434/v1),
- *       CHECKER_AI_MODEL (gemma3:12b), CHECKER_AI_KEY (optional),
- *       CHECKER_ALLOWED_ORIGINS (comma-separated, default *),
- *       CHECKER_MIN_CONFIDENCE (0.7), CHECKER_NSEC (else a key is created in checker/.checker-key)
+ * Secrets (the AI provider key, the checker nsec) live only here, in
+ * checker/.env, never in the app's VITE_* env. Every request must carry NIP-98
+ * auth, and calls are rate limited, so the checker isn't an open AI proxy.
+ *
+ * Run:  node checker/server.ts   (reads checker/.env if present)
+ * Env:  see checker/.env.example
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 
 import { SEED_CARDS, type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
+
+// Secrets come from checker/.env only (not the app's root .env).
+const ENV_FILE = join(dirname(fileURLToPath(import.meta.url)), '.env');
+if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
 const PORT = Number(process.env.CHECKER_PORT ?? 8787);
 const AI_BASE_URL = (process.env.CHECKER_AI_BASE_URL ?? 'http://localhost:11434/v1').replace(/\/$/, '');
@@ -28,7 +33,17 @@ const AI_MODEL = process.env.CHECKER_AI_MODEL ?? 'gemma3:12b';
 const AI_KEY = process.env.CHECKER_AI_KEY ?? '';
 const MIN_CONFIDENCE = Number(process.env.CHECKER_MIN_CONFIDENCE ?? 0.7);
 const ALLOWED_ORIGINS = (process.env.CHECKER_ALLOWED_ORIGINS ?? '*').split(',').map((s) => s.trim());
-const MAX_BODY = 20 * 1024 * 1024;
+const MAX_BODY = 6 * 1024 * 1024;
+/** Public base URL(s) clients sign in NIP-98 `u` tags, e.g. https://checker.example.ts.net */
+const PUBLIC_URLS = (process.env.CHECKER_PUBLIC_URL ?? `http://localhost:${PORT}`)
+  .split(',')
+  .map((s) => s.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+const RATE_LIMIT = Number(process.env.CHECKER_RATE_LIMIT ?? 10);
+const RATE_WINDOW_MS = Number(process.env.CHECKER_RATE_WINDOW_MIN ?? 10) * 60 * 1000;
+const DAILY_LIMIT = Number(process.env.CHECKER_DAILY_LIMIT ?? 500);
+const MAX_TOKENS = Number(process.env.CHECKER_MAX_TOKENS ?? 600);
+const AUTH_MAX_AGE_S = 60;
 const PENDING_TTL_MS = 15 * 60 * 1000;
 
 const KIND_LISTING = 30402;
@@ -98,6 +113,7 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
     body: JSON.stringify({
       model: AI_MODEL,
       temperature: 0,
+      max_tokens: MAX_TOKENS,
       response_format: { type: 'json_object' },
       messages: [
         {
@@ -108,7 +124,11 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
     }),
     signal: AbortSignal.timeout(120_000),
   });
-  if (!res.ok) throw new Error(`Vision model error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) {
+    // Upstream detail is logged here only; clients get a generic error.
+    console.error(`[ai] provider returned ${res.status}: ${(await res.text()).slice(0, 200).replace(/\s+/g, ' ')}`);
+    throw new Error('Vision model error');
+  }
   const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
   const text = data.choices?.[0]?.message?.content ?? '';
   const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
@@ -188,15 +208,91 @@ function endOfMonth(ym: string): number {
 
 // ---------- HTTP ----------
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readBody(req: IncomingMessage): Promise<Buffer> {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw Object.assign(new Error('Photos too large'), { status: 413 });
+    if (size > MAX_BODY) throw new HttpError(413, 'Photos too large');
     chunks.push(chunk);
   }
-  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  return Buffer.concat(chunks);
+}
+
+function parseJson(raw: Buffer): Record<string, unknown> {
+  try {
+    return JSON.parse(raw.toString('utf8')) as Record<string, unknown>;
+  } catch {
+    throw new HttpError(400, 'Body must be JSON');
+  }
+}
+
+// ---------- NIP-98 auth ----------
+
+const seenAuth = new Map<string, number>();
+
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/** Verify a NIP-98 Authorization header for this request and body; returns the signer's pubkey. */
+function verifyAuth(req: IncomingMessage, path: string, raw: Buffer): string {
+  const header = req.headers.authorization ?? '';
+  const m = /^Nostr\s+([A-Za-z0-9+/=_-]+)$/.exec(header);
+  if (!m) throw new HttpError(401, 'Sign in to use the checker (missing Nostr auth)');
+  let event: Event;
+  try {
+    event = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')) as Event;
+  } catch {
+    throw new HttpError(401, 'Bad auth token');
+  }
+  const tagOf = (n: string) => event.tags?.find((t) => t[0] === n)?.[1];
+  if (event.kind !== 27235 || !verifyEvent(event)) throw new HttpError(401, 'Bad auth signature');
+  if (Math.abs(Date.now() / 1000 - event.created_at) > AUTH_MAX_AGE_S) throw new HttpError(401, 'Auth expired; check your clock');
+  if (tagOf('method') !== req.method) throw new HttpError(401, 'Auth is for another method');
+  const u = (tagOf('u') ?? '').replace(/\/$/, '');
+  if (!PUBLIC_URLS.some((base) => u === `${base}${path}`)) throw new HttpError(401, 'Auth is for another URL');
+  const hash = createHash('sha256').update(raw).digest('hex');
+  if (tagOf('payload') !== hash) throw new HttpError(401, 'Auth does not match the request body');
+  // NIP-98 has no nonce: remember token ids for the window so one can't be replayed.
+  const now = Date.now();
+  for (const [id, t] of seenAuth) if (t < now) seenAuth.delete(id);
+  if (seenAuth.has(event.id)) throw new HttpError(401, 'Auth already used');
+  seenAuth.set(event.id, now + 2 * AUTH_MAX_AGE_S * 1000);
+  return event.pubkey;
+}
+
+// ---------- rate limits ----------
+
+const hits = new Map<string, number[]>();
+let day = new Date().toISOString().slice(0, 10);
+let aiCallsToday = 0;
+
+function rateLimit(keys: string[]) {
+  const now = Date.now();
+  for (const key of keys) {
+    const recent = (hits.get(key) ?? []).filter((t) => t > now - RATE_WINDOW_MS);
+    if (recent.length >= RATE_LIMIT) throw new HttpError(429, 'Too many checks. Wait a few minutes and try again.');
+    hits.set(key, recent);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  if (today !== day) {
+    day = today;
+    aiCallsToday = 0;
+  }
+  if (aiCallsToday >= DAILY_LIMIT) throw new HttpError(429, 'The checker is at its daily limit. Try again tomorrow.');
+  for (const key of keys) hits.get(key)!.push(now);
+  aiCallsToday++;
+}
+
+function clientIp(req: IncomingMessage): string {
+  // Behind Tailscale Serve / a reverse proxy on this machine, trust X-Forwarded-For.
+  const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
+  return fwd || req.socket.remoteAddress || 'unknown';
 }
 
 function send(res: ServerResponse, status: number, body: unknown) {
@@ -209,16 +305,15 @@ function cors(req: IncomingMessage, res: ServerResponse) {
   if (ALLOWED_ORIGINS.includes('*')) res.setHeader('access-control-allow-origin', '*');
   else if (ALLOWED_ORIGINS.includes(origin)) res.setHeader('access-control-allow-origin', origin);
   res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
-  res.setHeader('access-control-allow-headers', 'content-type');
+  res.setHeader('access-control-allow-headers', 'content-type, authorization');
 }
 
-async function handleCheck(body: Record<string, unknown>) {
-  const pubkey = String(body.pubkey ?? '');
+async function handleCheck(pubkey: string, ip: string, body: Record<string, unknown>) {
   const photos = Array.isArray(body.photos) ? body.photos.map(String) : [];
-  if (!/^[0-9a-f]{64}$/.test(pubkey)) return [400, { error: 'pubkey must be 64-char hex' }] as const;
   if (photos.length !== 2 || !photos.every((p) => p.startsWith('data:image/'))) {
     return [400, { error: 'Send exactly two photos (front and seal) as image data URLs' }] as const;
   }
+  rateLimit([`pk:${pubkey}`, `ip:${ip}`]);
 
   const vision = await askVisionModel(photos);
   const decision = decide(vision);
@@ -251,11 +346,12 @@ async function handleCheck(body: Record<string, unknown>) {
   }] as const;
 }
 
-async function handleAttest(body: Record<string, unknown>) {
+async function handleAttest(pubkey: string, body: Record<string, unknown>) {
   const checkId = String(body.checkId ?? '');
   const event = body.event as Event | undefined;
   const p = pending.get(checkId);
   if (!p) return [404, { error: 'Unknown or expired check. Scan the package again.' }] as const;
+  if (pubkey !== p.pubkey) return [403, { error: 'This check belongs to another account' }] as const;
   if (!event || !verifyEvent(event)) return [400, { error: 'Invalid or unsigned event' }] as const;
   if (event.pubkey !== p.pubkey || event.kind !== KIND_LISTING) return [403, { error: 'Event does not belong to this check' }] as const;
 
@@ -298,26 +394,27 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return void res.writeHead(204).end();
   try {
     if (req.method === 'GET' && req.url === '/health') {
-      return send(res, 200, { ok: true, checker: CHECKER_PUBKEY, model: AI_MODEL, aiBaseUrl: AI_BASE_URL });
+      return send(res, 200, { ok: true, checker: CHECKER_PUBKEY });
     }
-    if (req.method === 'POST' && req.url === '/check') {
-      const [status, body] = await handleCheck(await readJson(req));
-      return send(res, status, body);
-    }
-    if (req.method === 'POST' && req.url === '/attest') {
-      const [status, body] = await handleAttest(await readJson(req));
-      return send(res, status, body);
+    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest')) {
+      const raw = await readBody(req);
+      const pubkey = verifyAuth(req, req.url, raw);
+      const body = parseJson(raw);
+      const [status, out] = req.url === '/check' ? await handleCheck(pubkey, clientIp(req), body) : await handleAttest(pubkey, body);
+      return send(res, status, out);
     }
     send(res, 404, { error: 'Not found' });
   } catch (err) {
-    const status = (err as { status?: number }).status ?? 500;
-    console.error('[error]', err);
+    const status = err instanceof HttpError ? err.status : 500;
+    if (status === 500) console.error('[error]', (err as Error).message);
+    else console.warn(`[${status}]`, (err as Error).message);
     send(res, status, { error: status === 500 ? 'Checker failed. Try again.' : (err as Error).message });
   }
 });
 
 server.listen(PORT, () => {
   console.log(`Remedy AI checker on http://localhost:${PORT}`);
-  console.log(`Model: ${AI_MODEL} at ${AI_BASE_URL}`);
+  console.log(`Model: ${AI_MODEL} at ${AI_BASE_URL} (key ${AI_KEY ? 'set' : 'not set'})`);
+  console.log(`NIP-98 URLs accepted: ${PUBLIC_URLS.join(', ')}`);
   console.log(`Checker pubkey (put in VITE_REMEDY_CHECKER_PUBKEYS): ${CHECKER_PUBKEY}`);
 });
