@@ -1,11 +1,12 @@
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-/** "Not medical advice. Ask a pharmacist." in English and Arabic. Shown on every screen. */
+/** "Not medical advice. Ask a pharmacist." in the current language. Shown on every screen. */
 export function Disclaimer({ className }: { className?: string }) {
+  const { t } = useT();
   return (
-    <div className={cn('flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[13px] text-muted-foreground', className)}>
-      <p>Not medical advice. Ask a pharmacist.</p>
-      <p lang="ar" dir="rtl">ليست نصيحة طبية. اسأل الصيدلي.</p>
+    <div className={cn('text-[13px] text-muted-foreground', className)}>
+      <p>{t('common.disclaimer')}</p>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import { NostrLoginProvider } from '@nostrify/react/login';
 import { AppProvider } from '@/components/AppProvider';
 import { AppConfig } from '@/contexts/AppContext';
 import { APP_RELAYS } from '@/lib/appRelays';
+import { LanguageProvider } from '@/i18n';
 import AppRouter from './AppRouter';
 
 const head = createHead({
@@ -49,6 +50,7 @@ const defaultConfig: AppConfig = {
 export function App() {
   return (
     <UnheadProvider head={head}>
+      <LanguageProvider>
       <AppProvider storageKey="nostr:app-config" defaultConfig={defaultConfig}>
         <QueryClientProvider client={queryClient}>
           <NostrLoginProvider storageKey='nostr:login'>
@@ -65,6 +67,7 @@ export function App() {
           </NostrLoginProvider>
         </QueryClientProvider>
       </AppProvider>
+      </LanguageProvider>
     </UnheadProvider>
   );
 }
