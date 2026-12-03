@@ -104,34 +104,76 @@ export function parseClaim(e: NostrEvent): Claim | undefined {
 
 export type AttestationStatus = 'valid' | 'invalid' | 'revoked' | 'verifying';
 
+/** Weight of a verifier's word by distance from the trust root. */
+export const HOP_WEIGHTS: Record<number, number> = { 0: 1, 1: 1, 2: 0.5 };
+/** Score needed to count as verified (or flagged). */
+export const THRESHOLD = 1;
+
 export interface Verdict {
-  status: 'verified' | 'flagged' | 'unverified';
-  /** Verifiers whose latest attestation says valid (or invalid, when flagged). */
-  by: string[];
+  /**
+   * verified: valid score ≥ 1 and invalid score < 1
+   * flagged: invalid score ≥ 1 (negative beats positive)
+   * disputed: some trusted "invalid", not enough to flag
+   * pending: some trusted "valid", not enough to verify
+   */
+  status: 'verified' | 'flagged' | 'disputed' | 'pending';
+  validScore: number;
+  invalidScore: number;
+  /** Signers whose latest attestation is valid / invalid. */
+  validBy: string[];
+  invalidBy: string[];
 }
 
-/** Attestation status per target (`a` address or `e` id), from trusted signers only. */
-export function verdicts(attestations: NostrEvent[], trusted: Set<string>, targetTag: 'a' | 'e'): Map<string, Verdict> {
-  const byTarget = new Map<string, { valid: string[]; invalid: string[] }>();
+/**
+ * Fold attestations into a verdict per target (`a` address or `e` id).
+ *
+ * - Only signers with a weight count (the trusted set); weight 0 = ignored.
+ * - The latest attestation per (signer, d) wins, so revoked drops out.
+ * - Expired (`valid_to` / `expiration` in the past) is ignored.
+ * - Self-verification is ignored: a signer can't vouch for their own target.
+ */
+export function verdicts(
+  attestations: NostrEvent[],
+  weights: Map<string, number>,
+  targetTag: 'a' | 'e',
+  ownerOf: (target: string) => string | undefined,
+): Map<string, Verdict> {
+  const byTarget = new Map<string, { validBy: string[]; invalidBy: string[] }>();
   for (const e of latestByAuthorAndD(attestations)) {
-    if (e.kind !== KIND_ATTESTATION || !trusted.has(e.pubkey)) continue;
+    if (e.kind !== KIND_ATTESTATION) continue;
+    const weight = weights.get(e.pubkey) ?? 0;
+    if (weight <= 0) continue;
     const target = tag(e, targetTag);
     const s = tag(e, 's') as AttestationStatus | undefined;
     if (!target || !s) continue;
+    if (ownerOf(target) === e.pubkey) continue;
     const validTo = Number(tag(e, 'valid_to') ?? tag(e, 'expiration') ?? Infinity);
     if (validTo < now()) continue;
-    const entry = byTarget.get(target) ?? { valid: [], invalid: [] };
-    if (s === 'valid') entry.valid.push(e.pubkey);
-    if (s === 'invalid') entry.invalid.push(e.pubkey);
+    const entry = byTarget.get(target) ?? { validBy: [], invalidBy: [] };
+    if (s === 'valid' && !entry.validBy.includes(e.pubkey)) entry.validBy.push(e.pubkey);
+    if (s === 'invalid' && !entry.invalidBy.includes(e.pubkey)) entry.invalidBy.push(e.pubkey);
     byTarget.set(target, entry);
   }
+  const score = (pks: string[]) => pks.reduce((sum, pk) => sum + (weights.get(pk) ?? 0), 0);
   const out = new Map<string, Verdict>();
-  for (const [target, { valid, invalid }] of byTarget) {
-    if (invalid.length > 0) out.set(target, { status: 'flagged', by: invalid });
-    else if (valid.length > 0) out.set(target, { status: 'verified', by: valid });
+  for (const [target, { validBy, invalidBy }] of byTarget) {
+    if (validBy.length === 0 && invalidBy.length === 0) continue;
+    const validScore = score(validBy);
+    const invalidScore = score(invalidBy);
+    const status: Verdict['status'] =
+      invalidScore >= THRESHOLD ? 'flagged' : validScore >= THRESHOLD ? 'verified' : invalidScore > 0 ? 'disputed' : 'pending';
+    out.set(target, { status, validScore, invalidScore, validBy, invalidBy });
   }
   return out;
 }
+
+/** Verifier weights from hop distances. */
+export function hopWeights(verifiers: Map<string, number>): Map<string, number> {
+  return new Map([...verifiers].map(([pk, hop]) => [pk, HOP_WEIGHTS[hop] ?? 0]));
+}
+
+/** The pubkey inside an `a` address (`kind:pubkey:d`). */
+export const addressOwner = (address: string) => address.split(':')[1];
 
 /** d tag for a verifier's attestation of someone's claim (one per verifier + person + role). */
 export function claimAttestationD(verifier: string, claim: Claim): string {

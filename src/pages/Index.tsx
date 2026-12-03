@@ -85,21 +85,26 @@ const Index = () => {
   const { user } = useCurrentUser();
   const { toast } = useToast();
   const trust = useTrust();
-  const offerIds = useMemo(() => approvedOffers.map((o) => o.event.id), [approvedOffers]);
-  const offerTrust = useOfferTrust(offerIds, trust.data);
+  const offerRefs = useMemo(() => approvedOffers.map((o) => ({ id: o.event.id, pubkey: o.event.pubkey })), [approvedOffers]);
+  const offerTrust = useOfferTrust(offerRefs, trust.data);
+  // Fail closed: no badges and no batch checks until trust has loaded.
+  const trustReady = trust.isSuccess;
+  const [showFlagged, setShowFlagged] = useState(false);
   const { batchCheck } = useTrustActions();
   const iAmPharmacist = Boolean(user && trust.data?.pharmacists.has(user.pubkey));
   const nameOf = (pk: string) => trust.data?.claims.find((c) => c.pubkey === pk && c.role === 'pharmacist')?.name ?? 'a pharmacist';
 
   const trustProps = (o: Offer) => {
     const t = offerTrust.data?.get(o.event.id);
-    const posterBadge: 'pharmacist' | 'member' | undefined = trust.data?.pharmacists.has(o.event.pubkey)
+    const posterBadge: 'pharmacist' | 'member' | undefined = !trustReady
+      ? undefined
+      : trust.data?.pharmacists.has(o.event.pubkey)
       ? 'pharmacist'
       : trust.data?.members.has(o.event.pubkey)
         ? 'member'
         : undefined;
     const checkedBy = t?.batchCheckedBy ?? [];
-    const canCheck = iAmPharmacist && user && o.event.pubkey !== user.pubkey && !checkedBy.includes(user.pubkey);
+    const canCheck = trustReady && iAmPharmacist && user && o.event.pubkey !== user.pubkey && !checkedBy.includes(user.pubkey);
     return {
       posterBadge,
       flagged: Boolean(t?.flagged || trust.data?.flagged.has(o.event.pubkey)),
@@ -118,16 +123,19 @@ const Index = () => {
     };
   };
 
-  // Rank: batch checked first, then verified pharmacists, then verified members; flagged last.
+  // Rank: batch checked first, then verified pharmacists, then verified members.
   const rank = (o: Offer) => {
     const p = trustProps(o);
-    if (p.flagged) return 9;
     if (p.batchCheckedBy.length > 0) return 0;
     if (p.posterBadge === 'pharmacist') return 1;
     if (p.posterBadge === 'member') return 2;
     return 3;
   };
-  const visibleOffers = [...approvedOffers].sort((a, b) => rank(a) - rank(b));
+  // Flagged offers sit behind a soft gate instead of mixing into the list.
+  const flaggedOffers = approvedOffers.filter((o) => trustProps(o).flagged);
+  const visibleOffers = [...approvedOffers]
+    .filter((o) => showFlagged || !trustProps(o).flagged)
+    .sort((a, b) => rank(a) - rank(b));
 
   const myIngredients = useMemo(
     () => new Set(myNeeds.filter((n) => n.status === 'active').map((n) => n.ingredient)),
@@ -224,6 +232,17 @@ const Index = () => {
             shownOffers.map((o) => (
               <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch={myIngredients.has(o.ingredient)} contactHref={contactHref(o)} {...trustProps(o)} />
             ))
+          )}
+          {flaggedOffers.length > 0 && (
+            <div role="note" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200 flex flex-wrap items-center justify-between gap-3">
+              <p>
+                {flaggedOffers.length === 1 ? '1 offer was' : `${flaggedOffers.length} offers were`} flagged by a trusted pharmacist or verifier
+                {showFlagged ? ' and are shown above with a warning.' : ' and are hidden.'}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setShowFlagged((v) => !v)}>
+                {showFlagged ? 'Hide flagged' : 'Show anyway'}
+              </Button>
+            </div>
           )}
         </TabsContent>
 

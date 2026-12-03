@@ -122,11 +122,17 @@ author's own deletion counts.
 `medex:member-claim`, see `verification.ts`). A verifier attests with kind 31871:
 `d` = `<verifier>:medex-verify:<role>:<person>`, `["a","30078:<person>:<claim d>"]`,
 `["p",<person>]`, `s` = `valid` / `invalid` / `revoked`. Only attestations from
-hops 0–2 count; the latest per verifier wins; any trusted `invalid` flags the person.
-Roots with a pharmacist claim count as verified pharmacists.
+hops 0–2 count, weighted by hop: root and step 1 = 1, step 2 = 0.5. The latest
+per verifier wins; expired (`valid_to`/`expiration`) and self-attestations are
+ignored. Valid score ≥ 1 = verified; invalid score ≥ 1 = flagged (negative beats
+positive); a smaller invalid score = disputed (shown to verifiers only). A verifier
+who is flagged stops counting. Roots with a pharmacist claim count as verified
+pharmacists. Clients show no badges until the trust walk has loaded (fail closed).
 
 **Batch checked.** A verified pharmacist attests an offer with kind 31871:
 `d` = `<pharmacist>:medex-batch:<offer id>`, `["e",<offer id>]`, `["p",<poster>]`,
-`["k","30402"]`, `s` = `valid` (batch checked) or `invalid` (flagged). Browse ranks
-batch-checked offers first, then verified pharmacists, then verified members;
-flagged offers go last with a warning.
+`["k","30402"]`, `s` = `valid` (batch checked) or `invalid` (flagged). Verified
+pharmacists weigh 1; verifiers weigh by hop (they can flag, not batch check); the
+poster's own attestations are ignored. Browse ranks batch-checked offers first,
+then verified pharmacists, then verified members; flagged offers are hidden behind
+a "Show anyway" notice.

@@ -44,8 +44,8 @@ function ClaimRow({ claim, trust, me, canVerify }: { claim: Claim; trust: TrustS
   const { toast } = useToast();
   const verdict = trust.claimVerdicts.get(claim.address);
   const isRoot = trust.verifiers.get(claim.pubkey) === 0;
-  const verifiedByMe = verdict?.status === 'verified' && me && verdict.by.includes(me);
-  const flaggedByMe = verdict?.status === 'flagged' && me && verdict.by.includes(me);
+  const verifiedByMe = Boolean(me && verdict?.validBy.includes(me));
+  const flaggedByMe = Boolean(me && verdict?.invalidBy.includes(me));
   const isSelf = claim.pubkey === me;
 
   const act = (status: 'valid' | 'invalid' | 'revoked') =>
@@ -80,15 +80,30 @@ function ClaimRow({ claim, trust, me, canVerify }: { claim: Claim; trust: TrustS
           <Badge variant="destructive" className="gap-1">
             <ShieldAlert className="size-3.5" aria-hidden /> Flagged
           </Badge>
+        ) : canVerify && verdict?.status === 'disputed' ? (
+          <Badge variant="outline" className="border-amber-600 text-amber-800 dark:text-amber-300">Disputed</Badge>
+        ) : canVerify && verdict?.status === 'pending' ? (
+          <Badge variant="outline">Partly verified</Badge>
         ) : (
           <Badge variant="outline">Waiting</Badge>
         )}
       </div>
 
-      {verdict && verdict.by.length > 0 && (
+      {verdict && verdict.validBy.length > 0 && (verdict.status !== 'flagged' || canVerify) && (
         <p className="text-sm text-muted-foreground">
-          {verdict.status === 'verified' ? 'Verified by ' : 'Flagged by '}
-          {verdict.by.map((pk, i) => (
+          Verified by{' '}
+          {verdict.validBy.map((pk, i) => (
+            <span key={pk}>
+              {i > 0 && ', '}
+              <PersonName pubkey={pk} trust={trust} />
+            </span>
+          ))}
+        </p>
+      )}
+      {verdict && verdict.invalidBy.length > 0 && (verdict.status === 'flagged' || canVerify) && (
+        <p className="text-sm text-muted-foreground">
+          Couldn't be verified by{' '}
+          {verdict.invalidBy.map((pk, i) => (
             <span key={pk}>
               {i > 0 && ', '}
               <PersonName pubkey={pk} trust={trust} />
@@ -229,8 +244,12 @@ const TrustPage = () => {
   const canVerify = myHop !== undefined;
   const role = me && t ? roleLabel(t, me) : undefined;
 
-  const pending = t?.claims.filter((c) => !t.claimVerdicts.get(c.address) && t.verifiers.get(c.pubkey) !== 0) ?? [];
-  const decided = t?.claims.filter((c) => t.claimVerdicts.get(c.address) || t.verifiers.get(c.pubkey) === 0) ?? [];
+  const isDecided = (c: Claim) => {
+    const status = t?.claimVerdicts.get(c.address)?.status;
+    return status === 'verified' || status === 'flagged' || t?.verifiers.get(c.pubkey) === 0;
+  };
+  const pending = t?.claims.filter((c) => !isDecided(c)) ?? [];
+  const decided = t?.claims.filter(isDecided) ?? [];
 
   return (
     <RemedyLayout>
@@ -275,6 +294,8 @@ const TrustPage = () => {
 
         {trust.isLoading ? (
           <Card><CardContent className="p-6 space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></CardContent></Card>
+        ) : trust.isError && !t ? (
+          <Card><CardContent className="p-6 text-muted-foreground">Couldn't reach the relays to check who is verified. Badges stay off until it loads; try again in a moment.</CardContent></Card>
         ) : t && (
           <>
             {canVerify && (
