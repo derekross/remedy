@@ -62,6 +62,17 @@ const offer = {
     denied: 'Camera access was blocked. Allow the camera in your browser’s address bar, or choose a photo instead.',
     unavailable: 'No camera found. Choose a photo instead.',
   },
+  confirm: {
+    ready: 'Ready',
+    medicine: 'Medicine',
+    brand: 'Box',
+    strength: 'Strength',
+    form: 'Form',
+    expiry: 'Expiry',
+    package: 'Package',
+    sealed: 'Sealed',
+    watermarkNote: 'Next: pick a rough area (a city, never your address). The published photo gets your short npub as a watermark.',
+  },
 };
 
 export default offer;

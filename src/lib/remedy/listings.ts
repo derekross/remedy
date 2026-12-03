@@ -17,11 +17,23 @@ export interface Listing {
   expiry?: string;
   area?: string;
   geohash?: string;
+  /** Package photo (first imeta url), https only. */
+  image?: string;
   status: 'active' | 'sold';
   createdAt: number;
 }
 
 const tag = (event: NostrEvent, name: string) => event.tags.find(([n]) => n === name)?.[1];
+
+/** First NIP-92 imeta url, accepted only over https. */
+function imageUrl(event: NostrEvent): string | undefined {
+  for (const t of event.tags) {
+    if (t[0] !== 'imeta') continue;
+    const url = t.slice(1).find((p) => p.startsWith('url '))?.slice(4).trim();
+    if (url && /^https:\/\/[^\s"'<>]+$/.test(url)) return url;
+  }
+  return undefined;
+}
 
 /** Parse and validate a Remedy listing. Returns undefined for anything malformed. */
 export function parseListing(event: NostrEvent): Listing | undefined {
@@ -52,6 +64,7 @@ export function parseListing(event: NostrEvent): Listing | undefined {
     expiry: tag(event, 'expiry'),
     area: tag(event, 'location'),
     geohash,
+    image: imageUrl(event),
     status: tag(event, 'status') === 'sold' ? 'sold' : 'active',
     createdAt: event.created_at,
   };

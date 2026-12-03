@@ -50,6 +50,21 @@ const browse = {
     empty: 'Nothing on the map yet.',
     note: 'Squares show rough areas (about 30–40 km), never where someone lives. Tap a square to see what’s there. Map images load from OpenStreetMap.',
   },
+  home: {
+    eyebrow: 'When shelves empty',
+    title1: 'Find the medicine.',
+    title2: 'Not just the brand.',
+    intro: 'Crisis breaks the supply chain. Unused medicine sits at home. Remedy helps neighbors share sealed packages safely.',
+    share: { kicker: 'Share', title: 'I have unused medicine', text: 'Photograph a sealed package. AI reads it. Post it to the board.' },
+    browse: { kicker: 'Browse', title: 'See what’s available', text: 'Sealed packages near you, by rough area only.' },
+    need: { kicker: 'Need', title: 'I need medicine', text: 'Pick the medicine. We match the active ingredient, whatever the brand.' },
+    principles: 'Not prescriptions · Not sales · Rough areas only · Pharmacist trust',
+  },
+  board: {
+    title: 'Listings',
+    intro: 'Rough areas only. Sealed packages checked by AI.',
+    all: 'All',
+  },
 };
 
 export default browse;

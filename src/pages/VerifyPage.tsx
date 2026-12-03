@@ -116,7 +116,7 @@ const VerifyPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title={t('verify.title')} />
+      <PageHeader title={t('verify.title')} back="/trust" />
 
       {step === 'role' && (
         <div className="grid gap-4 sm:grid-cols-2">

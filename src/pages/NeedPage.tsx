@@ -89,7 +89,7 @@ const NeedPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title={t('need.title')} />
+      <PageHeader title={t('need.title')} back="/" />
 
       <Card className="mb-8 border-ink">
         <CardContent className="p-4 sm:p-6 space-y-6">

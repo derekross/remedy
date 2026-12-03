@@ -74,6 +74,8 @@
   --color-flag-ink: var(--flag-ink);
   --color-caution-soft: var(--caution-soft);
   --color-caution-ink: var(--caution-ink);
+  --color-verified-soft: var(--verified-soft);
+  --color-verified-ink: var(--verified-ink);
 
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 2px);
@@ -115,10 +117,12 @@
 /*
  * Remedy "Simple" theme, after iOS Settings / Health / Find My.
  * A grouped grey background, white inset-grouped sections, hairline separators,
- * one accent (Remedy emerald), red only for Flagged and amber only for Not approved.
+ * one accent (Apple blue, after the team's Apple-style mock), green only for
+ * verified/approved, red only for Flagged and amber only for Not approved.
  *
  * Contrast (WCAG AA, checked):
- *   #00875a fill + white text 4.55:1 | --tint #007a52 text on #f2f2f7 4.82:1, on white 5.38:1
+ *   #0071e3 fill + white text 4.69:1 | --tint #0066cc text on #f2f2f7 5.14:1, on white 5.57:1
+ *   --verified-ink #1e7a34 on --verified-soft 4.9:1
  *   --muted-foreground #6c6c70 on #f2f2f7 4.69:1 | --flag #d70015 + white 5.38:1
  *   --caution-ink #8a4b00 on --caution-soft 6.2:1
  */
@@ -135,14 +139,14 @@
   --popover: #ffffff;
   --popover-foreground: #000000;
 
-  --primary: #00875a;      /* Remedy emerald: filled buttons, active tab */
+  --primary: #0071e3;      /* Apple blue: filled buttons, active tab */
   --primary-foreground: #ffffff;
 
-  --tint: #007a52;         /* emerald for text, links and icons on any surface */
-  --tint-soft: #e2f3ec;    /* tinted buttons, selected rows, soft badges */
+  --tint: #0066cc;         /* blue for text, links and icons on any surface */
+  --tint-soft: #e3eefb;    /* tinted buttons, selected rows, soft badges */
 
-  --secondary: #e2f3ec;    /* tinted button */
-  --secondary-foreground: #006a47;
+  --secondary: #e3eefb;    /* tinted button */
+  --secondary-foreground: #0058b0;
 
   --muted: #e9e9ee;
   --muted-foreground: #6c6c70; /* secondaryLabel (AA version) */
@@ -159,7 +163,7 @@
 
   --border: var(--separator);
   --input: rgba(60, 60, 67, 0.3);
-  --ring: #00875a;
+  --ring: #0071e3;
 
   /* Semantic */
   --flag: #d70015;
@@ -168,16 +172,18 @@
   --flag-ink: #b0000f;
   --caution-soft: #fff4db;
   --caution-ink: #8a4b00;
+  --verified-soft: #e3f5e8;
+  --verified-ink: #1e7a34;
 
   /* Legacy Carton aliases (deprecated): ink = hairline, band = accent, blush = soft tint */
   --ink: rgba(60, 60, 67, 0.22);
-  --band: #00875a;
+  --band: #0071e3;
   --band-foreground: #ffffff;
-  --band-ink: #007a52;
-  --blush: #e2f3ec;
+  --band-ink: #0066cc;
+  --blush: #e3eefb;
   --blush-foreground: #000000;
 
-  --chart-1: #00875a;
+  --chart-1: #0071e3;
   --chart-2: #34c78e;
   --chart-3: #8e8e93;
   --chart-4: #c27b00;
@@ -185,17 +191,17 @@
 
   --sidebar: #f2f2f7;
   --sidebar-foreground: #000000;
-  --sidebar-primary: #00875a;
+  --sidebar-primary: #0071e3;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e2f3ec;
+  --sidebar-accent: #e3eefb;
   --sidebar-accent-foreground: #000000;
   --sidebar-border: rgba(60, 60, 67, 0.22);
-  --sidebar-ring: #00875a;
+  --sidebar-ring: #0071e3;
 
   --bar: rgba(249, 249, 249, 0.8);   /* translucent tab bar / top bar */
 }
 
-/* Dark: true black base, raised grey sections, emerald lifted for contrast. */
+/* Dark: true black base, raised grey sections, blue lifted for contrast. */
 .dark {
   --background: #000000;
   --foreground: #ffffff;
@@ -207,14 +213,14 @@
   --popover: #2c2c2e;
   --popover-foreground: #ffffff;
 
-  --primary: #30d08a;
-  --primary-foreground: #00140c;
+  --primary: #0a84ff;
+  --primary-foreground: #ffffff;
 
-  --tint: #30d08a;
-  --tint-soft: rgba(48, 208, 138, 0.16);
+  --tint: #409cff;
+  --tint-soft: rgba(10, 132, 255, 0.18);
 
-  --secondary: rgba(48, 208, 138, 0.16);
-  --secondary-foreground: #4fe0a0;
+  --secondary: rgba(10, 132, 255, 0.18);
+  --secondary-foreground: #64aaff;
 
   --muted: #2c2c2e;
   --muted-foreground: #98989f;
@@ -231,36 +237,38 @@
 
   --border: var(--separator);
   --input: rgba(120, 120, 128, 0.5);
-  --ring: #30d08a;
+  --ring: #409cff;
 
   --flag: #d70015;
   --flag-foreground: #ffffff;
   --flag-soft: rgba(255, 69, 58, 0.16);
   --flag-ink: #ff6961;
   --caution-soft: rgba(255, 159, 10, 0.16);
+  --verified-soft: rgba(48, 209, 88, 0.16);
+  --verified-ink: #30d158;
   --caution-ink: #ffb340;
 
   --ink: rgba(84, 84, 88, 0.6);
-  --band: #30d08a;
+  --band: #409cff;
   --band-foreground: #00140c;
-  --band-ink: #30d08a;
+  --band-ink: #409cff;
   --blush: rgba(48, 208, 138, 0.16);
   --blush-foreground: #ffffff;
 
-  --chart-1: #30d08a;
-  --chart-2: #00875a;
+  --chart-1: #409cff;
+  --chart-2: #0071e3;
   --chart-3: #98989f;
   --chart-4: #ffb340;
   --chart-5: #ff6961;
 
   --sidebar: #1c1c1e;
   --sidebar-foreground: #ffffff;
-  --sidebar-primary: #30d08a;
+  --sidebar-primary: #409cff;
   --sidebar-primary-foreground: #00140c;
   --sidebar-accent: #2c2c2e;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: rgba(84, 84, 88, 0.6);
-  --sidebar-ring: #30d08a;
+  --sidebar-ring: #409cff;
 
   --bar: rgba(22, 22, 23, 0.8);
 }

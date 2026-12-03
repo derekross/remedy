@@ -43,6 +43,7 @@ const listing: Translation<typeof en> = {
     failed: 'Impossible de joindre les relais',
     failedDescription: 'Réessayez dans un instant.',
   },
+  photoBy: 'Photo · {npub}',
 };
 
 export default listing;

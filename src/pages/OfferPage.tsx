@@ -10,11 +10,10 @@ import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { CheckResultPanel } from '@/components/remedy/brand/CheckResultPanel';
 import { EmptyState } from '@/components/remedy/brand/EmptyState';
 import { WebcamCapture } from '@/components/remedy/WebcamCapture';
-import { PageHeader } from '@/components/remedy/brand/PageHeader';
+import { PageHeader, Pill } from '@/components/remedy/brand/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { useUploadFile } from '@/hooks/useUploadFile';
@@ -26,6 +25,8 @@ import { offerTags } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
 import { preparePhoto, type PreparedPhoto } from '@/lib/remedy/photos';
 import { canUseWebcam } from '@/lib/remedy/webcam';
+import { watermarkPhoto } from '@/lib/remedy/watermark';
+import { nip19 } from 'nostr-tools';
 import { cn } from '@/lib/utils';
 
 type Slot = 'front' | 'seal';
@@ -175,7 +176,10 @@ const OfferPage = () => {
     setPublishing(true);
     try {
       const { listing } = result;
-      const file = new File([photos.front.blob], 'medicine.jpg', { type: 'image/jpeg' });
+      // The public copy carries the poster's short npub (after the AI read the clean photo).
+      const npub = nip19.npubEncode(user.pubkey);
+      const marked = await watermarkPhoto(photos.front.blob, `${npub.slice(0, 9)}…${npub.slice(-4)}`);
+      const file = new File([marked], 'medicine.jpg', { type: 'image/jpeg' });
       const uploaded = await upload.mutateAsync(file);
       const event = await user.signer.signEvent({
         kind: KIND_LISTING,
@@ -208,7 +212,11 @@ const OfferPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title={t('offer.title')}>
+      <PageHeader
+        title={t('offer.title')}
+        back="/"
+        pill={result ? (result.approved ? <Pill tone="green">{t('offer.confirm.ready')}</Pill> : <Pill tone="amber">{t('offer.rejected.title')}</Pill>) : undefined}
+      >
         <p className="text-lg text-muted-foreground">{t('offer.intro')}</p>
       </PageHeader>
 
@@ -259,31 +267,58 @@ const OfferPage = () => {
 
             {result?.approved && (
               <div className="space-y-6">
-                <CheckResultPanel approved title={t('offer.approved.title')}>
-                  <p className="text-xl font-bold">
-                    {pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: (findCard(result.listing.ingredient) as { nameFr?: string } | undefined)?.nameFr })}{' '}
-                    <span dir="ltr">{result.listing.strength}</span>{' '}
-                    <span className="font-light capitalize">{formLabel(result.listing.form)}</span>
-                  </p>
-                  <p className="text-sm">
-                    {t('offer.approved.sealed')} · {t('offer.approved.expiry', { date: result.listing.expiry })}
-                    {result.listing.brand && <> · {t('offer.approved.box', { brand: result.listing.brand })}</>}
-                  </p>
-                </CheckResultPanel>
+                {/* Confirm (mock style): photo preview, then what the AI read as an iOS table. */}
+                <div className="overflow-hidden rounded-[24px] bg-gradient-to-br from-tint-soft to-background p-3 ring-1 ring-black/[0.04]">
+                  <div className="flex items-center gap-3 rounded-2xl bg-card/80 p-3 backdrop-blur">
+                    {photos.front && <img src={photos.front.dataUrl} alt="" className="size-20 shrink-0 rounded-xl object-cover" />}
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{t('offer.approved.title')}</p>
+                      <p className="text-[24px] font-semibold leading-tight tracking-tight">
+                        {result.listing.brand ?? pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: findCard(result.listing.ingredient)?.nameFr })}
+                      </p>
+                      <p className="type-subhead text-muted-foreground">
+                        {pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: findCard(result.listing.ingredient)?.nameFr })} · <span dir="ltr">{result.listing.strength}</span> · {formLabel(result.listing.form)}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <dl className="ios-group">
+                  {([
+                    [t('offer.confirm.medicine'), pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: findCard(result.listing.ingredient)?.nameFr })],
+                    ...(result.listing.brand ? [[t('offer.confirm.brand'), result.listing.brand]] : []),
+                    [t('offer.confirm.strength'), `\u2066${result.listing.strength}\u2069`],
+                    [t('offer.confirm.form'), formLabel(result.listing.form)],
+                    [t('offer.confirm.expiry'), `\u2066${result.listing.expiry}\u2069`],
+                    [t('offer.confirm.package'), t('offer.confirm.sealed')],
+                  ] as [string, string][]).map(([label, value]) => (
+                    <div key={label} className="flex items-center justify-between gap-4 px-4 py-3">
+                      <dt className="text-[15px] text-muted-foreground">{label}</dt>
+                      <dd className="text-[15px] font-semibold" dir="auto">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="type-footnote text-muted-foreground">{t('offer.confirm.watermarkNote')}</p>
 
                 <div className="space-y-2">
-                  <Label htmlFor="offer-area">{t('offer.area.label')}</Label>
+                  <Label id="offer-area">{t('offer.area.label')}</Label>
                   <div className="flex flex-col sm:flex-row gap-2">
-                    <Select value={areaName} onValueChange={setAreaName}>
-                      <SelectTrigger id="offer-area" className="w-full sm:flex-1"><SelectValue placeholder={t('offer.area.placeholder')} /></SelectTrigger>
-                      <SelectContent>
-                        {AREAS.map((a) => (
-                          <SelectItem key={a.name} value={a.name}>
-                            {pickLang({ en: a.name, ar: a.nameAr })}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <div className="flex flex-1 flex-wrap gap-2" role="radiogroup" aria-labelledby="offer-area">
+                      {AREAS.map((a) => (
+                        <button
+                          key={a.name}
+                          type="button"
+                          role="radio"
+                          aria-checked={areaName === a.name}
+                          onClick={() => setAreaName(a.name)}
+                          className={cn(
+                            'rounded-full px-3.5 py-2 text-[14px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                            areaName === a.name ? 'bg-foreground text-background' : 'bg-card shadow-sm ring-1 ring-black/[0.06]',
+                          )}
+                        >
+                          {pickLang({ en: a.name, ar: a.nameAr, fr: a.nameFr })}
+                        </button>
+                      ))}
+                    </div>
                     <Button type="button" variant="outline" onClick={useMyLocation}>
                       <LocateFixed className="size-4" aria-hidden /> {t('offer.area.useLocation')}
                     </Button>
