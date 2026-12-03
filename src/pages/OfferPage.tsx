@@ -60,7 +60,8 @@ function PhotoInput({ slot, photo, disabled, onPick, onRemove }: {
   const hintKey = `offer.slots.${slot}.hint` as Key;
   const label = t(labelKey);
   const [webcamOpen, setWebcamOpen] = useState(false);
-  // Laptops: the tile opens the live camera. Phones: the native camera, with an in-app fallback.
+  // Laptops: the tile opens the live camera. Phones: the native camera, with a
+  // small live-camera link as a fallback (and for testing phone layouts in dev tools).
   const [webcam] = useState(canUseWebcam);
   const [liveCamera] = useState(hasLiveCamera);
 

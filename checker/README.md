@@ -29,6 +29,8 @@ immediate retries from reusing an authorization signature. It expires within a
 Two sequential vision calls receive the images separately; the second does not
 see the first answer. The runtime schema rejects missing fields, invalid enums,
 string booleans, scores outside [0,1], truncation, refusals and malformed JSON.
+Empty/null replies return a clear 502 instead of an internal error. There is no
+extra model retry: each check reserves exactly two calls from the shared budget.
 No model-produced approval flag is consumed. Package text is treated as untrusted
 data in the prompt; prompt-injection mitigation is not a guarantee.
 
@@ -43,9 +45,12 @@ The public `approved` boolean is retained for API compatibility and means only
 permission to publish the candidate. It must not be rendered as “safe,” “genuine,”
 “tamper-free,” “unused confirmed,” or “AI approved.” `pharmacistReviewRequired` is
 always true. A closed cap or carton alone does not establish a visible immediate
-container seal. If inspecting that seal would require opening the medicine, route
-to a pharmacist instead. Hidden contents remain `not_visible`; counts are null
-unless visible. Donor counts remain explicitly self-reported.
+container seal. An intact glued outer flap may support `outer=intact`, but does not
+prove a hidden immediate seal. If inspecting that seal would require opening the
+medicine, route to a pharmacist instead. Cosmetic creases, scuffs, dents, worn
+corners and price stickers are not opening evidence; explicit or unrecognized
+tamper signs still fail closed. Hidden contents remain `not_visible`; counts are
+null unless visible. Donor counts remain explicitly self-reported.
 
 Identity requires the complete active-ingredient panel, strength, form, manufacturer,
 lot and expiry with source-photo references and literal label readings. There is
@@ -67,7 +72,7 @@ Successful checks are retained in memory for 15 minutes, with only extracted
 listing fields, hashes, donor key and summary. Photos and full observations are
 not retained by the service. AI providers/proxies may have different retention
 policies; operators must disclose and configure those separately. The browser
-shows explicit consent and warns about public persistent front-photo publication.
+shows explicit consent and warns about public persistent watermarked front-image publication.
 Hash references for other views are public but those photos are not uploaded.
 
 `POST /attest` takes the check ID and a donor-signed listing. The server validates
@@ -97,19 +102,23 @@ and local donation requirements.
 
 - Node 24+, `npm ci`, then `npm run checker` loads `checker/.env` only.
 - `CHECKER_PUBLIC_URL` must match the frontend checker URL exactly, including any
-  reverse-proxy path prefix. Proxies should preserve `/check` and `/attest` routing.
+  reverse-proxy path prefix. Proxies must preserve `/check`, `/attest` and `/ask` routing.
 - Use an HTTPS vision endpoint, or loopback HTTP for local Ollama. API keys stay
   server-side. Default local models have not been medically validated.
 - `CHECKER_REVIEW_MODEL` optionally selects another model on the same endpoint.
   `CHECKER_STRUCTURED_OUTPUT=true` requests strict JSON schema; unsupported
   providers fail closed rather than silently relaxing validation.
+  `CHECKER_AI_THINKING=disabled` can disable reasoning on compatible providers;
+  leave it unset when the provider does not support that field.
 - Default concurrency is 2; default IP limit is 10 POSTs/minute, including attests.
   Authenticated assessments also have per-account and per-IP limits of 10 per
-  10 minutes. The daily cap reserves two model calls per check (500 calls/day);
+  10 minutes. The shared daily cap reserves two model calls per check and one per
+  Assistant answer (500 calls/day), with separate account/IP buckets for each route;
   failed/cancelled attempts retain that reservation. Each pass has a configurable
   output budget (`CHECKER_MAX_TOKENS`, default 8192). Truncation fails closed.
-  Maps and body/image/provider-output sizes are bounded. The service does not trust
-  `X-Forwarded-For`; put per-client abuse controls at the reverse proxy too.
+  Maps and body/image/provider-output sizes are bounded. `X-Forwarded-For` is trusted
+  only when `CHECKER_TRUST_PROXY=true` and the peer is loopback; put per-client abuse
+  controls at the reverse proxy too.
 - In-memory pending checks/replay/rate limits assume **one instance**. A multi-worker
   deployment needs shared, atomic pending/replay state and distributed rate limits.
 - `CHECKER_NSEC` may supply a stable service identity. Otherwise the service creates

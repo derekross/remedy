@@ -1,4 +1,10 @@
-/** Photo evidence screening only. Medicine release still requires a pharmacist's physical review. */
+/**
+ * Four-view, two-pass photo evidence screening plus the cited /assistant.
+ * Medicine release still requires a pharmacist's physical review. Secrets stay
+ * in checker/.env; NIP-98 authentication and shared budgets protect AI routes.
+ * Photos are processed in memory and are never stored by this service.
+ * Run: node checker/server.ts (loads checker/.env). See checker/.env.example.
+ */
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -52,6 +58,9 @@ const CHECK_RATE = integerEnv('CHECKER_RATE_LIMIT', 10, 1, 100);
 const CHECK_WINDOW = integerEnv('CHECKER_RATE_WINDOW_MIN', 10, 1, 60) * 60_000;
 const DAILY_LIMIT = integerEnv('CHECKER_DAILY_LIMIT', 500, 2, 10_000);
 const MAX_TOKENS = integerEnv('CHECKER_MAX_TOKENS', 8192, 512, 16_384);
+/** Optional provider-specific reasoning switch, e.g. "disabled" for z.ai/GLM. */
+const THINKING = process.env.CHECKER_AI_THINKING?.trim();
+const thinkingField = THINKING ? { thinking: { type: THINKING } } : {};
 const MAX_CHECK_BODY = 36 * 1024 * 1024;
 const MAX_ASK_BODY = 512 * 1024;
 const MAX_ATTEST_BODY = 64 * 1024;
@@ -105,12 +114,13 @@ async function askTextModel(system: string, user: string, signal: AbortSignal): 
     body: JSON.stringify({
       model: TEXT_MODEL,
       temperature: 0.1,
-      max_tokens: Math.min(MAX_TOKENS, 500),
+      max_tokens: Math.min(MAX_TOKENS, 800),
+      ...thinkingField,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     }),
     signal: AbortSignal.any([AbortSignal.timeout(60_000), signal]),
   });
-  if (!res.ok) throw new Error('Text model error');
+  if (!res.ok) { await res.body?.cancel(); throw new Error('Text model error'); }
   const json: unknown = await res.json();
   const data = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).max(1) }).parse(json);
   return data.choices[0]?.message.content ?? '';
@@ -185,8 +195,12 @@ async function check(raw: string, req: IncomingMessage, ip: string, signal: Abor
   reserveVisionBudget(body.pubkey, ip);
   const observations = await analyzeViews(photos, {
     baseUrl: AI_BASE_URL, model: AI_MODEL, reviewModel: process.env.CHECKER_REVIEW_MODEL || AI_MODEL,
-    key: AI_KEY, structured: process.env.CHECKER_STRUCTURED_OUTPUT === 'true', maxTokens: MAX_TOKENS,
-  }, signal).catch(() => { throw new RequestError('Image assessment was unavailable or invalid. No clearance was issued. Try again.', 502); });
+    key: AI_KEY, structured: process.env.CHECKER_STRUCTURED_OUTPUT === 'true', maxTokens: MAX_TOKENS, thinking: THINKING,
+  }, signal).catch((error: unknown) => {
+    if (signal.aborted) throw new RequestError('Assessment cancelled.', 408);
+    if (error instanceof RequestError) throw error;
+    throw new RequestError('Image assessment was unavailable or invalid. No clearance was issued. Try again.', 502);
+  });
   if (signal.aborted) throw new RequestError('Assessment cancelled.', 408);
   const { assessment, listing } = evaluatePackage(observations, body.declaration, photos.map((p) => p.slot), MIN_CONFIDENCE);
   if (!listing) return { approved: false, reason: assessment.reasons[0]?.message ?? 'Pharmacist review is required.', assessment };

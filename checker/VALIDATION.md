@@ -1,7 +1,34 @@
 # Validation record — 2026-12-03
 
-Base: `main` at `a3fefcbacc30479b8e147ebc94730b87dfd2f246`.
-Branch: `feat/medication-image-assessment`.
+## Consolidated integration
+
+Base: `origin/main` at `adf37f09484c922af1a3f787903fba99cf5f2506`.
+Branch: `feat/consolidated-open-prs`.
+
+This integrates draft PR #11 with the current Apple UI and localization, live
+camera, watermark, concise Assistant copy and upstream checker resilience fixes
+from PRs #21, #22, #23 and #24. Existing PR branches were not modified.
+
+- `npm test` passed TypeScript (including the checker), ESLint, all **91 tests in
+  18 files**, and the production Vite build/SPA fallback copy. On this Windows
+  runner, the same script was executed with Git Bash as npm's script shell because
+  the repository script uses Unix `cp`.
+- `npm run build:checker` passed, producing the Node ESM checker bundle.
+- The v2 port handles empty/null model replies without a 500, rejects truncated
+  output, supports the upstream optional reasoning switch, and applies the
+  cosmetic-wear backstop without discarding explicit or unknown tamper evidence.
+  It retains exactly two provider calls per check, matching its shared budget
+  reservation. The stricter v2 visible-immediate-seal requirement is unchanged.
+- Type-safe English, Arabic and French locale coverage passed. The full suite
+  includes the upstream reply parsing and tamper-sign regression tests.
+
+## Inherited PR #11 assessment validation
+
+Original base: `main` at `a3fefcbacc30479b8e147ebc94730b87dfd2f246`.
+Original branch: `feat/medication-image-assessment`.
+
+The following results came from the original PR #11 validation run; they are
+retained as historical evidence, not represented as a fresh consolidated run.
 
 - `npm test`: passed TypeScript (including the checker), ESLint, all 35 existing
   tests in 10 files, and the production Vite build.
@@ -24,21 +51,23 @@ Branch: `feat/medication-image-assessment`.
   changed strength/photo/title, duplicate ingredient/review tags, arbitrary image
   URLs, added content, expired check state, exact signature binding, idempotent
   attestation retries, and prevention of reuse for a different listing.
-- Integration with the updated main branch preserves pharmacist trust, batch checks,
-  reports, separate server-only configuration, and authenticated calls to both POST
-  endpoints. Added checks cover attestation authorization ownership/URL/replay,
-  per-account and IP limits, forwarded-IP spoofing, daily two-pass reservations,
-  and the provider output-token budget. Fixed five-link navigation overflow at 360px.
+- Integration with the then-current main branch preserved pharmacist trust, batch
+  checks, reports, separate server-only configuration and authenticated calls.
+  Checks covered attestation authorization ownership/URL/replay, per-account and
+  IP limits, forwarded-IP spoofing, daily two-pass reservations, and provider
+  output-token budgets.
 
 ## What these results do not establish
 
-Images were synthetic rasters and model responses were deterministic fixtures.
+PR #11 used synthetic raster images and deterministic model-response fixtures.
 The real checker, image decoder, browser frontend and Nostr signatures were used;
-vision-model inference was mocked. All external relay and Blossom writes in the
-browser run were intercepted locally. No live offers were published.
+vision-model inference was mocked. All external relay and Blossom writes in that
+browser run were intercepted locally. No live offers were published. The
+consolidated run did not repeat that temporary browser harness or use a live model.
 
 **Visual accuracy was not measured.** No live model credentials or pharmacist-
-labeled medication-photo dataset were provided. These results establish software
-behavior for the exercised cases, not sensitivity/specificity, authenticity,
-medical safety, resistance to every adversarial image, or legal donation eligibility.
-Follow the evaluation plan in [README.md](README.md) before public use.
+labeled medication-photo dataset were provided for this integration. These results
+establish software behavior for the exercised cases, not sensitivity/specificity,
+authenticity, medical safety, resistance to every adversarial image, or legal
+donation eligibility. Upstream PR #24's provider observations were not independently
+reproduced. Follow the evaluation plan in [README.md](README.md) before public use.
