@@ -51,9 +51,12 @@ The `valid` status applies to the photo screen, not medicine safety. It points a
 exact event id, so re-publishing the listing with different details drops the
 screen. The checker only signs if the listing's exact fields, owner and photo hashes
 match its pending check; duplicate/ambiguous tags are rejected. Checks expire after
-15 minutes and bind one event, with idempotent retries of that event. Clients
-verify signatures, owner/event binding, schema version, expiration and the latest
-replacement, trusting only configured checker keys (`VITE_REMEDY_CHECKER_PUBKEYS`).
+15 minutes and bind one event, with idempotent retries of that event. The attestation
+`d` is `<checker pubkey>:medex-approval:<offerer pubkey>:<listing d>`, so replacement
+coordinates cannot collide when different owners reuse a listing identifier. Clients
+validate that exact coordinate shape as well as signatures, owner/event binding,
+schema version, expiration and the latest replacement, trusting only configured
+checker keys (`VITE_REMEDY_CHECKER_PUBKEYS`).
 Empty checker configuration hides all offers. V1 attestations are no longer accepted.
 
 ## Checker HTTP authentication: NIP-98 (kind 27235)

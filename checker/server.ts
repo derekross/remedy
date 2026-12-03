@@ -230,7 +230,8 @@ function attest(raw: string, req: IncomingMessage) {
   const attestation = finalizeEvent({
     kind: 31871, created_at: seconds, content: p.summary,
     tags: [
-      ['d', `${CHECKER_PUBKEY}:medex-approval:${body.event.tags.find((t) => t[0] === 'd')![1]}`],
+      // Include the owner in the relay-level replacement coordinate, not only in client-side grouping.
+      ['d', `${CHECKER_PUBKEY}:medex-approval:${body.event.pubkey}:${body.event.tags.find((t) => t[0] === 'd')![1]}`],
       ['e', body.event.id], ['p', body.event.pubkey], ['s', 'valid'],
       ['valid_to', String(validTo)], ['expiration', String(validTo)], ['t', 'medex'],
       ['assessment', ASSESSMENT_VERSION], ['review', 'pharmacist_required'],

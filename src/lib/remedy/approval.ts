@@ -22,5 +22,10 @@ export function verifiedPhotoAttestation(value: unknown, trustedKeys: string[], 
     || get('t') !== 'medex' || !Number.isSafeInteger(validTo) || validTo < event.created_at
     || validTo > event.created_at + 86400 || get('expiration') !== String(validTo)) return;
   const owner = get('p')!;
-  return { event, eventId: get('e')!, owner, key: `${event.pubkey}:${owner}:${get('d')}`, valid: get('s') === 'valid' && validTo >= now };
+  const replacement = get('d')!;
+  const prefix = `${event.pubkey}:medex-approval:${owner}:`;
+  if (!replacement.startsWith(prefix)) return;
+  const listingId = replacement.slice(prefix.length);
+  if (!/^[0-9a-f-]{36}$/.test(listingId)) return;
+  return { event, eventId: get('e')!, owner, key: `${event.pubkey}:${owner}:${listingId}`, valid: get('s') === 'valid' && validTo >= now };
 }

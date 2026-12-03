@@ -86,8 +86,10 @@ attestation, allowing recovery from relay failure. Retakes and account changes
 invalidate frontend state; pending operations cannot apply an old result to new photos.
 
 The attestation's lifetime is the earlier of the actual expiry or 24 hours after
-signing. Readers validate signature, trusted checker, exact event and owner,
-version, review requirement, expiration and latest replacement. They hide offers
+signing. Its relay-level `d` includes the checker, owner and listing identifier,
+preventing cross-owner replacement collisions. Readers validate that coordinate,
+signature, trusted checker, exact event and owner, version, review requirement,
+expiration and latest replacement. They hide offers
 without a configured checker. A hash binds bytes, not the physical item or custody:
 a malicious donor can reuse genuine photos, and a malicious image host can serve
 different bytes. Consumers rendering downloaded evidence must verify its SHA-256.
