@@ -41,6 +41,15 @@ const browse = {
   aPharmacist: 'a pharmacist',
   batchChecked: 'Marked as batch checked',
   publishFailed: 'Couldn’t publish',
+  view: { label: 'View', list: 'List', map: 'Map' },
+  map: {
+    cellLabel: '{area}: {offers} available, {needs} needed',
+    unknownArea: 'Area',
+    showing: 'Area: {area}',
+    clear: 'Show all areas',
+    empty: 'Nothing on the map yet.',
+    note: 'Squares show rough areas (about 30–40 km), never where someone lives. Tap a square to see what’s there. Map images load from OpenStreetMap.',
+  },
 };
 
 export default browse;
