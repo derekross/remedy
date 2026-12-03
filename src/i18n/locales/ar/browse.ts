@@ -51,6 +51,15 @@ const browse: Translation<typeof en> = {
   aPharmacist: 'صيدلي',
   batchChecked: 'تم تسجيل فحص الدفعة',
   publishFailed: 'تعذّر النشر',
+  view: { label: 'طريقة العرض', list: 'قائمة', map: 'خريطة' },
+  map: {
+    cellLabel: '{area}: {offers} متوفر، {needs} مطلوب',
+    unknownArea: 'منطقة',
+    showing: 'المنطقة: {area}',
+    clear: 'عرض كل المناطق',
+    empty: 'لا شيء على الخريطة بعد.',
+    note: 'المربعات تُظهر مناطق تقريبية (نحو 30 إلى 40 كم)، ولا تُظهر أبداً مكان سكن أحد. اضغط على مربع لترى ما فيه. صور الخريطة تُحمَّل من OpenStreetMap.',
+  },
 };
 
 export default browse;

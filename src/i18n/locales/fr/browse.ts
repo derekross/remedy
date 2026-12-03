@@ -43,6 +43,15 @@ const browse: Translation<typeof en> = {
   aPharmacist: 'un pharmacien',
   batchChecked: 'Marqué comme lot vérifié',
   publishFailed: 'Publication impossible',
+  view: { label: 'Affichage', list: 'Liste', map: 'Carte' },
+  map: {
+    cellLabel: '{area} : {offers} disponible(s), {needs} besoin(s)',
+    unknownArea: 'Zone',
+    showing: 'Zone : {area}',
+    clear: 'Toutes les zones',
+    empty: 'Rien sur la carte pour l’instant.',
+    note: 'Les carrés montrent des zones approximatives (environ 30 à 40 km), jamais l’adresse de quelqu’un. Touchez un carré pour voir ce qu’il contient. Les images de la carte viennent d’OpenStreetMap.',
+  },
 };
 
 export default browse;

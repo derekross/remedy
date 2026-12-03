@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Camera, Info, Plus } from 'lucide-react';
+import { Camera, Info, List, Map as MapIcon, Plus, X } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { ReportOfferButton } from '@/components/remedy/ReportOfferButton';
@@ -14,6 +14,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useIdentities } from '@/hooks/useMessages';
 import { useMyNeeds } from '@/hooks/useMyNeeds';
 import { useNeeds, useOffers, type Offer } from '@/hooks/useRemedyListings';
@@ -23,9 +24,13 @@ import { useOfferTrust, useTrust } from '@/hooks/useTrust';
 import { useTrustActions } from '@/hooks/useTrustActions';
 import { AREAS } from '@/lib/remedy/areas';
 import { CHECKER_PUBKEYS } from '@/lib/remedy/constants';
+import { areaCells, listingCell, type AreaCell } from '@/lib/remedy/geo';
 import type { Listing } from '@/lib/remedy/listings';
 import { SEED_CARDS } from '@/lib/remedy/medicineCards';
 import { useT } from '@/i18n';
+
+// Leaflet loads only when someone opens the map.
+const AreaMap = lazy(() => import('@/components/remedy/AreaMap'));
 
 const ALL = '__all__';
 const devMode = CHECKER_PUBKEYS.length === 0;
@@ -56,6 +61,10 @@ const Index = () => {
 
   const [ingredient, setIngredient] = useState(ALL);
   const [area, setArea] = useState(ALL);
+  const [searchParams] = useSearchParams();
+  const [view, setView] = useState<'list' | 'map'>(searchParams.get('view') === 'map' ? 'map' : 'list');
+  /** A map square the user tapped: its geohash cell and label. */
+  const [cell, setCell] = useState<{ geohash: string; name: string } | null>(null);
   const offers = useOffers();
   const needs = useNeeds();
   const { needs: myNeeds } = useMyNeeds();
@@ -68,7 +77,10 @@ const Index = () => {
 
   const filter = <T extends Listing>(items: T[] | undefined): T[] =>
     (items ?? []).filter(
-      (l) => (ingredient === ALL || l.ingredient === ingredient) && (area === ALL || l.area === area),
+      (l) =>
+        (ingredient === ALL || l.ingredient === ingredient)
+        && (area === ALL || l.area === area)
+        && (!cell || listingCell(l) === cell.geohash),
     );
 
   // Production: only AI-approved offers are shown. Dev mode (no checker configured): show all, labelled.
@@ -142,6 +154,27 @@ const Index = () => {
   const shownOffers = filter(visibleOffers);
   const shownNeeds = filter(needs.data);
 
+  // The map ignores the tapped square (it shows all of them) but follows the other filters.
+  const mapFilter = <T extends Listing>(items: T[] | undefined): T[] =>
+    (items ?? []).filter((l) => (ingredient === ALL || l.ingredient === ingredient) && (area === ALL || l.area === area));
+  const cells = useMemo(
+    () => (view === 'map' ? areaCells(mapFilter(visibleOffers), mapFilter(needs.data)) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [view, ingredient, area, offers.data, needs.data, showFlagged, trust.data, offerTrust.data],
+  );
+  const cellName = useCallback(
+    (c: AreaCell) => (c.area ? pick({ en: c.area.name, ar: c.area.nameAr, fr: c.area.nameFr }) : t('browse.map.unknownArea')),
+    [pick, t],
+  );
+  const cellLabel = useCallback(
+    (c: AreaCell) => t('browse.map.cellLabel', { area: cellName(c), offers: c.offers, needs: c.needs }),
+    [t, cellName],
+  );
+  const selectCell = useCallback((c: AreaCell) => {
+    setCell({ geohash: c.geohash, name: cellName(c) });
+    setView('list');
+  }, [cellName]);
+
   return (
     <RemedyLayout>
       <PageHeader title={t('browse.title')}>
@@ -194,7 +227,7 @@ const Index = () => {
             ))}
           </SelectContent>
         </Select>
-        <Select value={area} onValueChange={setArea}>
+        <Select value={area} onValueChange={(v) => { setArea(v); setCell(null); }}>
           <SelectTrigger className="w-full" aria-label={t('browse.filter.area')}>
             <SelectValue placeholder={t('browse.filter.allAreas')} />
           </SelectTrigger>
@@ -209,6 +242,40 @@ const Index = () => {
         </Select>
       </div>
 
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          value={view}
+          onValueChange={(v) => v && setView(v as 'list' | 'map')}
+          aria-label={t('browse.view.label')}
+        >
+          <ToggleGroupItem value="list" className="px-4 data-[state=on]:bg-tint-soft data-[state=on]:text-tint">
+            <List className="size-4" aria-hidden /> {t('browse.view.list')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="map" className="px-4 data-[state=on]:bg-tint-soft data-[state=on]:text-tint">
+            <MapIcon className="size-4" aria-hidden /> {t('browse.view.map')}
+          </ToggleGroupItem>
+        </ToggleGroup>
+        {cell && view === 'list' && (
+          <Button variant="secondary" size="sm" onClick={() => setCell(null)} className="rounded-full">
+            {t('browse.map.showing', { area: cell.name })}
+            <X className="size-4" aria-label={t('browse.map.clear')} />
+          </Button>
+        )}
+      </div>
+
+      {view === 'map' ? (
+        <section className="space-y-3" aria-label={t('browse.view.map')}>
+          <Suspense fallback={<Skeleton className="h-[60vh] min-h-80 w-full rounded-xl" />}>
+            <AreaMap cells={cells} label={cellLabel} onSelect={selectCell} className="h-[60vh] min-h-80 w-full overflow-hidden rounded-xl border border-separator" />
+          </Suspense>
+          <p className="type-footnote text-muted-foreground">
+            {cells.length === 0 && !offers.isLoading && !needs.isLoading ? `${t('browse.map.empty')} ` : ''}
+            {t('browse.map.note')}
+          </p>
+        </section>
+      ) : (
       <Tabs defaultValue="offers">
         <TabsList className="mb-4 w-full sm:w-fit">
           <TabsTrigger value="offers">{t('browse.tabs.available', { count: shownOffers.length })}</TabsTrigger>
@@ -258,6 +325,7 @@ const Index = () => {
           )}
         </TabsContent>
       </Tabs>
+      )}
     </RemedyLayout>
   );
 };
