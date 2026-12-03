@@ -1,15 +1,25 @@
 import type { ReactNode } from 'react';
+import { Inbox, type LucideIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
-import { BasketIllustration } from './BasketIllustration';
-
-/** Empty list: the balcony basket, one sentence of direction, and an optional action. */
-export function EmptyState({ children, action, className }: { children: ReactNode; action?: ReactNode; className?: string }) {
+/** Empty list, like iOS ContentUnavailableView: a quiet symbol, one sentence of direction, an optional action. */
+export function EmptyState({
+  children,
+  action,
+  icon: Icon = Inbox,
+  className,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  /** A lucide icon. Defaults to an empty tray. */
+  icon?: LucideIcon;
+  className?: string;
+}) {
   return (
-    <div className={cn('flex flex-col items-center gap-4 rounded-md border-[1.5px] border-dashed border-ink/40 bg-card px-6 py-8 text-center', className)}>
-      <BasketIllustration className="max-w-[180px]" />
-      <div className="max-w-sm text-muted-foreground">{children}</div>
+    <div className={cn('flex flex-col items-center gap-3 px-6 py-12 text-center', className)}>
+      <Icon className="size-11 text-label-tertiary" strokeWidth={1.5} aria-hidden />
+      <div className="max-w-sm type-subhead text-muted-foreground">{children}</div>
       {action}
     </div>
   );

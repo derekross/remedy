@@ -1,12 +1,13 @@
 import { cva } from "class-variance-authority"
 
+/** default = iOS segmented control (grey track, white raised segment). line = underline tabs. */
 export const tabsListVariants = cva(
-  "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=horizontal]/tabs:h-11 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none",
+  "group/tabs-list inline-flex w-fit items-center justify-center text-foreground group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col",
   {
     variants: {
       variant: {
-        default: "bg-muted",
-        line: "gap-1 bg-transparent",
+        default: "rounded-[9px] bg-fill p-[2px]",
+        line: "gap-1 rounded-none bg-transparent",
       },
     },
     defaultVariants: {
