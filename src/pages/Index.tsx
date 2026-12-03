@@ -13,7 +13,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useIdentities } from '@/hooks/useMessages';
 import { useMyNeeds } from '@/hooks/useMyNeeds';
-import { useNeeds, useOffers } from '@/hooks/useRemedyListings';
+import { useNeeds, useOffers, type Offer } from '@/hooks/useRemedyListings';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useToast } from '@/hooks/useToast';
+import { useOfferTrust, useTrust } from '@/hooks/useTrust';
+import { useTrustActions } from '@/hooks/useTrustActions';
 import { AREAS } from '@/lib/remedy/areas';
 import { CHECKER_PUBKEYS } from '@/lib/remedy/constants';
 import type { Listing } from '@/lib/remedy/listings';
@@ -72,10 +76,58 @@ const Index = () => {
     );
 
   // Production: only AI-approved offers are shown. Dev mode (no checker configured): show all, labelled.
-  const visibleOffers = useMemo(
+  const approvedOffers = useMemo(
     () => (offers.data ?? []).filter((o) => devMode || o.approved),
     [offers.data],
   );
+
+  // Pharmacist trust: verified posters, batch checks and flags.
+  const { user } = useCurrentUser();
+  const { toast } = useToast();
+  const trust = useTrust();
+  const offerIds = useMemo(() => approvedOffers.map((o) => o.event.id), [approvedOffers]);
+  const offerTrust = useOfferTrust(offerIds, trust.data);
+  const { batchCheck } = useTrustActions();
+  const iAmPharmacist = Boolean(user && trust.data?.pharmacists.has(user.pubkey));
+  const nameOf = (pk: string) => trust.data?.claims.find((c) => c.pubkey === pk && c.role === 'pharmacist')?.name ?? 'a pharmacist';
+
+  const trustProps = (o: Offer) => {
+    const t = offerTrust.data?.get(o.event.id);
+    const posterBadge: 'pharmacist' | 'member' | undefined = trust.data?.pharmacists.has(o.event.pubkey)
+      ? 'pharmacist'
+      : trust.data?.members.has(o.event.pubkey)
+        ? 'member'
+        : undefined;
+    const checkedBy = t?.batchCheckedBy ?? [];
+    const canCheck = iAmPharmacist && user && o.event.pubkey !== user.pubkey && !checkedBy.includes(user.pubkey);
+    return {
+      posterBadge,
+      flagged: Boolean(t?.flagged || trust.data?.flagged.has(o.event.pubkey)),
+      batchCheckedBy: checkedBy.map(nameOf),
+      batchCheckPending: batchCheck.isPending && batchCheck.variables?.offer.id === o.event.id,
+      onBatchCheck: canCheck
+        ? () =>
+            batchCheck.mutate(
+              { offer: o.event, status: 'valid' },
+              {
+                onSuccess: () => toast({ title: 'Marked as batch checked' }),
+                onError: (e) => toast({ title: 'Couldn\u2019t publish', description: e.message, variant: 'destructive' }),
+              },
+            )
+        : undefined,
+    };
+  };
+
+  // Rank: batch checked first, then verified pharmacists, then verified members; flagged last.
+  const rank = (o: Offer) => {
+    const p = trustProps(o);
+    if (p.flagged) return 9;
+    if (p.batchCheckedBy.length > 0) return 0;
+    if (p.posterBadge === 'pharmacist') return 1;
+    if (p.posterBadge === 'member') return 2;
+    return 3;
+  };
+  const visibleOffers = [...approvedOffers].sort((a, b) => rank(a) - rank(b));
 
   const myIngredients = useMemo(
     () => new Set(myNeeds.filter((n) => n.status === 'active').map((n) => n.ingredient)),
@@ -123,7 +175,7 @@ const Index = () => {
         <section className="mb-8 space-y-3" aria-labelledby="matches-heading">
           <h2 id="matches-heading" className="text-2xl font-semibold">Matches for your needs</h2>
           {matches.map((o) => (
-            <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch contactHref={contactHref(o)} />
+            <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch contactHref={contactHref(o)} {...trustProps(o)} />
           ))}
         </section>
       )}
@@ -170,7 +222,7 @@ const Index = () => {
             <EmptyState>No approved offers match yet. Offers appear here once the AI checker approves a sealed, unused package.</EmptyState>
           ) : (
             shownOffers.map((o) => (
-              <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch={myIngredients.has(o.ingredient)} contactHref={contactHref(o)} />
+              <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch={myIngredients.has(o.ingredient)} contactHref={contactHref(o)} {...trustProps(o)} />
             ))
           )}
         </TabsContent>

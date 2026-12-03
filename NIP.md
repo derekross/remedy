@@ -99,4 +99,34 @@ downloaded. Restore takes that file plus its password.
 
 - Medicine cards: kind 30078, `d` = `medex:card:<ingredient>`
 - Lessons: kind 30078, `d` = `medex:lesson:<id>`
-- Verification: 31871 attestations by verifiers about a claim's author; 31873 recommendations
+
+## Pharmacist trust (Attestations NIP)
+
+Computed in the app (`src/lib/remedy/trust.ts`, `src/hooks/useTrust.ts`).
+
+**Web of trust.** Hop 0 = trust roots (`VITE_REMEDY_TRUST_ROOTS`, or an on-device
+override on the Trust page). Hop 1 = people a root recommends; hop 2 = people a hop-1
+verifier recommends. Recommendations are kind 31873:
+
+| Tag | Value |
+| --- | --- |
+| `d` | `<verifier pubkey>:medex` |
+| `p` | verifier pubkey |
+| `k` | `30078`, `30402` |
+| `t` | `medex` |
+
+Removing a verifier = NIP-09 kind 5 with `["a","31873:<author>:<d>"]`; only the
+author's own deletion counts.
+
+**Verifying people.** Claims are kind 30078 (`d` = `medex:pharmacist-claim` or
+`medex:member-claim`, see `verification.ts`). A verifier attests with kind 31871:
+`d` = `<verifier>:medex-verify:<role>:<person>`, `["a","30078:<person>:<claim d>"]`,
+`["p",<person>]`, `s` = `valid` / `invalid` / `revoked`. Only attestations from
+hops 0–2 count; the latest per verifier wins; any trusted `invalid` flags the person.
+Roots with a pharmacist claim count as verified pharmacists.
+
+**Batch checked.** A verified pharmacist attests an offer with kind 31871:
+`d` = `<pharmacist>:medex-batch:<offer id>`, `["e",<offer id>]`, `["p",<poster>]`,
+`["k","30402"]`, `s` = `valid` (batch checked) or `invalid` (flagged). Browse ranks
+batch-checked offers first, then verified pharmacists, then verified members;
+flagged offers go last with a warning.

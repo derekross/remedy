@@ -1,0 +1,311 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useSeoMeta } from '@unhead/react';
+import { nip19 } from 'nostr-tools';
+import { BadgeCheck, Crown, Loader2, ShieldAlert, ShieldCheck, UserPlus, UserMinus, Users, XCircle } from 'lucide-react';
+
+import { RemedyLayout } from '@/components/remedy/RemedyLayout';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAuthor } from '@/hooks/useAuthor';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useToast } from '@/hooks/useToast';
+import { useTrust, useTrustRoots, type TrustState } from '@/hooks/useTrust';
+import { useTrustActions } from '@/hooks/useTrustActions';
+import { MAX_HOPS, toHexPubkey, type Claim } from '@/lib/remedy/trust';
+
+const shortNpub = (pk: string) => {
+  const n = nip19.npubEncode(pk);
+  return `${n.slice(0, 10)}…${n.slice(-4)}`;
+};
+
+/** Best available name: their claim, then their profile, then a short npub. */
+function PersonName({ pubkey, trust }: { pubkey: string; trust?: TrustState }) {
+  const author = useAuthor(pubkey);
+  const claimName = trust?.claims.find((c) => c.pubkey === pubkey)?.name;
+  return <>{claimName ?? author.data?.metadata?.name ?? shortNpub(pubkey)}</>;
+}
+
+function roleLabel(trust: TrustState, pk: string): { label: string; icon: typeof Crown } | undefined {
+  const hop = trust.verifiers.get(pk);
+  if (hop === 0) return { label: 'Trust root', icon: Crown };
+  if (trust.pharmacists.has(pk)) return { label: 'Verified pharmacist', icon: BadgeCheck };
+  if (hop !== undefined) return { label: `Verifier (step ${hop})`, icon: ShieldCheck };
+  if (trust.members.has(pk)) return { label: 'Verified member', icon: ShieldCheck };
+  return undefined;
+}
+
+function ClaimRow({ claim, trust, me, canVerify }: { claim: Claim; trust: TrustState; me?: string; canVerify: boolean }) {
+  const { attestClaim } = useTrustActions();
+  const { toast } = useToast();
+  const verdict = trust.claimVerdicts.get(claim.address);
+  const isRoot = trust.verifiers.get(claim.pubkey) === 0;
+  const verifiedByMe = verdict?.status === 'verified' && me && verdict.by.includes(me);
+  const flaggedByMe = verdict?.status === 'flagged' && me && verdict.by.includes(me);
+  const isSelf = claim.pubkey === me;
+
+  const act = (status: 'valid' | 'invalid' | 'revoked') =>
+    attestClaim.mutate(
+      { claim, status },
+      {
+        onSuccess: () =>
+          toast({
+            title: status === 'valid' ? `${claim.name} is now verified` : status === 'invalid' ? `${claim.name} flagged` : 'Withdrawn',
+          }),
+        onError: (e) => toast({ title: 'Couldn’t publish', description: e.message, variant: 'destructive' }),
+      },
+    );
+
+  return (
+    <div className="rounded-lg border p-4 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-lg leading-tight">{claim.name}</p>
+          <p className="text-sm text-muted-foreground">
+            {claim.role === 'pharmacist' ? 'Pharmacist' : 'Community member'}
+            {claim.pharmacy && ` · ${claim.pharmacy}`}
+            {claim.area && ` · ${claim.area}`}
+          </p>
+          {claim.license && <p className="text-sm text-muted-foreground">License: {claim.license}</p>}
+        </div>
+        {verdict?.status === 'verified' || isRoot ? (
+          <Badge className="gap-1 bg-teal-700 hover:bg-teal-700">
+            <BadgeCheck className="size-3.5" aria-hidden /> {isRoot ? 'Trust root' : 'Verified'}
+          </Badge>
+        ) : verdict?.status === 'flagged' ? (
+          <Badge variant="destructive" className="gap-1">
+            <ShieldAlert className="size-3.5" aria-hidden /> Flagged
+          </Badge>
+        ) : (
+          <Badge variant="outline">Waiting</Badge>
+        )}
+      </div>
+
+      {verdict && verdict.by.length > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {verdict.status === 'verified' ? 'Verified by ' : 'Flagged by '}
+          {verdict.by.map((pk, i) => (
+            <span key={pk}>
+              {i > 0 && ', '}
+              <PersonName pubkey={pk} trust={trust} />
+            </span>
+          ))}
+        </p>
+      )}
+
+      {canVerify && !isSelf && !isRoot && (
+        <div className="flex flex-wrap gap-2">
+          {verifiedByMe || flaggedByMe ? (
+            <Button variant="outline" size="sm" disabled={attestClaim.isPending} onClick={() => act('revoked')}>
+              Withdraw my {verifiedByMe ? 'verification' : 'flag'}
+            </Button>
+          ) : (
+            <>
+              <Button size="sm" className="bg-teal-700 hover:bg-teal-800" disabled={attestClaim.isPending} onClick={() => act('valid')}>
+                {attestClaim.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <BadgeCheck className="size-4" aria-hidden />}
+                Verify
+              </Button>
+              <Button size="sm" variant="outline" disabled={attestClaim.isPending} onClick={() => act('invalid')}>
+                <XCircle className="size-4" aria-hidden /> Can't verify
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function VerifierList({ trust, me }: { trust: TrustState; me: string }) {
+  const { recommend, unrecommend } = useTrustActions();
+  const { toast } = useToast();
+  const [input, setInput] = useState('');
+  const mine = [...trust.recommendedBy.entries()].filter(([, by]) => by.includes(me)).map(([pk]) => pk);
+
+  const add = () => {
+    const pk = toHexPubkey(input);
+    if (!pk) return toast({ title: 'That isn’t a valid npub', variant: 'destructive' });
+    if (pk === me) return toast({ title: 'You can’t recommend yourself', variant: 'destructive' });
+    recommend.mutate(
+      { pubkey: pk },
+      {
+        onSuccess: () => {
+          setInput('');
+          toast({ title: 'Verifier added', description: 'They can now verify pharmacists and members.' });
+        },
+        onError: (e) => toast({ title: 'Couldn’t publish', description: e.message, variant: 'destructive' }),
+      },
+    );
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-xl flex items-center gap-2"><Users className="size-5" aria-hidden /> People you trust to verify</CardTitle>
+        <CardDescription>
+          Verifiers can confirm pharmacists and community members. People they trust can verify too, up to {MAX_HOPS} steps from the trust root.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {mine.length === 0 ? (
+          <p className="text-muted-foreground">You haven't added anyone yet.</p>
+        ) : (
+          mine.map((pk) => (
+            <div key={pk} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="min-w-0">
+                <p className="font-medium truncate"><PersonName pubkey={pk} trust={trust} /></p>
+                <p className="text-sm text-muted-foreground font-mono truncate">{shortNpub(pk)}</p>
+              </div>
+              <Button variant="outline" size="sm" disabled={unrecommend.isPending} onClick={() => unrecommend.mutate(pk)}>
+                <UserMinus className="size-4" aria-hidden /> Remove
+              </Button>
+            </div>
+          ))
+        )}
+        <div className="space-y-2">
+          <Label htmlFor="add-verifier">Add a verifier (their npub)</Label>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Input id="add-verifier" value={input} onChange={(e) => setInput(e.target.value)} placeholder="npub1…" className="sm:flex-1 font-mono" />
+            <Button onClick={add} disabled={!input || recommend.isPending}>
+              {recommend.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <UserPlus className="size-4" aria-hidden />}
+              Add
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function TrustRootSettings({ trust }: { trust?: TrustState }) {
+  const { roots, isOverridden, setOverride } = useTrustRoots();
+  const { toast } = useToast();
+  const [input, setInput] = useState('');
+  const save = () => {
+    const pk = toHexPubkey(input);
+    if (!pk) return toast({ title: 'That isn’t a valid npub', variant: 'destructive' });
+    setOverride([pk]);
+    setInput('');
+    toast({ title: 'Trust root updated on this device' });
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-xl">Trust root</CardTitle>
+        <CardDescription>Everyone's trust starts here: the person who vouches for the first verifiers. Changing it affects this device only.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {roots.length === 0 ? (
+          <p className="text-muted-foreground">No trust root set. Badges stay off until one is set.</p>
+        ) : (
+          roots.map((pk) => (
+            <p key={pk} className="font-medium">
+              <Crown className="inline size-4 mr-1 text-amber-600" aria-hidden />
+              <PersonName pubkey={pk} trust={trust} /> <span className="text-sm text-muted-foreground font-mono">{shortNpub(pk)}</span>
+            </p>
+          ))
+        )}
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Input aria-label="Trust root npub" value={input} onChange={(e) => setInput(e.target.value)} placeholder="npub1…" className="sm:flex-1 font-mono" />
+          <Button variant="outline" onClick={save} disabled={!input}>Set root</Button>
+          {isOverridden && <Button variant="ghost" onClick={() => setOverride([])}>Reset</Button>}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+const TrustPage = () => {
+  useSeoMeta({ title: 'Trust · Remedy', description: 'Who verifies pharmacists on Remedy, and how trust is earned.' });
+  const { user } = useCurrentUser();
+  const trust = useTrust();
+  const me = user?.pubkey;
+  const t = trust.data;
+  const myHop = me && t ? t.verifiers.get(me) : undefined;
+  const canVerify = myHop !== undefined;
+  const role = me && t ? roleLabel(t, me) : undefined;
+
+  const pending = t?.claims.filter((c) => !t.claimVerdicts.get(c.address) && t.verifiers.get(c.pubkey) !== 0) ?? [];
+  const decided = t?.claims.filter((c) => t.claimVerdicts.get(c.address) || t.verifiers.get(c.pubkey) === 0) ?? [];
+
+  return (
+    <RemedyLayout>
+      <section className="mb-6 space-y-2">
+        <h1 className="text-4xl font-bold tracking-tight">Trust</h1>
+        <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">الثقة</p>
+        <ol className="grid gap-2 sm:grid-cols-3 pt-2 text-sm">
+          <li className="rounded-lg bg-muted p-3"><strong>1. Trust root.</strong> A pharmacist the community knows vouches for the first verifiers.</li>
+          <li className="rounded-lg bg-muted p-3"><strong>2. Verifiers.</strong> They check people in person and verify pharmacists and members.</li>
+          <li className="rounded-lg bg-muted p-3"><strong>3. Batch checked.</strong> Verified pharmacists confirm packages are genuine. No company decides.</li>
+        </ol>
+      </section>
+
+      <div className="space-y-6">
+        <Card>
+          <CardContent className="p-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-muted-foreground">Your status</p>
+              {!user ? (
+                <p className="text-lg font-semibold">Not signed in</p>
+              ) : trust.isLoading ? (
+                <Skeleton className="h-6 w-40 mt-1" />
+              ) : role ? (
+                <p className="text-lg font-semibold flex items-center gap-2"><role.icon className="size-5 text-teal-700" aria-hidden /> {role.label}</p>
+              ) : (
+                <p className="text-lg font-semibold">Not verified yet</p>
+              )}
+              {me && t && myHop !== undefined && myHop > 0 && (
+                <p className="text-sm text-muted-foreground">
+                  Recommended by{' '}
+                  {(t.recommendedBy.get(me) ?? []).map((pk, i) => (
+                    <span key={pk}>{i > 0 && ', '}<PersonName pubkey={pk} trust={t} /></span>
+                  ))}
+                </p>
+              )}
+            </div>
+            {user && !trust.isLoading && !role && (
+              <Button asChild className="bg-teal-700 hover:bg-teal-800"><Link to="/verify">Get verified</Link></Button>
+            )}
+          </CardContent>
+        </Card>
+
+        {trust.isLoading ? (
+          <Card><CardContent className="p-6 space-y-3"><Skeleton className="h-5 w-1/3" /><Skeleton className="h-16 w-full" /><Skeleton className="h-16 w-full" /></CardContent></Card>
+        ) : t && (
+          <>
+            {canVerify && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-xl">Waiting for verification ({pending.length})</CardTitle>
+                  <CardDescription>Only verify people you've checked yourself: in person, or their license with the pharmacists' order.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {pending.length === 0 ? <p className="text-muted-foreground">Nobody is waiting.</p> : pending.map((c) => <ClaimRow key={c.address} claim={c} trust={t} me={me} canVerify />)}
+                </CardContent>
+              </Card>
+            )}
+
+            {me && canVerify && myHop! < MAX_HOPS && <VerifierList trust={t} me={me} />}
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-xl">Verified and flagged ({decided.length})</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {decided.length === 0 ? <p className="text-muted-foreground">No one verified yet.</p> : decided.map((c) => <ClaimRow key={c.address} claim={c} trust={t} me={me} canVerify={canVerify} />)}
+              </CardContent>
+            </Card>
+          </>
+        )}
+
+        <TrustRootSettings trust={t} />
+      </div>
+    </RemedyLayout>
+  );
+};
+
+export default TrustPage;
