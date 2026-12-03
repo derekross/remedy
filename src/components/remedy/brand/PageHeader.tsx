@@ -3,9 +3,8 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Page title printed like a carton face: the English name large on the left,
- * the Arabic name on the right (stacked on narrow screens), with optional
- * intro copy and actions underneath.
+ * Large title, iOS style. The English title in Large Title weight, the Arabic
+ * name under it in a secondary colour, then optional intro copy and actions.
  */
 export function PageHeader({
   title,
@@ -20,10 +19,10 @@ export function PageHeader({
 }) {
   return (
     <section className={cn('mb-6 space-y-3', className)}>
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1 border-b-[1.5px] border-ink pb-3">
-        <h1 className="text-[2rem] font-bold leading-[1.05] tracking-[-0.02em] text-balance sm:text-[2.5rem]">{title}</h1>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <h1 className="type-large-title text-balance sm:text-[2.5rem]">{title}</h1>
         {titleAr && (
-          <p lang="ar" dir="rtl" className="text-xl font-medium text-muted-foreground sm:text-2xl">
+          <p lang="ar" dir="rtl" className="type-title-3 font-medium text-muted-foreground">
             {titleAr}
           </p>
         )}

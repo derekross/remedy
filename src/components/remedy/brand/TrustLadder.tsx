@@ -1,47 +1,52 @@
 import type { ReactNode } from 'react';
+import { UserRound } from 'lucide-react';
 
 import { useT, type Key } from '@/i18n';
 import { cn } from '@/lib/utils';
 
+import { ListIcon } from './List';
 import { PharmacistIcon, SealIcon } from './SealBadge';
 
-const STEPS: { title: Key; body: Key; mark: ReactNode }[] = [
+const STEPS: { title: Key; body: Key; icon: ReactNode }[] = [
   {
     title: 'trust.ladder.rootTitle',
     body: 'trust.ladder.rootBody',
-    mark: <span className="flex size-10 items-center justify-center rounded-full bg-ink text-sm font-bold text-background">R</span>,
+    icon: (
+      <ListIcon tone="grey">
+        <UserRound />
+      </ListIcon>
+    ),
   },
   {
     title: 'trust.ladder.verifiersTitle',
     body: 'trust.ladder.verifiersBody',
-    mark: (
-      <span className="flex size-10 items-center justify-center rounded-full border-2 border-ink bg-blush text-blush-foreground">
-        <PharmacistIcon className="size-5" />
-      </span>
+    icon: (
+      <ListIcon tone="soft">
+        <PharmacistIcon />
+      </ListIcon>
     ),
   },
   {
     title: 'trust.ladder.batchTitle',
     body: 'trust.ladder.batchBody',
-    mark: (
-      <span className="flex size-10 items-center justify-center rounded-full bg-band text-band-foreground">
-        <SealIcon className="size-6" />
-      </span>
+    icon: (
+      <ListIcon tone="tint">
+        <SealIcon />
+      </ListIcon>
     ),
   },
 ];
 
-/** The three steps of trust, drawn as a chain of seals joined by one printed rule. */
+/** The three steps of trust as an inset grouped list; the icon tiles get more solid at each step. */
 export function TrustLadder({ className }: { className?: string }) {
   const { t } = useT();
   return (
-    <ol className={cn('relative grid gap-3 sm:grid-cols-3 sm:gap-4', className)}>
-      <span aria-hidden className="absolute start-5 top-5 bottom-5 w-0.5 bg-ink sm:inset-x-5 sm:top-5 sm:bottom-auto sm:h-0.5 sm:w-auto" />
+    <ol className={cn('ios-group', className)} data-inset="icon">
       {STEPS.map((s) => (
-        <li key={s.title} className="relative flex gap-3 sm:flex-col sm:gap-2">
-          {s.mark}
-          <p className="text-sm leading-snug">
-            <strong className="block text-base font-semibold">{t(s.title)}</strong>
+        <li key={s.title} className="flex items-start gap-3 px-4 py-3">
+          {s.icon}
+          <p className="type-subhead text-muted-foreground">
+            <strong className="block type-headline text-foreground">{t(s.title)}</strong>
             {t(s.body)}
           </p>
         </li>

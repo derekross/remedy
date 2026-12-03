@@ -7,7 +7,8 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import App from './App.tsx';
 import './index.css';
 
-// Readex Pro: one variable family that draws both Latin and Arabic (bundled locally; CSP allows self-hosted fonts only)
+// Readex Pro: the Arabic face (bundled locally; CSP allows self-hosted fonts only).
+// Latin text uses the phone's system font; see --font-sans in index.css.
 import '@fontsource-variable/readex-pro';
 
 createRoot(document.getElementById("root")!).render(
