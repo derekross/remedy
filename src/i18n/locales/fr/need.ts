@@ -4,12 +4,12 @@ import type en from '../en/need';
 const need: Translation<typeof en> = {
   seo: {
     title: 'Besoin d’un médicament · Remedy',
-    description: 'Demandez un médicament sans compte. Seuls le médicament et une zone approximative sont publics.',
+    description: 'Demandez un médicament. Sans compte.',
   },
   title: 'J’ai besoin d’un médicament',
   medicineLabel: 'Médicament (par principe actif)',
   medicinePlaceholder: 'Choisir un médicament',
-  brandHint: 'La marque n’a pas d’importance : toute marque avec le même principe actif correspond.',
+  brandHint: 'Toute marque au même principe actif correspond.',
   strength: 'Dosage',
   form: 'Forme',
   areaLabel: 'Votre zone',

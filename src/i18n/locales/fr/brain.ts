@@ -3,13 +3,13 @@ import type en from '../en/brain';
 
 const brain: Translation<typeof en> = {
   seo: {
-    title: 'Cerveau · Remedy',
-    description: 'Ce que sait le réseau Remedy : fiches médicaments, leçons de pharmaciens et disponibilités en direct.',
+    title: 'Assistant · Remedy',
+    description: 'Posez vos questions sur les médicaments.',
   },
-  title: 'Cerveau',
-  intro: 'Ce que sait le réseau : fiches médicaments, leçons de pharmaciens vérifiés, et ce qui est sur Remedy maintenant. Les réponses viennent uniquement de ces sources, citées.',
+  title: 'Assistant',
+  intro: 'Réponses tirées des notes de pharmaciens et des annonces, avec sources.',
   ask: {
-    label: 'Demander au cerveau',
+    label: 'Demander à l’assistant',
     placeholder: 'Que prendre à la place du Glucophage s’il manque ?',
     submit: 'Demander',
     asking: 'Recherche dans les notes…',
@@ -17,9 +17,9 @@ const brain: Translation<typeof en> = {
     example1: 'Le Panadol est-il la même chose que le Tylenol ?',
     example2: 'Où trouver de la Ventoline ?',
     example3: 'Que prendre à la place du Glucophage s’il manque ?',
-    signIn: 'Connectez-vous pour demander. Les questions sont signées avec votre clé Remedy, jamais votre nom.',
-    failed: 'Le cerveau n’est pas joignable pour l’instant. Réessayez dans un moment.',
-    noDoses: 'Le cerveau ne donne jamais de doses ni de diagnostics.',
+    signIn: 'Connectez-vous pour demander.',
+    failed: 'L’assistant est injoignable. Réessayez.',
+    noDoses: 'Ni doses ni diagnostics.',
   },
   answer: {
     heading: 'Réponse',
@@ -34,8 +34,8 @@ const brain: Translation<typeof en> = {
   },
   lessons: {
     header: 'Leçons de pharmaciens vérifiés',
-    empty: 'Pas encore de leçons. Les pharmaciens vérifiés peuvent ajouter de courtes notes ici, par exemple comment repérer une fausse boîte.',
-    footer: 'Le cerveau n’utilise que les leçons des pharmaciens vérifiés par votre réseau.',
+    empty: 'Pas encore de leçons.',
+    footer: 'Uniquement de pharmaciens vérifiés par votre réseau.',
     write: 'Écrire une leçon',
     titleLabel: 'Titre',
     titlePlaceholder: 'Repérer un faux Panadol',
@@ -49,7 +49,7 @@ const brain: Translation<typeof en> = {
   },
   cards: {
     header: 'Fiches médicaments',
-    footer: 'Les marques d’une même fiche ont le même principe actif. Vérifiez le dosage et la forme, et demandez à un pharmacien.',
+    footer: 'Même fiche, même principe actif. Vérifiez dosage et forme.',
     brands: 'Marques',
     strengths: 'Dosages',
   },

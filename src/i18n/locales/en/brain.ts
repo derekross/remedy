@@ -1,13 +1,13 @@
 /** English source for the "brain" namespace. Keys here define what ar/ and fr/ must translate. */
 const brain = {
   seo: {
-    title: 'Brain · Remedy',
-    description: 'What the Remedy network knows: medicine cards, pharmacist lessons and live availability.',
+    title: 'Assistant · Remedy',
+    description: 'Ask about medicines on Remedy.',
   },
-  title: 'Brain',
-  intro: 'What the network knows: medicine cards, lessons from verified pharmacists, and what’s on Remedy now. Answers come only from these, with sources.',
+  title: 'Assistant',
+  intro: 'Answers from pharmacist notes and live listings, with sources.',
   ask: {
-    label: 'Ask the brain',
+    label: 'Ask the assistant',
     placeholder: 'What can replace Glucophage if it’s out?',
     submit: 'Ask',
     asking: 'Looking through the notes…',
@@ -15,9 +15,9 @@ const brain = {
     example1: 'Is Panadol the same as Tylenol?',
     example2: 'Where can I find Ventolin?',
     example3: 'What can replace Glucophage if it’s out?',
-    signIn: 'Log in to ask. Questions are signed with your Remedy key, never your name.',
-    failed: 'The brain isn’t reachable right now. Try again in a moment.',
-    noDoses: 'The brain never gives doses or diagnoses.',
+    signIn: 'Log in to ask.',
+    failed: 'The assistant isn’t reachable. Try again.',
+    noDoses: 'No doses or diagnoses.',
   },
   answer: {
     heading: 'Answer',
@@ -32,8 +32,8 @@ const brain = {
   },
   lessons: {
     header: 'Lessons from verified pharmacists',
-    empty: 'No lessons yet. Verified pharmacists can add short notes here, like how to spot a fake box.',
-    footer: 'The brain uses lessons only from pharmacists your network has verified.',
+    empty: 'No lessons yet.',
+    footer: 'Only from pharmacists your network verified.',
     write: 'Write a lesson',
     titleLabel: 'Title',
     titlePlaceholder: 'How to spot fake Panadol',
@@ -47,7 +47,7 @@ const brain = {
   },
   cards: {
     header: 'Medicine cards',
-    footer: 'Brands on one card share the same active ingredient. Match the strength and form, and check with a pharmacist.',
+    footer: 'Same card, same active ingredient. Match strength and form.',
     brands: 'Brands',
     strengths: 'Strengths',
   },

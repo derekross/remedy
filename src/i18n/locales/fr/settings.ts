@@ -23,7 +23,7 @@ const settings: Translation<typeof en> = {
   },
   backup: {
     title: 'Sauvegarder votre clé',
-    description: 'Votre clé, c’est votre compte. Téléchargez-la dans un fichier protégé par mot de passe pour récupérer votre compte sur un autre téléphone.',
+    description: 'Votre clé est votre compte. Enregistrez une sauvegarde protégée par mot de passe.',
   },
   verify: {
     title: 'Se faire vérifier',
@@ -33,7 +33,7 @@ const settings: Translation<typeof en> = {
   language: {
     title: 'Langue',
     current: 'Langue actuelle : {language}',
-    description: 'Remedy suit la langue de votre téléphone. Pour la changer, touchez le bouton globe en haut de l’écran.',
+    description: 'Suit votre téléphone. Changez-la avec le bouton globe.',
   },
   restore: {
     title: 'Restaurer une sauvegarde',
@@ -57,7 +57,7 @@ const settings: Translation<typeof en> = {
     description: 'Retire ce compte de ce navigateur. Vous obtiendrez un nouveau compte vide.',
     button: 'Se déconnecter',
     confirmTitle: 'Se déconnecter ?',
-    confirmBody: 'Vous pourrez revenir à ce compte plus tard via Réglages → Restaurer une sauvegarde, avec votre fichier de sauvegarde et son mot de passe.',
+    confirmBody: 'Vous pourrez le restaurer avec votre fichier de sauvegarde et son mot de passe.',
     loseTitle: 'Vous allez perdre ce compte',
     loseBody: 'Ce compte n’a pas de sauvegarde. Si vous vous déconnectez, il disparaît pour de bon, avec la confiance et la vérification qui y sont liées. Téléchargez d’abord une sauvegarde.',
     cancel: 'Annuler',
@@ -65,15 +65,15 @@ const settings: Translation<typeof en> = {
   },
   keyBackup: {
     signerTitle: 'Votre clé est dans votre signataire',
-    signerBody: 'Vous êtes connecté avec une extension de navigateur ou une application de signature : Remedy ne détient jamais votre clé. Vérifiez que cette application a une sauvegarde.',
+    signerBody: 'Votre application de signature détient votre clé. Vérifiez qu’elle a une sauvegarde.',
     backedUpOn: 'Sauvegardé le {date}. Vous pouvez enregistrer une autre copie quand vous voulez.',
     notBackedUpTitle: 'Pas encore sauvegardé',
-    notBackedUpBody: 'Votre compte n’existe que dans ce navigateur. Si vous effacez le navigateur, perdez ce téléphone ou s’il tombe en panne, votre compte disparaît pour de bon.',
+    notBackedUpBody: 'Ce compte n’existe que dans ce navigateur. Sauvegardez-le pour ne pas le perdre.',
     password: 'Choisissez un mot de passe de sauvegarde',
     confirm: 'Retapez-le',
     tooShort: 'Utilisez au moins {min} caractères.',
     mismatch: 'Les mots de passe ne correspondent pas.',
-    hint: 'Le fichier est verrouillé avec ce mot de passe. Personne ne peut le réinitialiser : notez-le et gardez-le à part du fichier.',
+    hint: 'Personne ne peut réinitialiser ce mot de passe. Notez-le.',
     download: 'Télécharger la sauvegarde chiffrée',
     savedTitle: 'Sauvegarde enregistrée',
     savedBody: 'Gardez le fichier et le mot de passe en lieu sûr, séparément.',

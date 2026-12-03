@@ -33,12 +33,12 @@ const trust: Translation<typeof en> = {
     verifier: 'Vérificateur (niveau {hop})',
     member: 'Membre vérifié',
   },
-  loadError: 'Impossible de joindre les relais pour savoir qui est vérifié. Les badges restent masqués tant que rien n’est chargé. Réessayez dans un instant.',
+  loadError: 'Impossible de charger les vérifications. Réessayez.',
   statement: {
     title: 'Comment vous vérifiez',
     descriptionCurrent: 'Les gens voient ce texte en touchant votre nom, pour savoir ce que vaut votre vérification.',
-    descriptionEmpty: 'Expliquez comment vous contrôlez quelqu’un avant de le vérifier. On fait plus facilement confiance quand c’est expliqué.',
-    placeholder: 'Exemple : je ne vérifie que des pharmaciens rencontrés en personne, dont j’ai contrôlé l’inscription auprès de l’ordre des pharmaciens.',
+    descriptionEmpty: 'Expliquez comment vous vérifiez les gens.',
+    placeholder: 'Ex. : je ne vérifie que des pharmaciens rencontrés en personne.',
     publish: 'Publier la déclaration',
     withdraw: 'Retirer la déclaration',
     published: 'Déclaration publiée',
@@ -46,7 +46,7 @@ const trust: Translation<typeof en> = {
   },
   reports: {
     title: 'Signalements ({count})',
-    description: 'Signalements anonymes sur des offres. Ils ne masquent rien à eux seuls : examinez l’offre, puis signalez-la s’il y a un problème.',
+    description: 'Signalements anonymes. Vérifiez l’offre, puis signalez-la si besoin.',
     empty: 'Aucun signalement en attente.',
     reasonCount: '{reason} : {count}',
     flag: 'Signaler l’offre',
@@ -56,7 +56,7 @@ const trust: Translation<typeof en> = {
   },
   pending: {
     title: 'En attente de vérification ({count})',
-    description: 'Ne vérifiez que des personnes que vous avez contrôlées vous-même : en personne, ou leur inscription auprès de l’ordre des pharmaciens.',
+    description: 'Ne vérifiez que des personnes que vous avez contrôlées vous-même.',
     empty: 'Personne n’attend.',
   },
   decided: {
@@ -103,7 +103,7 @@ const trust: Translation<typeof en> = {
   },
   roots: {
     title: 'En qui vous avez confiance',
-    intro: 'La confiance de chacun part de quelques personnes. Elles se portent garantes des vérificateurs, qui vérifient les pharmaciens. C’est vous qui choisissez ces personnes.',
+    intro: 'La confiance part de quelques personnes que vous choisissez.',
     sourceAccountPrivate: 'Votre choix, enregistré en privé dans votre compte (chiffré, vous seul pouvez le lire).',
     sourceAccountPublic: 'Votre choix, enregistré publiquement dans votre compte.',
     sourceDevice: 'Votre choix, sur cet appareil uniquement.',

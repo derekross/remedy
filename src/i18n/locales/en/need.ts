@@ -2,12 +2,12 @@
 const need = {
   seo: {
     title: 'Need a medicine · Remedy',
-    description: 'Ask for a medicine without an account. Only the medicine and a rough area are public.',
+    description: 'Ask for a medicine. No account needed.',
   },
   title: 'I need a medicine',
   medicineLabel: 'Medicine (by active ingredient)',
   medicinePlaceholder: 'Choose a medicine',
-  brandHint: 'Brand names don’t matter: any brand with the same active ingredient is a match.',
+  brandHint: 'Any brand with the same active ingredient matches.',
   strength: 'Strength',
   form: 'Form',
   areaLabel: 'Your area',

@@ -36,7 +36,7 @@ const listing: Translation<typeof en> = {
   report: {
     button: 'Signaler',
     title: 'Signaler cette offre',
-    description: 'Envoyé anonymement avec une clé à usage unique. Les vérificateurs examinent les signalements ; un signalement seul ne masque pas l’offre.',
+    description: 'Anonyme. Les vérificateurs l’examinent.',
     send: 'Envoyer le signalement',
     sent: 'Signalement envoyé',
     sentDescription: 'Un pharmacien ou un vérificateur va l’examiner.',

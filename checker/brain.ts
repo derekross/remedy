@@ -1,5 +1,5 @@
 /**
- * "Ask the brain" on the checker side. The app sends the question and the
+ * The assistant's /ask on the checker side. The app sends the question and the
  * sources it may use; the checker refuses dose and diagnosis questions without
  * calling the model, and only returns answers that cite those sources.
  */
