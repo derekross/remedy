@@ -13,11 +13,11 @@ export const KIND_REPORT = 1984;
 export const REPORT_NAMESPACE = 'medex/report';
 
 export const REPORT_REASONS = {
-  counterfeit: { en: 'Looks fake or counterfeit', ar: 'يبدو مزيفاً' },
-  expired: { en: 'Expired', ar: 'منتهي الصلاحية' },
-  opened: { en: 'Opened or used', ar: 'مفتوح أو مستعمل' },
-  wrong: { en: 'Not the medicine listed', ar: 'ليس الدواء المذكور' },
-  scam: { en: 'Scam, or asked for money', ar: 'احتيال أو طلب مال' },
+  counterfeit: { en: 'Looks fake or counterfeit', ar: 'يبدو مزيفاً', fr: 'Semble faux ou contrefait' },
+  expired: { en: 'Expired', ar: 'منتهي الصلاحية', fr: 'Périmé' },
+  opened: { en: 'Opened or used', ar: 'مفتوح أو مستعمل', fr: 'Ouvert ou utilisé' },
+  wrong: { en: 'Not the medicine listed', ar: 'ليس الدواء المذكور', fr: 'Ce n’est pas le médicament indiqué' },
+  scam: { en: 'Scam, or asked for money', ar: 'احتيال أو طلب مال', fr: 'Arnaque, ou demande d’argent' },
 } as const;
 
 export type ReportReason = keyof typeof REPORT_REASONS;

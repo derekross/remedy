@@ -25,6 +25,7 @@ import { AREAS } from '@/lib/remedy/areas';
 import { CHECKER_PUBKEYS } from '@/lib/remedy/constants';
 import type { Listing } from '@/lib/remedy/listings';
 import { SEED_CARDS } from '@/lib/remedy/medicineCards';
+import { useT } from '@/i18n';
 
 const ALL = '__all__';
 const devMode = CHECKER_PUBKEYS.length === 0;
@@ -47,9 +48,10 @@ function ListSkeleton() {
 
 
 const Index = () => {
+  const { t, pick } = useT();
   useSeoMeta({
-    title: 'Remedy: find medicine in a crisis',
-    description: 'Share full, unused medicine with people who need it. Approved by an AI checker, trusted through pharmacists, and impossible for a platform to delete.',
+    title: t('browse.seo.title'),
+    description: t('browse.seo.description'),
   });
 
   const [ingredient, setIngredient] = useState(ALL);
@@ -86,10 +88,10 @@ const Index = () => {
   const [showFlagged, setShowFlagged] = useState(false);
   const { batchCheck } = useTrustActions();
   const iAmPharmacist = Boolean(user && trust.data?.pharmacists.has(user.pubkey));
-  const nameOf = (pk: string) => trust.data?.claims.find((c) => c.pubkey === pk && c.role === 'pharmacist')?.name ?? 'a pharmacist';
+  const nameOf = (pk: string) => trust.data?.claims.find((c) => c.pubkey === pk && c.role === 'pharmacist')?.name ?? t('browse.aPharmacist');
 
   const trustProps = (o: Offer) => {
-    const t = offerTrust.data?.get(o.event.id);
+    const ot = offerTrust.data?.get(o.event.id);
     const posterBadge: 'pharmacist' | 'member' | undefined = !trustReady
       ? undefined
       : trust.data?.pharmacists.has(o.event.pubkey)
@@ -97,11 +99,11 @@ const Index = () => {
       : trust.data?.members.has(o.event.pubkey)
         ? 'member'
         : undefined;
-    const checkedBy = t?.batchCheckedBy ?? [];
+    const checkedBy = ot?.batchCheckedBy ?? [];
     const canCheck = trustReady && iAmPharmacist && user && o.event.pubkey !== user.pubkey && !checkedBy.includes(user.pubkey);
     return {
       posterBadge,
-      flagged: Boolean(t?.flagged || trust.data?.flagged.has(o.event.pubkey)),
+      flagged: Boolean(ot?.flagged || trust.data?.flagged.has(o.event.pubkey)),
       batchCheckedBy: checkedBy.map(nameOf),
       batchCheckPending: batchCheck.isPending && batchCheck.variables?.offer.id === o.event.id,
       onBatchCheck: canCheck
@@ -109,8 +111,8 @@ const Index = () => {
             batchCheck.mutate(
               { offer: o.event, status: 'valid' },
               {
-                onSuccess: () => toast({ title: 'Marked as batch checked' }),
-                onError: (e) => toast({ title: 'Couldn\u2019t publish', description: e.message, variant: 'destructive' }),
+                onSuccess: () => toast({ title: t('browse.batchChecked') }),
+                onError: (e) => toast({ title: t('browse.publishFailed'), description: e.message, variant: 'destructive' }),
               },
             )
         : undefined,
@@ -142,22 +144,19 @@ const Index = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title="Find medicine nearby" titleAr="دواء قريب منك">
+      <PageHeader title={t('browse.title')}>
         <p className="text-lg text-muted-foreground">
-          Full, unused packages shared by neighbors and pharmacists. Matched by active ingredient, so brand names don't matter.
-        </p>
-        <p className="text-lg text-muted-foreground" lang="ar" dir="rtl">
-          اعثر على الدواء في الأزمات. شارك ما لديك.
+          {t('browse.intro')}
         </p>
         <div className="pt-1 flex flex-wrap gap-2">
           <Button asChild className="flex-1 sm:flex-none">
             <Link to="/need">
-              <Plus className="size-4" aria-hidden /> I need a medicine
+              <Plus className="size-4" aria-hidden /> {t('browse.needCta')}
             </Link>
           </Button>
           <Button asChild variant="outline" className="flex-1 sm:flex-none">
             <Link to="/offer">
-              <Camera className="size-4" aria-hidden /> Share unused medicine
+              <Camera className="size-4" aria-hidden /> {t('browse.shareCta')}
             </Link>
           </Button>
         </div>
@@ -167,14 +166,14 @@ const Index = () => {
         <Alert className="mb-6 border-[1.5px] border-dashed border-ink/50">
           <Info className="size-4" aria-hidden />
           <AlertDescription>
-            Dev mode: the AI checker isn't connected (set <code>VITE_REMEDY_CHECKER_PUBKEYS</code>). Unapproved offers are shown and labelled; with a checker, Remedy hides them.
+            {t('browse.devMode.before')}<code dir="ltr">VITE_REMEDY_CHECKER_PUBKEYS</code>{t('browse.devMode.after')}
           </AlertDescription>
         </Alert>
       )}
 
       {matches.length > 0 && (
         <section className="mb-8 space-y-3" aria-labelledby="matches-heading">
-          <h2 id="matches-heading" className="text-2xl font-bold tracking-[-0.01em]">Matches for your needs</h2>
+          <h2 id="matches-heading" className="text-2xl font-bold tracking-[-0.01em]">{t('browse.matchesHeading')}</h2>
           {matches.map((o) => (
             <ListingCard key={o.coordinate} listing={o} approved={o.approved} isMatch contactHref={contactHref(o)} {...trustProps(o)} />
           ))}
@@ -183,27 +182,27 @@ const Index = () => {
 
       <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Select value={ingredient} onValueChange={setIngredient}>
-          <SelectTrigger className="w-full" aria-label="Filter by medicine">
-            <SelectValue placeholder="All medicines" />
+          <SelectTrigger className="w-full" aria-label={t('browse.filter.medicine')}>
+            <SelectValue placeholder={t('browse.filter.allMedicines')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>All medicines</SelectItem>
+            <SelectItem value={ALL}>{t('browse.filter.allMedicines')}</SelectItem>
             {SEED_CARDS.map((c) => (
               <SelectItem key={c.ingredient} value={c.ingredient}>
-                {c.nameEn} · {c.nameAr}
+                {pick({ en: c.nameEn, ar: c.nameAr, fr: c.nameFr })}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select value={area} onValueChange={setArea}>
-          <SelectTrigger className="w-full" aria-label="Filter by area">
-            <SelectValue placeholder="All areas" />
+          <SelectTrigger className="w-full" aria-label={t('browse.filter.area')}>
+            <SelectValue placeholder={t('browse.filter.allAreas')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL}>All areas</SelectItem>
+            <SelectItem value={ALL}>{t('browse.filter.allAreas')}</SelectItem>
             {AREAS.map((a) => (
               <SelectItem key={a.name} value={a.name}>
-                {a.name}{a.nameAr ? ` · ${a.nameAr}` : ''}
+                {pick({ en: a.name, ar: a.nameAr, fr: a.nameFr })}
               </SelectItem>
             ))}
           </SelectContent>
@@ -212,15 +211,15 @@ const Index = () => {
 
       <Tabs defaultValue="offers">
         <TabsList className="mb-4 w-full sm:w-fit">
-          <TabsTrigger value="offers">Available ({shownOffers.length})</TabsTrigger>
-          <TabsTrigger value="needs">Needed ({shownNeeds.length})</TabsTrigger>
+          <TabsTrigger value="offers">{t('browse.tabs.available', { count: shownOffers.length })}</TabsTrigger>
+          <TabsTrigger value="needs">{t('browse.tabs.needed', { count: shownNeeds.length })}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="offers" className="space-y-3">
           {offers.isLoading ? (
             <ListSkeleton />
           ) : shownOffers.length === 0 ? (
-            <EmptyState>No approved offers match yet. Offers appear here once the AI checker approves a sealed, unused package.</EmptyState>
+            <EmptyState>{t('browse.emptyOffers')}</EmptyState>
           ) : (
             shownOffers.map((o) => (
               <ListingCard
@@ -239,11 +238,10 @@ const Index = () => {
               <div className="hazard-stripe" aria-hidden />
               <div className="flex flex-wrap items-center justify-between gap-3 p-4">
               <p>
-                {flaggedOffers.length === 1 ? '1 offer was' : `${flaggedOffers.length} offers were`} flagged by a trusted pharmacist or verifier
-                {showFlagged ? ' and are shown above with a warning.' : ' and are hidden.'}
+                {t(showFlagged ? 'browse.flagged.shown' : 'browse.flagged.hidden', { count: flaggedOffers.length })}
               </p>
               <Button variant="outline" size="sm" onClick={() => setShowFlagged((v) => !v)}>
-                {showFlagged ? 'Hide flagged' : 'Show anyway'}
+                {showFlagged ? t('browse.flagged.hide') : t('browse.flagged.show')}
               </Button>
               </div>
             </div>
@@ -254,7 +252,7 @@ const Index = () => {
           {needs.isLoading ? (
             <ListSkeleton />
           ) : shownNeeds.length === 0 ? (
-            <EmptyState>No open requests match. Requests are posted without an account, showing only the medicine and a rough area.</EmptyState>
+            <EmptyState>{t('browse.emptyNeeds')}</EmptyState>
           ) : (
             shownNeeds.map((n) => <ListingCard key={n.coordinate} listing={n} contactHref={contactHref(n)} />)
           )}

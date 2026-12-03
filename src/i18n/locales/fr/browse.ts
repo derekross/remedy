@@ -1,6 +1,48 @@
 import type { Translation } from '../../types';
 import type en from '../en/browse';
 
-const browse: Translation<typeof en> = {};
+const browse: Translation<typeof en> = {
+  seo: {
+    title: 'Remedy : trouver des médicaments en temps de crise',
+    description:
+      'Partagez vos médicaments complets et non utilisés avec ceux qui en ont besoin. Approuvés par une IA, garantis par des pharmaciens, et impossibles à supprimer par une plateforme.',
+  },
+  title: 'Trouver un médicament près de chez vous',
+  intro: 'Des boîtes complètes, non utilisées, partagées par des voisins et des pharmaciens. Classées par principe actif : la marque n’a pas d’importance.',
+  needCta: 'J’ai besoin d’un médicament',
+  shareCta: 'Partager un médicament non utilisé',
+  devMode: {
+    before: 'Mode développement : le vérificateur IA n’est pas connecté (définissez ',
+    after: '). Les offres non approuvées sont affichées avec une mention ; avec un vérificateur, Remedy les masque.',
+  },
+  matchesHeading: 'Offres correspondant à vos besoins',
+  filter: {
+    medicine: 'Filtrer par médicament',
+    allMedicines: 'Tous les médicaments',
+    area: 'Filtrer par zone',
+    allAreas: 'Toutes les zones',
+  },
+  tabs: {
+    available: 'Disponibles ({count})',
+    needed: 'Recherchés ({count})',
+  },
+  emptyOffers: 'Aucune offre approuvée pour l’instant. Les offres apparaissent ici dès que l’IA approuve une boîte scellée, non utilisée.',
+  emptyNeeds: 'Aucune demande ouverte ne correspond. Les demandes sont publiées sans compte : seuls le médicament et une zone approximative sont visibles.',
+  flagged: {
+    hidden: {
+      one: '{count} offre a été signalée par un pharmacien ou un vérificateur de confiance et est masquée.',
+      other: '{count} offres ont été signalées par un pharmacien ou un vérificateur de confiance et sont masquées.',
+    },
+    shown: {
+      one: '{count} offre a été signalée par un pharmacien ou un vérificateur de confiance et est affichée ci-dessus avec un avertissement.',
+      other: '{count} offres ont été signalées par un pharmacien ou un vérificateur de confiance et sont affichées ci-dessus avec un avertissement.',
+    },
+    hide: 'Masquer les offres signalées',
+    show: 'Afficher quand même',
+  },
+  aPharmacist: 'un pharmacien',
+  batchChecked: 'Marqué comme lot vérifié',
+  publishFailed: 'Publication impossible',
+};
 
 export default browse;
