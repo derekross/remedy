@@ -81,7 +81,8 @@ export interface Claim {
   name: string;
   area?: string;
   pharmacy?: string;
-  license?: string;
+  /** Old claims published it publicly; new claims send it privately. */
+  publicLicense?: string;
 }
 
 export function parseClaim(e: NostrEvent): Claim | undefined {
@@ -98,7 +99,7 @@ export function parseClaim(e: NostrEvent): Claim | undefined {
     name,
     area: tag(e, 'location'),
     pharmacy: tag(e, 'pharmacy'),
-    license: tag(e, 'license'),
+    publicLicense: tag(e, 'license'),
   };
 }
 
