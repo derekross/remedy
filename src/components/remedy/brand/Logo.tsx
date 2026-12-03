@@ -1,28 +1,26 @@
 import { cn } from '@/lib/utils';
 
-/** The Remedy mark: a folded medicine carton with a blush tamper seal. */
+/**
+ * The Remedy mark: a white pharmacy cross on an emerald app-icon tile.
+ * Same drawing as public/icon.svg.
+ */
 export function CartonMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={cn('size-8 shrink-0', className)} aria-hidden="true">
-      <path d="M5 10l11-5 11 5v13l-11 5-11-5z" className="fill-card stroke-ink" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M16 15l11-5v13l-11 5z" className="fill-band" />
-      <path d="M5 10l11 5 11-5M16 15v13" fill="none" className="stroke-ink" strokeWidth="1.5" strokeLinejoin="round" />
-      <circle cx="10.5" cy="19.5" r="3.6" className="fill-blush stroke-ink" strokeWidth="1.2" />
+      <rect width="32" height="32" rx="7.5" className="fill-primary" />
+      <path
+        d="M13.25 7.5h5.5a1 1 0 0 1 1 1v4.75h4.75a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-4.75v4.75a1 1 0 0 1-1 1h-5.5a1 1 0 0 1-1-1v-4.75H7.5a1 1 0 0 1-1-1v-5.5a1 1 0 0 1 1-1h4.75V8.5a1 1 0 0 1 1-1z"
+        className="fill-primary-foreground"
+      />
     </svg>
   );
 }
 
-/** Mark + wordmark. Inherits text colour. `tile` sets the mark on a white card for coloured grounds. */
-export function Logo({ className, tile }: { className?: string; tile?: boolean }) {
+/** Mark + wordmark. Inherits text colour. `tile` is accepted for compatibility; the mark is always a tile now. */
+export function Logo({ className }: { className?: string; tile?: boolean }) {
   return (
-    <span className={cn('inline-flex items-center gap-2 text-xl font-bold tracking-tight', className)}>
-      {tile ? (
-        <span className="flex size-9 items-center justify-center rounded-md bg-card">
-          <CartonMark className="size-7" />
-        </span>
-      ) : (
-        <CartonMark className="size-8" />
-      )}
+    <span className={cn('inline-flex items-center gap-2 type-headline', className)}>
+      <CartonMark className="size-7" />
       Remedy
     </span>
   );

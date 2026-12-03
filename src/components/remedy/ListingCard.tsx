@@ -59,24 +59,20 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
   return (
     <Card
       className={cn(
-        'gap-0 overflow-hidden py-0 border-ink',
-        flagged ? 'border-2 border-flag' : isMatch && 'border-band ring-2 ring-band',
+        'gap-0 overflow-hidden py-0',
+        flagged ? 'ring-2 ring-inset ring-flag' : isMatch && 'ring-2 ring-inset ring-primary',
       )}
     >
-      {flagged ? (
-        <div className="hazard-stripe" aria-hidden />
-      ) : (
-        isMatch && <p className="bg-blush px-4 py-1.5 text-[13px] font-semibold text-blush-foreground">{t('listing.match')}</p>
-      )}
+      {!flagged && isMatch && <p className="bg-tint-soft px-4 py-1.5 type-footnote font-semibold text-tint">{t('listing.match')}</p>}
       <CardContent className="p-4 space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <h3 className="text-xl font-bold leading-tight tracking-[-0.01em]">
-            {name} {listing.strength && <span className="font-light">{listing.strength}</span>}
+          <h3 className="type-title-3">
+            {name} {listing.strength && <span className="font-normal text-muted-foreground">{listing.strength}</span>}
           </h3>
         </div>
 
         {(flagged || batchChecked || posterBadge || listing.type === 'offer') && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {flagged && (
               <SealBadge variant="flag" icon={<HazardIcon />}>
                 {t('listing.badge.flagged')}
@@ -105,7 +101,7 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
           </div>
         )}
 
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 type-subhead text-muted-foreground">
           {listing.form && <span className="capitalize">{formLabel(listing.form, t)}</span>}
           {listing.area && (
             <span className="inline-flex items-center gap-1">
@@ -121,16 +117,16 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
         </div>
 
         {batchChecked && batchCheckedBy && (
-          <p className="text-sm font-medium text-band-ink">{t('listing.checkedBy', { names: batchCheckedBy.join(t('listing.listSeparator')) })}</p>
+          <p className="type-subhead font-medium text-tint">{t('listing.checkedBy', { names: batchCheckedBy.join(t('listing.listSeparator')) })}</p>
         )}
         {flagged && (
-          <p className="text-sm font-semibold text-flag-ink">{t('listing.flaggedWarning')}</p>
+          <p className="type-subhead font-semibold text-flag-ink">{t('listing.flaggedWarning')}</p>
         )}
 
         {(onBatchCheck || contactHref || extraActions) && (
           <div className="flex flex-wrap items-center gap-2">
             {contactHref && (
-              <Button asChild variant={isMatch ? 'default' : 'outline'} className="flex-1 basis-full sm:basis-auto sm:flex-none">
+              <Button asChild variant={isMatch ? 'default' : 'secondary'} className="flex-1 basis-full sm:basis-auto sm:flex-none">
                 <Link to={contactHref}>
                   <MessageCircle className="size-4" aria-hidden />
                   {listing.type === 'offer' ? t('listing.askForThis') : t('listing.canHelp')}
@@ -138,7 +134,7 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
               </Button>
             )}
             {onBatchCheck && (
-              <Button variant="outline" onClick={onBatchCheck} disabled={batchCheckPending}>
+              <Button variant="secondary" onClick={onBatchCheck} disabled={batchCheckPending}>
                 {batchCheckPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <SealIcon className="size-4" />}
                 {t('listing.batchCheckButton')}
               </Button>
