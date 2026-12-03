@@ -14,6 +14,7 @@
  * Run:  node checker/server.ts   (reads checker/.env if present)
  * Env:  see checker/.env.example
  */
+import { jsonObjectIn, tamperSigns } from './reply.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -52,6 +53,16 @@ const RATE_LIMIT = Number(process.env.CHECKER_RATE_LIMIT ?? 10);
 const RATE_WINDOW_MS = Number(process.env.CHECKER_RATE_WINDOW_MIN ?? 10) * 60 * 1000;
 const DAILY_LIMIT = Number(process.env.CHECKER_DAILY_LIMIT ?? 500);
 const MAX_TOKENS = Number(process.env.CHECKER_MAX_TOKENS ?? 600);
+/**
+ * Reasoning ("thinking") models such as GLM can spend the whole token budget
+ * thinking and return an empty answer. CHECKER_AI_THINKING=disabled sends
+ * `thinking: {type: "disabled"}` (z.ai's switch); leave unset for providers
+ * that don't know the field.
+ */
+const THINKING = process.env.CHECKER_AI_THINKING?.trim();
+const thinkingField = THINKING ? { thinking: { type: THINKING } } : {};
+
+type Completion = { choices?: { finish_reason?: string; message?: { content?: string } }[]; usage?: { completion_tokens?: number } };
 const AUTH_MAX_AGE_S = 60;
 const PENDING_TTL_MS = 15 * 60 * 1000;
 
@@ -109,40 +120,50 @@ Return ONLY a JSON object with these keys:
 - "expiry": expiry date as "YYYY-MM", or null if not visible
 - "batch": batch/lot number, or null
 - "controlled": true if this is a controlled or high-risk medicine (opioids, benzodiazepines, stimulants, etc.)
-- "sealed": true only if the package looks factory-sealed and never opened
+- "sealed": true if the package has not been opened since it left the factory. Many boxes have no seal sticker or tamper band: a closing flap that is still glued shut and intact counts as sealed. A missing sticker is not a reason to say false.
 - "unused": true only if nothing appears to have been removed
-- "opening_signs": list any signs of opening: torn or lifted flap, broken seal sticker, cut tape, opened or empty blister, loose pills, damaged packaging. Empty list if none.
+- "opening_signs": evidence the package was OPENED or TAMPERED WITH, only: a torn, lifted, cut or re-glued flap; a broken, cut or peeled seal sticker or tamper band; cut or re-applied tape; opened, pushed-through or empty blister pockets; loose pills; a punctured or missing bottle seal. Empty list if none.
+- "wear": cosmetic wear that does NOT mean the package was opened, listed separately: creases, wrinkles, scuffs, dents, crushed or worn corners and edges, faded or scratched print, pharmacy price or barcode stickers, pen marks. Empty list if none.
 - "confidence": 0 to 1, how sure you are about all of the above
 
-Be strict: if you are not sure a package is sealed, set "sealed" to false. Never guess an expiry date.`;
+Boxes that were carried around, stored at home or sat on a pharmacy shelf are often creased or scuffed. That is normal and must NOT go in "opening_signs" and must NOT make "sealed" false.
+Be strict about real opening: if the closing flap or seal itself looks opened, set "sealed" to false. Never guess an expiry date.`;
 
 async function askVisionModel(photos: string[]): Promise<VisionResult> {
-  const res = await fetch(`${AI_BASE_URL}/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(AI_KEY ? { authorization: `Bearer ${AI_KEY}` } : {}) },
-    body: JSON.stringify({
-      model: AI_MODEL,
-      temperature: 0,
-      max_tokens: MAX_TOKENS,
-      response_format: { type: 'json_object' },
-      messages: [
-        {
-          role: 'user',
-          content: [{ type: 'text', text: PROMPT }, ...photos.map((url) => ({ type: 'image_url', image_url: { url } }))],
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(120_000),
-  });
-  if (!res.ok) {
-    // Upstream detail is logged here only; clients get a generic error.
-    console.error(`[ai] provider returned ${res.status}: ${(await res.text()).slice(0, 200).replace(/\s+/g, ' ')}`);
-    throw new Error('Vision model error');
+  let raw: Partial<VisionResult> | undefined;
+  for (let attempt = 1; attempt <= 2 && !raw; attempt++) {
+    const res = await fetch(`${AI_BASE_URL}/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(AI_KEY ? { authorization: `Bearer ${AI_KEY}` } : {}) },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        temperature: 0,
+        max_tokens: MAX_TOKENS,
+        response_format: { type: 'json_object' },
+        ...thinkingField,
+        messages: [
+          {
+            role: 'user',
+            content: [{ type: 'text', text: PROMPT }, ...photos.map((url) => ({ type: 'image_url', image_url: { url } }))],
+          },
+        ],
+      }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (!res.ok) {
+      // Upstream detail is logged here only; clients get a generic error.
+      console.error(`[ai] provider returned ${res.status}: ${(await res.text()).slice(0, 200).replace(/\s+/g, ' ')}`);
+      throw new HttpError(502, 'The AI checker is unavailable. Try again in a moment.');
+    }
+    const data = (await res.json()) as Completion;
+    const choice = data.choices?.[0];
+    const text = choice?.message?.content ?? '';
+    raw = jsonObjectIn(text) as Partial<VisionResult> | undefined;
+    if (!raw) {
+      console.error(`[ai] unusable vision reply (attempt ${attempt}): finish=${choice?.finish_reason ?? '?'} tokens=${data.usage?.completion_tokens ?? '?'} length=${text.length}`);
+    }
   }
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  const text = data.choices?.[0]?.message?.content ?? '';
-  const json = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-  const raw = JSON.parse(json) as Partial<VisionResult>;
+  if (!raw) throw new HttpError(502, 'The AI could not read the photos. Try again, or retake them closer and in good light.');
   return {
     readable: raw.readable === true,
     brand: raw.brand ?? null,
@@ -154,7 +175,8 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
     controlled: raw.controlled === true,
     sealed: raw.sealed === true,
     unused: raw.unused === true,
-    opening_signs: Array.isArray(raw.opening_signs) ? raw.opening_signs.map(String) : [],
+    // Backstop: drop signs that only describe cosmetic wear (creases, scuffs), keep anything about opening.
+    opening_signs: tamperSigns(Array.isArray(raw.opening_signs) ? raw.opening_signs.map(String) : []),
     confidence: typeof raw.confidence === 'number' ? raw.confidence : 0,
   };
 }
@@ -166,7 +188,8 @@ async function askTextModel(system: string, user: string): Promise<string> {
     body: JSON.stringify({
       model: TEXT_MODEL,
       temperature: 0.1,
-      max_tokens: Math.min(MAX_TOKENS, 500),
+      max_tokens: Math.min(MAX_TOKENS, 800),
+      ...thinkingField,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     }),
     signal: AbortSignal.timeout(60_000),
@@ -175,8 +198,10 @@ async function askTextModel(system: string, user: string): Promise<string> {
     console.error(`[ai] provider returned ${res.status}: ${(await res.text()).slice(0, 200).replace(/\s+/g, ' ')}`);
     throw new Error('Text model error');
   }
-  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
-  return data.choices?.[0]?.message?.content ?? '';
+  const data = (await res.json()) as Completion;
+  const choice = data.choices?.[0];
+  if (!choice?.message?.content) console.error(`[ai] empty text reply: finish=${choice?.finish_reason ?? '?'} tokens=${data.usage?.completion_tokens ?? '?'}`);
+  return choice?.message?.content ?? '';
 }
 
 // ---------- approval rule (the rule lives here, not in the model) ----------
