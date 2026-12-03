@@ -9,6 +9,7 @@ import { LoginArea } from '@/components/auth/LoginArea';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { CheckResultPanel } from '@/components/remedy/brand/CheckResultPanel';
 import { EmptyState } from '@/components/remedy/brand/EmptyState';
+import { WebcamCapture } from '@/components/remedy/WebcamCapture';
 import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -24,6 +25,7 @@ import { KIND_LISTING } from '@/lib/remedy/constants';
 import { offerTags } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
 import { preparePhoto, type PreparedPhoto } from '@/lib/remedy/photos';
+import { canUseWebcam } from '@/lib/remedy/webcam';
 import { cn } from '@/lib/utils';
 
 type Slot = 'front' | 'seal';
@@ -47,44 +49,67 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
   const { t } = useT();
   const inputId = `photo-${slot.id}`;
   const label = t(slot.label);
+  const [webcamOpen, setWebcamOpen] = useState(false);
+  // Laptops: the tile opens the live camera (desktop browsers ignore `capture`
+  // and would open a file picker). Phones: the tile opens the native camera.
+  const [webcam] = useState(canUseWebcam);
+
+  const tileClass = cn(
+    'relative flex w-full aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-md text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
+    photo ? 'border-2 border-band' : 'border-[1.5px] border-dashed border-ink bg-muted hover:bg-accent',
+  );
+  const tile = photo ? (
+    <>
+      <img src={photo.dataUrl} alt={label} className="absolute inset-0 size-full object-cover" />
+      <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-band px-3 py-1.5 text-sm font-semibold text-band-foreground">
+        {label}
+        <CheckCircle2 className="size-4" aria-hidden />
+      </span>
+    </>
+  ) : (
+    <>
+      <span className="flex size-14 items-center justify-center rounded-md bg-band text-band-foreground">
+        <Camera className="size-7" aria-hidden />
+      </span>
+      <span className="font-semibold">{label}</span>
+      <span className="px-4 text-sm text-muted-foreground">{t(slot.hint)}</span>
+    </>
+  );
+  const input = (
+    <input
+      id={inputId}
+      type="file"
+      accept="image/*"
+      capture="environment"
+      className="sr-only"
+      onChange={(e) => {
+        const f = e.target.files?.[0];
+        if (f) onPick(f);
+        e.target.value = '';
+      }}
+    />
+  );
+
+  if (!webcam) {
+    return (
+      <label htmlFor={inputId} className={tileClass}>
+        {tile}
+        {input}
+      </label>
+    );
+  }
+
   return (
-    <label
-      htmlFor={inputId}
-      className={cn(
-        'relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-md text-center focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
-        photo ? 'border-2 border-band' : 'border-[1.5px] border-dashed border-ink bg-muted hover:bg-accent',
-      )}
-    >
-      {photo ? (
-        <>
-          <img src={photo.dataUrl} alt={label} className="absolute inset-0 size-full object-cover" />
-          <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-band px-3 py-1.5 text-sm font-semibold text-band-foreground">
-            {label}
-            <CheckCircle2 className="size-4" aria-hidden />
-          </span>
-        </>
-      ) : (
-        <>
-          <span className="flex size-14 items-center justify-center rounded-md bg-band text-band-foreground">
-            <Camera className="size-7" aria-hidden />
-          </span>
-          <span className="font-semibold">{label}</span>
-          <span className="px-4 text-sm text-muted-foreground">{t(slot.hint)}</span>
-        </>
-      )}
-      <input
-        id={inputId}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) onPick(f);
-          e.target.value = '';
-        }}
-      />
-    </label>
+    <div className="space-y-1.5">
+      <button type="button" className={tileClass} onClick={() => setWebcamOpen(true)}>
+        {tile}
+      </button>
+      <label htmlFor={inputId} className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md py-1 text-sm font-medium text-tint hover:underline focus-within:ring-2 focus-within:ring-ring">
+        {t('offer.camera.chooseFile')}
+        {input}
+      </label>
+      <WebcamCapture open={webcamOpen} onOpenChange={setWebcamOpen} title={label} onCapture={onPick} />
+    </div>
   );
 }
 

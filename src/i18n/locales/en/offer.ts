@@ -53,6 +53,15 @@ const offer = {
     pen: 'pen',
     vial: 'vial',
   },
+  camera: {
+    use: 'Use camera',
+    chooseFile: 'Choose a file instead',
+    help: 'Hold the box close, in good light, so the text is sharp.',
+    take: 'Take photo',
+    switch: 'Switch camera',
+    denied: 'Camera access was blocked. Allow the camera in your browser’s address bar, or choose a photo instead.',
+    unavailable: 'No camera found. Choose a photo instead.',
+  },
 };
 
 export default offer;
