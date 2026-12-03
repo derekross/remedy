@@ -1,4 +1,46 @@
-/** English source for the "browse" namespace. Keys here define what ar/ and fr/ must translate. */
-const browse = {};
+/** English source for the "browse" namespace (the Browse page). Keys here define what ar/ and fr/ must translate. */
+const browse = {
+  seo: {
+    title: 'Remedy: find medicine in a crisis',
+    description:
+      'Share full, unused medicine with people who need it. Approved by an AI checker, trusted through pharmacists, and impossible for a platform to delete.',
+  },
+  title: 'Find medicine nearby',
+  intro: 'Full, unused packages shared by neighbors and pharmacists. Matched by active ingredient, so brand names don’t matter.',
+  needCta: 'I need a medicine',
+  shareCta: 'Share unused medicine',
+  devMode: {
+    before: 'Dev mode: the AI checker isn’t connected (set ',
+    after: '). Unapproved offers are shown and labelled; with a checker, Remedy hides them.',
+  },
+  matchesHeading: 'Matches for your needs',
+  filter: {
+    medicine: 'Filter by medicine',
+    allMedicines: 'All medicines',
+    area: 'Filter by area',
+    allAreas: 'All areas',
+  },
+  tabs: {
+    available: 'Available ({count})',
+    needed: 'Needed ({count})',
+  },
+  emptyOffers: 'No approved offers match yet. Offers appear here once the AI checker approves a sealed, unused package.',
+  emptyNeeds: 'No open requests match. Requests are posted without an account, showing only the medicine and a rough area.',
+  flagged: {
+    hidden: {
+      one: '1 offer was flagged by a trusted pharmacist or verifier and is hidden.',
+      other: '{count} offers were flagged by a trusted pharmacist or verifier and are hidden.',
+    },
+    shown: {
+      one: '1 offer was flagged by a trusted pharmacist or verifier and is shown above with a warning.',
+      other: '{count} offers were flagged by a trusted pharmacist or verifier and are shown above with a warning.',
+    },
+    hide: 'Hide flagged',
+    show: 'Show anyway',
+  },
+  aPharmacist: 'a pharmacist',
+  batchChecked: 'Marked as batch checked',
+  publishFailed: 'Couldn’t publish',
+};
 
 export default browse;

@@ -9,6 +9,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useReportOffer } from '@/hooks/useReports';
 import { useToast } from '@/hooks/useToast';
 import { REPORT_REASONS, type ReportReason } from '@/lib/remedy/reports';
+import { useT } from '@/i18n';
 
 /** "Report" on an offer: anonymous, reviewed by verifiers, never hides anything on its own. */
 export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'pubkey'> }) {
@@ -16,6 +17,7 @@ export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'p
   const [reason, setReason] = useState<ReportReason | undefined>(undefined);
   const report = useReportOffer();
   const { toast } = useToast();
+  const { t, pick } = useT();
 
   const submit = () => {
     if (!reason) return;
@@ -25,9 +27,9 @@ export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'p
         onSuccess: () => {
           setOpen(false);
           setReason(undefined);
-          toast({ title: 'Report sent', description: 'A pharmacist or verifier will review it.' });
+          toast({ title: t('listing.report.sent'), description: t('listing.report.sentDescription') });
         },
-        onError: () => toast({ title: 'Couldn’t reach the relays', description: 'Try again in a moment.', variant: 'destructive' }),
+        onError: () => toast({ title: t('listing.report.failed'), description: t('listing.report.failedDescription'), variant: 'destructive' }),
       },
     );
   };
@@ -37,14 +39,14 @@ export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'p
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm" className="text-muted-foreground">
           <Flag className="size-4" aria-hidden />
-          Report
+          {t('listing.report.button')}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Report this offer · إبلاغ</DialogTitle>
+          <DialogTitle>{t('listing.report.title')}</DialogTitle>
           <DialogDescription>
-            Sent anonymously from a one-time key. Verifiers review reports; a report alone doesn't hide the offer.
+            {t('listing.report.description')}
           </DialogDescription>
         </DialogHeader>
         <RadioGroup value={reason ?? ''} onValueChange={(v) => setReason(v as ReportReason)} className="gap-3">
@@ -52,7 +54,7 @@ export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'p
             <div key={r} className="flex items-center gap-3">
               <RadioGroupItem value={r} id={`report-${offer.id}-${r}`} />
               <Label htmlFor={`report-${offer.id}-${r}`} className="font-normal">
-                {REPORT_REASONS[r].en} <span lang="ar" dir="rtl" className="text-muted-foreground">· {REPORT_REASONS[r].ar}</span>
+                {pick<string>(REPORT_REASONS[r])}
               </Label>
             </div>
           ))}
@@ -60,7 +62,7 @@ export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'p
         <DialogFooter>
           <Button onClick={submit} disabled={!reason || report.isPending}>
             {report.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
-            Send report
+            {t('listing.report.send')}
           </Button>
         </DialogFooter>
       </DialogContent>

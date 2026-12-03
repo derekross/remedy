@@ -8,21 +8,23 @@ import { GEOHASH_PRECISION } from './constants';
 export interface Area {
   name: string;
   nameAr?: string;
+  /** French name, only where it differs from `name`. */
+  nameFr?: string;
   country: string;
   lat: number;
   lon: number;
 }
 
 export const AREAS: Area[] = [
-  { name: 'Beirut', nameAr: 'بيروت', country: 'LB', lat: 33.8938, lon: 35.5018 },
+  { name: 'Beirut', nameAr: 'بيروت', nameFr: 'Beyrouth', country: 'LB', lat: 33.8938, lon: 35.5018 },
   { name: 'Tripoli', nameAr: 'طرابلس', country: 'LB', lat: 34.4367, lon: 35.8497 },
-  { name: 'Sidon', nameAr: 'صيدا', country: 'LB', lat: 33.5631, lon: 35.3689 },
-  { name: 'Tyre', nameAr: 'صور', country: 'LB', lat: 33.2705, lon: 35.2038 },
-  { name: 'Zahle', nameAr: 'زحلة', country: 'LB', lat: 33.8463, lon: 35.902 },
+  { name: 'Sidon', nameAr: 'صيدا', nameFr: 'Saïda', country: 'LB', lat: 33.5631, lon: 35.3689 },
+  { name: 'Tyre', nameAr: 'صور', nameFr: 'Tyr', country: 'LB', lat: 33.2705, lon: 35.2038 },
+  { name: 'Zahle', nameAr: 'زحلة', nameFr: 'Zahlé', country: 'LB', lat: 33.8463, lon: 35.902 },
   { name: 'Jounieh', nameAr: 'جونية', country: 'LB', lat: 33.9808, lon: 35.6178 },
   { name: 'Byblos', nameAr: 'جبيل', country: 'LB', lat: 34.1236, lon: 35.6511 },
   { name: 'Baalbek', nameAr: 'بعلبك', country: 'LB', lat: 34.0047, lon: 36.2110 },
-  { name: 'Nabatieh', nameAr: 'النبطية', country: 'LB', lat: 33.3772, lon: 35.4836 },
+  { name: 'Nabatieh', nameAr: 'النبطية', nameFr: 'Nabatiyé', country: 'LB', lat: 33.3772, lon: 35.4836 },
   { name: 'San Francisco', country: 'US', lat: 37.7749, lon: -122.4194 },
 ];
 
