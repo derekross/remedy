@@ -1,51 +1,69 @@
-import { NIP98Client, type NostrEvent, type NostrSigner } from '@nostrify/nostrify';
+import type { NostrEvent, NostrSigner } from '@nostrify/nostrify';
+import { z } from 'zod';
+import { CheckRequestSchema, CheckResultSchema, type CheckRequest } from './assessment';
+import { verifiedPhotoAttestation } from './approval';
+import { LIMITS, type AskRequest, type BrainAnswer } from './brain';
+import { CHECKER_PUBKEYS, CHECKER_URL } from './constants';
+import { sha256 } from './photos';
 
-import type { AskRequest, BrainAnswer } from './brain';
-import { CHECKER_URL } from './constants';
+export type { CheckResult } from './assessment';
 
-export interface ApprovedListing {
-  ingredient: string;
-  nameEn: string;
-  nameAr: string;
-  strength: string;
-  form: string;
-  expiry: string;
-  brand: string | null;
+const CHECKER_BASE_URL = CHECKER_URL.replace(/\/$/, '');
+const BrainAnswerSchema: z.ZodType<BrainAnswer> = z.object({
+  answer: z.string().min(1).max(2000),
+  citations: z.array(z.string().regex(/^(card|lesson|stock):[^\]\s]{1,75}$/).max(LIMITS.sourceId)).max(LIMITS.sources),
+  status: z.enum(['answered', 'refused', 'not_found']),
+}).strict();
+
+export function isCheckExpired(expiresAt: number, now = Date.now()): boolean {
+  return expiresAt <= now;
 }
 
-export type CheckResult =
-  | { approved: true; checkId: string; listing: ApprovedListing; summary: string; checker: string }
-  | { approved: false; reason: string };
-
-/**
- * POST to the checker, signed with NIP-98 by the user's own key. The app holds
- * no AI keys: the checker owns them and only answers signed, rate-limited requests.
- */
-async function post<T>(signer: NostrSigner, path: string, body: unknown): Promise<T> {
-  const client = new NIP98Client({ signer });
-  const res = await client.fetch(`${CHECKER_URL.replace(/\/$/, '')}${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(150_000),
+async function post(path: string, body: string, signal?: AbortSignal, authorization?: string): Promise<unknown> {
+  const res = await fetch(`${CHECKER_BASE_URL}${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json', ...(authorization ? { authorization } : {}) }, body,
+    signal: AbortSignal.any([AbortSignal.timeout(240_000), ...(signal ? [signal] : [])]),
   });
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? `Checker error ${res.status}`);
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const error = z.object({ error: z.string().max(500) }).safeParse(data);
+    throw new Error(error.success ? error.data.error : `Checker error ${res.status}`);
+  }
   return data;
 }
 
-/** Send the front and seal photos to the AI checker. */
-export function checkPackage(signer: NostrSigner, photos: [string, string]): Promise<CheckResult> {
-  return post<CheckResult>(signer, '/check', { photos });
+/** NIP-98 binds the authenticated donor to the exact bytes assessed, without exposing their private key. */
+async function authorizationFor(signer: NostrSigner, path: string, body: string): Promise<string> {
+  const auth = await signer.signEvent({ kind: 27235, content: '', created_at: Math.floor(Date.now() / 1000), tags: [
+    ['u', `${CHECKER_BASE_URL}${path}`], ['method', 'POST'], ['payload', await sha256(new TextEncoder().encode(body).buffer)],
+    // A fresh nonce permits immediate exact-event retries without replaying a prior authorization.
+    ['nonce', crypto.randomUUID()],
+  ] });
+  return `Nostr ${btoa(JSON.stringify(auth))}`;
 }
 
-/** Ask the brain. The checker refuses dose/diagnosis questions and only returns cited answers. */
-export function askBrain(signer: NostrSigner, request: AskRequest): Promise<BrainAnswer> {
-  return post<BrainAnswer>(signer, '/ask', request);
+export async function checkPackage(signer: NostrSigner, request: CheckRequest, signal: AbortSignal) {
+  const body = JSON.stringify(CheckRequestSchema.parse(request));
+  const result = CheckResultSchema.parse(await post('/check', body, signal, await authorizationFor(signer, '/check', body)));
+  if (result.approved && (result.assessment.status !== 'visually_eligible' || !CHECKER_PUBKEYS.includes(result.checker))) {
+    throw new Error('The assessment was not signed by a configured trusted checker. Contact the app operator.');
+  }
+  return result;
 }
 
-/** Ask the checker to sign its approval of the exact listing event. */
-export async function requestApproval(signer: NostrSigner, checkId: string, event: NostrEvent): Promise<NostrEvent> {
-  const { attestation } = await post<{ attestation: NostrEvent }>(signer, '/attest', { checkId, event });
-  return attestation;
+/** Ask /assistant through its internal /ask endpoint, authenticating the exact serialized body. */
+export async function askBrain(signer: NostrSigner, request: AskRequest): Promise<BrainAnswer> {
+  const body = JSON.stringify(request);
+  const response = await post('/ask', body, undefined, await authorizationFor(signer, '/ask', body));
+  return BrainAnswerSchema.parse(response);
+}
+
+export async function requestApproval(signer: NostrSigner, checkId: string, event: NostrEvent, checker: string): Promise<NostrEvent> {
+  const body = JSON.stringify({ checkId, event });
+  const response = z.object({ attestation: z.unknown() }).strict().parse(await post('/attest', body, undefined, await authorizationFor(signer, '/attest', body)));
+  const verified = verifiedPhotoAttestation(response.attestation, CHECKER_PUBKEYS);
+  if (!verified || !verified.valid || verified.event.pubkey !== checker || verified.eventId !== event.id || verified.owner !== event.pubkey) {
+    throw new Error('The checker returned an invalid or unrelated attestation. Nothing was published.');
+  }
+  return verified.event;
 }

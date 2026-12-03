@@ -4,17 +4,13 @@ import type en from '../en/browse';
 const browse: Translation<typeof en> = {
   seo: {
     title: 'Remedy : trouver des médicaments en temps de crise',
-    description:
-      'Partagez des médicaments scellés inutilisés avec ceux qui en ont besoin.',
+    description: 'Trouvez des offres de médicaments examinées sur photos. Une inspection par un pharmacien est requise avant transfert.',
   },
   title: 'Trouver un médicament près de chez vous',
-  intro: 'Des boîtes complètes, non utilisées, partagées par des voisins et des pharmaciens. Classées par principe actif : la marque n’a pas d’importance.',
+  intro: 'Des offres candidates examinées sur photos, partagées par des voisins et pharmaciens. Classées par principe actif, avec inspection physique obligatoire.',
   needCta: 'J’ai besoin d’un médicament',
-  shareCta: 'Partager un médicament non utilisé',
-  devMode: {
-    before: 'Mode développement : le vérificateur IA n’est pas connecté (définissez ',
-    after: '). Les offres non approuvées sont affichées avec une mention ; avec un vérificateur, Remedy les masque.',
-  },
+  shareCta: 'Partager un médicament',
+  checkerUnavailable: 'Aucun vérificateur photo de confiance n’est connecté. Les offres de médicaments restent masquées jusqu’à ce que l’examen soit disponible.',
   matchesHeading: 'Offres correspondant à vos besoins',
   filter: {
     medicine: 'Filtrer par médicament',
@@ -26,7 +22,7 @@ const browse: Translation<typeof en> = {
     available: 'Disponibles ({count})',
     needed: 'Recherchés ({count})',
   },
-  emptyOffers: 'Aucune offre pour l’instant.',
+  emptyOffers: 'Aucune offre examinée sur photos ne correspond. Les offres publiées nécessitent toujours une inspection par un pharmacien avant transfert.',
   emptyNeeds: 'Aucune demande pour l’instant.',
   flagged: {
     hidden: {
@@ -56,15 +52,15 @@ const browse: Translation<typeof en> = {
     eyebrow: 'Quand les rayons sont vides',
     title1: 'Trouvez le médicament.',
     title2: 'Pas seulement la marque.',
-    intro: 'Des voisins partagent des médicaments scellés et inutilisés.',
-    share: { kicker: 'Partager', title: 'J’ai un médicament inutilisé', text: 'Photographiez une boîte scellée. L’IA la vérifie.' },
-    browse: { kicker: 'Parcourir', title: 'Voir ce qui est disponible', text: 'Médicaments scellés près de vous.' },
+    intro: 'Des voisins partagent des offres de médicaments examinées sur photos.',
+    share: { kicker: 'Partager', title: 'J’ai un médicament inutilisé', text: 'Quatre photos. L’IA examine les preuves visibles.' },
+    browse: { kicker: 'Parcourir', title: 'Voir ce qui est disponible', text: 'Offres examinées sur photos près de vous.' },
     need: { kicker: 'Besoin', title: 'J’ai besoin d’un médicament', text: 'Toute marque au même principe actif.' },
     principles: 'Pas d’ordonnances · Pas de vente · Zones approximatives',
   },
   board: {
     title: 'Annonces',
-    intro: 'Boîtes scellées, vérifiées par l’IA.',
+    intro: 'Offres candidates examinées sur photos. L’inspection par un pharmacien reste requise.',
     all: 'Tout',
   },
 };

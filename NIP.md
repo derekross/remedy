@@ -15,28 +15,57 @@ Offers (`["t", "medex-have"]`) and needs (`["t", "medex-need"]`) share one shape
 | `L` / `l` | `["L","medex/ingredient"]`, `["l","paracetamol","medex/ingredient"]` | NIP-32 label: active ingredient (lowercase INN), relay-filterable with `#l` |
 | `strength` | `500 mg` | |
 | `form` | `tablet` | |
-| `expiry` | `2027-06` | offers only |
+| `expiry` | `2027-06` or `2027-06-15` | offers only; preserve a visible expiry day |
 | `location` | `Beirut` | preset area name |
 | `g` | `sv8w` | geohash, **4 characters maximum** (privacy) |
 | `status` | `active` / `sold` | NIP-99 values; `sold` = closed |
 | `published_at` | unix seconds | |
 | `imeta` | NIP-92 | offers only, photos stripped of EXIF/GPS |
+| `assessment` | `remedy-photo-v2` | screened offers only; protocol/policy version |
+| `condition` | `appears_sealed` | visual observation, never proof of unused contents |
+| `review` | `pharmacist_required` | physical review and local eligibility remain unresolved |
+| `photo` | `["photo","front","<sha256>"]` | one per analyzed slot: front, back, seal, expiry, optional contents |
 | `alt` | human-readable | NIP-31 |
 
 **Needs** are signed by a one-time key generated on the device for that single
 listing, never the user's main key. Content is empty: no free text.
 
-**Offers** are only shown when an AI checker has approved them (below).
+**Offers** are only shown with a valid trusted photo-screening attestation (below).
+They are candidates for pharmacist inspection, not medicines cleared for transfer.
+The front `imeta` contains exactly an HTTPS content-addressed Blossom `url`, the
+watermarked public derivative's SHA-256 `x`, the clean assessed source JPEG's
+SHA-256 `ox`, and `m image/jpeg`. The URL addresses the `x` bytes. The `photo`
+tags bind every clean analyzed source hash; other views are not uploaded publicly.
+This binds the exact signed event to both hashes, but does not prove visual
+derivation or prevent a host from later serving different bytes.
 
-## AI checker approval: Attestation (kind 31871)
+## AI photo screening: Attestation (kind 31871)
 
 Attestations NIP (Nathan Day). The checker service (`checker/server.ts`) signs,
 with its own key: `["e","<offer event id>"]`, `["p","<offerer>"]`, `["s","valid"]`,
-`valid_to` and `expiration` = end of the medicine's expiry month, content = what it
-saw ("Sealed, unused, Paracetamol 500 mg tablet, exp 2027-06"). It points at the
+`valid_to` and `expiration` = earlier of 24 hours after signing or the end of the
+medicine's actual expiry day/month (UTC). It also includes
+`["assessment","remedy-photo-v2"]` and `["review","pharmacist_required"]`.
+Content describes visible label/seal evidence and the need for physical inspection.
+The `valid` status applies to the photo screen, not medicine safety. It points at the
 exact event id, so re-publishing the listing with different details drops the
-approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
-checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
+screen. The checker only signs if the listing's exact fields, owner and photo hashes
+match its pending check; duplicate/ambiguous tags are rejected. Checks expire after
+15 minutes and bind one event, with idempotent retries of that event. Clients
+verify signatures, owner/event binding, schema version, expiration and the latest
+replacement, trusting only configured checker keys (`VITE_REMEDY_CHECKER_PUBKEYS`).
+Empty checker configuration hides all offers. V1 attestations are no longer accepted.
+
+## Checker HTTP authentication: NIP-98 (kind 27235)
+
+`POST /check`, `POST /attest` and the Assistant's `POST /ask` require an ephemeral
+signed event with `u` (exact public URL), `method` (`POST`) and `payload` (SHA-256
+of the exact JSON request bytes). For `/check` and `/attest`, the signature's public
+key must match the request's donor; `/ask` uses its verified signer for rate limits.
+The timestamp must be within 60 seconds and replays are rejected. This auth event
+is sent only in an HTTP Authorization header, never published to relays. An optional
+unique `nonce` tag allows immediate retries with fresh authorization. `/attest`
+also requires a valid donor-signed listing and its unexpired, owner-bound check ID.
 
 ## Private messages: NIP-17 (kind 14, sealed and gift-wrapped)
 

@@ -8,8 +8,8 @@ const listing: Translation<typeof en> = {
     batchChecked: 'تم فحص الدفعة',
     pharmacist: 'صيدلي موثّق',
     member: 'عضو موثّق',
-    approved: 'وافق عليه الذكاء الاصطناعي',
-    notApproved: 'لم تتم الموافقة',
+    approved: 'مفحوص بالصور',
+    notApproved: 'غير مفحوص بالصور',
   },
   forms: {
     tablet: 'أقراص',
@@ -51,6 +51,7 @@ const listing: Translation<typeof en> = {
   checkedBy: 'فحصه {names}',
   listSeparator: '، ',
   flaggedWarning: 'أبلغ مُدقِّق عن هذا العرض. لا تستعمله قبل أن تسأل الصيدلي.',
+  screeningWarning: 'يلزم فحص الصيدلي ومراجعة القواعد المحلية قبل التسليم. لا تتحقق الصور من الأصالة أو ظروف التخزين أو السلامة.',
   askForThis: 'اطلب هذا الدواء',
   canHelp: 'أستطيع المساعدة',
   batchCheckButton: 'تم فحص الدفعة',

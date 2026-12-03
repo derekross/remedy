@@ -2,17 +2,13 @@
 const browse = {
   seo: {
     title: 'Remedy: find medicine in a crisis',
-    description:
-      'Share sealed, unused medicine with people who need it.',
+    description: 'Find photo-screened medicine offers nearby. Pharmacist inspection is required before transfer.',
   },
   title: 'Find medicine nearby',
-  intro: 'Full, unused packages shared by neighbors and pharmacists. Matched by active ingredient, so brand names don’t matter.',
+  intro: 'Photo-screened candidates shared by neighbors and pharmacists. Matched by active ingredient, with physical inspection still required.',
   needCta: 'I need a medicine',
-  shareCta: 'Share unused medicine',
-  devMode: {
-    before: 'Dev mode: the AI checker isn’t connected (set ',
-    after: '). Unapproved offers are shown and labelled; with a checker, Remedy hides them.',
-  },
+  shareCta: 'Share medicine',
+  checkerUnavailable: 'A trusted photo checker is not connected. Medicine offers stay hidden until screening is available.',
   matchesHeading: 'Matches for your needs',
   filter: {
     medicine: 'Filter by medicine',
@@ -24,7 +20,7 @@ const browse = {
     available: 'Available ({count})',
     needed: 'Needed ({count})',
   },
-  emptyOffers: 'No offers yet.',
+  emptyOffers: 'No photo-screened offers match yet. Listed candidates still require pharmacist inspection before transfer.',
   emptyNeeds: 'No requests yet.',
   flagged: {
     hidden: {
@@ -54,15 +50,15 @@ const browse = {
     eyebrow: 'When shelves empty',
     title1: 'Find the medicine.',
     title2: 'Not just the brand.',
-    intro: 'Neighbors sharing sealed, unused medicine.',
-    share: { kicker: 'Share', title: 'I have unused medicine', text: 'Photograph a sealed box. AI checks it.' },
-    browse: { kicker: 'Browse', title: 'See what’s available', text: 'Sealed medicine near you.' },
+    intro: 'Neighbors sharing photo-screened medicine candidates.',
+    share: { kicker: 'Share', title: 'I have unused medicine', text: 'Four photos. AI checks visible evidence.' },
+    browse: { kicker: 'Browse', title: 'See what’s available', text: 'Photo-screened offers near you.' },
     need: { kicker: 'Need', title: 'I need medicine', text: 'Any brand with the same active ingredient.' },
     principles: 'No prescriptions · No sales · Rough areas only',
   },
   board: {
     title: 'Listings',
-    intro: 'Sealed packages, checked by AI.',
+    intro: 'Photo-screened candidates. Pharmacist inspection is still required.',
     all: 'All',
   },
 };

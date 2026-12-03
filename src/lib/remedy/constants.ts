@@ -17,7 +17,7 @@ export const GEOHASH_PRECISION = 4;
 /**
  * Pubkeys of AI checker services whose approvals Remedy trusts. Offers without a
  * `valid` attestation from one of these keys are hidden. Set with
- * VITE_REMEDY_CHECKER_PUBKEYS (comma-separated hex). Empty = dev mode.
+ * VITE_REMEDY_CHECKER_PUBKEYS (comma-separated hex). Empty = no offers shown.
  */
 export const CHECKER_PUBKEYS: string[] = (import.meta.env.VITE_REMEDY_CHECKER_PUBKEYS ?? '')
   .split(',')

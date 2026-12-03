@@ -8,8 +8,8 @@ const listing: Translation<typeof en> = {
     batchChecked: 'Lot vérifié',
     pharmacist: 'Pharmacien vérifié',
     member: 'Membre vérifié',
-    approved: 'Approuvé par l’IA',
-    notApproved: 'Non approuvé',
+    approved: 'Examiné sur photos',
+    notApproved: 'Non examiné sur photos',
   },
   forms: {
     tablet: 'comprimé',
@@ -30,6 +30,7 @@ const listing: Translation<typeof en> = {
   checkedBy: 'Vérifié par {names}',
   listSeparator: ', ',
   flaggedWarning: 'Un vérificateur a signalé cette offre. Ne l’utilisez pas sans demander à un pharmacien.',
+  screeningWarning: 'Une inspection par un pharmacien et une vérification des règles locales sont requises avant transfert. Les photos ne certifient ni l’authenticité, ni le stockage, ni la sécurité.',
   askForThis: 'Demander',
   canHelp: 'Je peux aider',
   batchCheckButton: 'Lot vérifié',

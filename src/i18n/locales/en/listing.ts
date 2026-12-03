@@ -6,8 +6,8 @@ const listing = {
     batchChecked: 'Batch checked',
     pharmacist: 'Verified pharmacist',
     member: 'Verified member',
-    approved: 'AI approved',
-    notApproved: 'Not approved',
+    approved: 'Photo screened',
+    notApproved: 'Not photo screened',
   },
   /** Medicine forms. The stored value stays English; unknown forms are shown as-is. */
   forms: {
@@ -29,6 +29,7 @@ const listing = {
   checkedBy: 'Checked by {names}',
   listSeparator: ', ',
   flaggedWarning: 'A verifier flagged this. Don’t use it without asking a pharmacist.',
+  screeningWarning: 'Pharmacist inspection and local rule review are required before transfer. Photos cannot verify authenticity, storage history or safety.',
   askForThis: 'Ask for this',
   canHelp: 'I can help',
   batchCheckButton: 'Batch checked',

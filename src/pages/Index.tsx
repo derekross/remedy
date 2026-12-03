@@ -54,7 +54,7 @@ function HomeAction({ to, kicker, title, text, dark }: { to: string; kicker: str
   // In-page jumps (#board) are plain anchors; routes use the router.
   return to.startsWith('#') ? <a href={to} className={className}>{body}</a> : <Link to={to} className={className}>{body}</Link>;
 }
-const devMode = CHECKER_PUBKEYS.length === 0;
+const checkerUnavailable = CHECKER_PUBKEYS.length === 0;
 
 function ListSkeleton() {
   return (
@@ -104,9 +104,9 @@ const Index = () => {
         && (!cell || listingCell(l) === cell.geohash),
     );
 
-  // Production: only AI-approved offers are shown. Dev mode (no checker configured): show all, labelled.
+  // Requirement: missing checker configuration must never expose unassessed offers as available medicine.
   const approvedOffers = useMemo(
-    () => (offers.data ?? []).filter((o) => devMode || o.approved),
+    () => (offers.data ?? []).filter((o) => o.approved),
     [offers.data],
   );
 
@@ -212,12 +212,10 @@ const Index = () => {
       </nav>
       <p className="mb-10 text-center type-footnote text-muted-foreground">{t('browse.home.principles')}</p>
 
-      {devMode && (
+      {checkerUnavailable && (
         <Alert className="mb-6 border-[1.5px] border-dashed border-ink/50">
           <Info className="size-4" aria-hidden />
-          <AlertDescription>
-            {t('browse.devMode.before')}<code dir="ltr">VITE_REMEDY_CHECKER_PUBKEYS</code>{t('browse.devMode.after')}
-          </AlertDescription>
+          <AlertDescription>{t('browse.checkerUnavailable')}</AlertDescription>
         </Alert>
       )}
 
@@ -237,7 +235,7 @@ const Index = () => {
         </div>
         {/* Medicine chips (mock style): All, then medicines that are on the board, or the selected one. */}
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t('browse.filter.medicine')}>
-          {[ALL, ...SEED_CARDS.map((c) => c.ingredient).filter((i) => i === ingredient || [...(offers.data ?? []), ...(needs.data ?? [])].some((l) => l.ingredient === i))].map((i) => {
+          {[ALL, ...SEED_CARDS.map((c) => c.ingredient).filter((i) => i === ingredient || [...approvedOffers, ...(needs.data ?? [])].some((l) => l.ingredient === i))].map((i) => {
             const c = SEED_CARDS.find((x) => x.ingredient === i);
             const active = ingredient === i;
             return (

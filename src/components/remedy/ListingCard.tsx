@@ -14,7 +14,7 @@ import { useT, type Key } from '@/i18n';
 
 interface ListingCardProps {
   listing: Listing;
-  /** For offers: whether the AI checker approved it. Undefined for needs. */
+  /** For offers: whether a trusted photo screen is valid. Undefined for needs. */
   approved?: boolean;
   /** Highlight as a match for one of the user's needs. */
   isMatch?: boolean;
@@ -96,9 +96,7 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
               {details && <p className="mt-0.5 type-footnote text-muted-foreground">{details}</p>}
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {listing.area && (
-                <Pill tone="gray"><MapPin aria-hidden />{areaName}</Pill>
-              )}
+              {listing.area && <Pill tone="gray"><MapPin aria-hidden />{areaName}</Pill>}
               {flagged && <Pill tone="red">{t('listing.badge.flagged')}</Pill>}
               {batchChecked && <Pill tone="green">{t('listing.badge.batchChecked')}</Pill>}
               {posterBadge && (
@@ -119,9 +117,8 @@ export function ListingCard({ listing, approved, isMatch, contactHref, posterBad
         {batchChecked && batchCheckedBy && (
           <p className="type-subhead font-medium text-verified-ink">{t('listing.checkedBy', { names: batchCheckedBy.join(t('listing.listSeparator')) })}</p>
         )}
-        {flagged && (
-          <p className="type-subhead font-semibold text-flag-ink">{t('listing.flaggedWarning')}</p>
-        )}
+        {flagged && <p className="type-subhead font-semibold text-flag-ink">{t('listing.flaggedWarning')}</p>}
+        {listing.type === 'offer' && approved && <p className="type-footnote font-medium text-caution-ink">{t('listing.screeningWarning')}</p>}
 
         {(onBatchCheck || contactHref || extraActions) && (
           <div className="flex flex-wrap items-center gap-2">

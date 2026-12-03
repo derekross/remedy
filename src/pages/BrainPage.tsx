@@ -18,7 +18,6 @@ import { useTrust } from '@/hooks/useTrust';
 import { useT } from '@/i18n';
 import { buildSources, LIMITS, parseAnswer, type BrainAnswer, type BrainSource } from '@/lib/remedy/brain';
 import { askBrain } from '@/lib/remedy/checker';
-import { CHECKER_PUBKEYS } from '@/lib/remedy/constants';
 import { SEED_CARDS } from '@/lib/remedy/medicineCards';
 import { cn } from '@/lib/utils';
 
@@ -148,8 +147,8 @@ const BrainPage = () => {
   const [result, setResult] = useState<{ answer: BrainAnswer; sources: BrainSource[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Same offers Browse shows: AI-approved only, unless no checker is configured (dev).
-  const liveOffers = useMemo(() => (offers.data ?? []).filter((o) => CHECKER_PUBKEYS.length === 0 || o.approved), [offers.data]);
+  // Same offers Browse shows: valid trusted photo screens only, including during development.
+  const liveOffers = useMemo(() => (offers.data ?? []).filter((o) => o.approved), [offers.data]);
 
   const ask = async (q: string) => {
     if (!user || !q.trim() || asking) return;
