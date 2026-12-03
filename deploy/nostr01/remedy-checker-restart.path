@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for a new Remedy checker build (deployed by GitHub Actions)
+
+[Path]
+# The deploy writes server.mjs, then touches .deployed last, so a restart never sees a half-copied file.
+PathChanged=/opt/remedy-checker/.deployed
+Unit=remedy-checker-restart.service
+
+[Install]
+WantedBy=multi-user.target

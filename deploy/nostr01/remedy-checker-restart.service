@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart the Remedy checker after a new build is deployed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart remedy-checker.service

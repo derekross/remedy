@@ -1,0 +1,44 @@
+[Unit]
+Description=Remedy AI checker (photo check + attestation signing)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=remedy-checker
+Group=remedy-checker
+# Secrets: AI key, checker nsec. root:remedy-checker 0640, never in the webroot or git.
+EnvironmentFile=/etc/remedy-checker/checker.env
+ExecStart=/opt/node/bin/node /opt/remedy-checker/server.mjs
+Restart=on-failure
+RestartSec=3
+# Checker identity key lives here if CHECKER_NSEC is unset (/var/lib/remedy-checker).
+StateDirectory=remedy-checker
+StateDirectoryMode=0700
+
+# Hardening: the checker needs outbound HTTPS to the AI API and nothing else.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0077
+MemoryMax=1G
+
+[Install]
+WantedBy=multi-user.target

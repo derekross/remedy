@@ -22,12 +22,17 @@ import { dirname, join } from 'node:path';
 import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 
 import { SEED_CARDS, type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
+import { clientIp } from './net.ts';
 
 // Secrets come from checker/.env only (not the app's root .env).
 const ENV_FILE = join(dirname(fileURLToPath(import.meta.url)), '.env');
 if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 
 const PORT = Number(process.env.CHECKER_PORT ?? 8787);
+/** Listen on loopback only by default: in production nginx proxies /api to it, so the port is never public. */
+const HOST = process.env.CHECKER_HOST ?? '127.0.0.1';
+/** Trust X-Forwarded-For only when set and only from a proxy on this machine (nginx). */
+const TRUST_PROXY = process.env.CHECKER_TRUST_PROXY === 'true';
 const AI_BASE_URL = (process.env.CHECKER_AI_BASE_URL ?? 'http://localhost:11434/v1').replace(/\/$/, '');
 const AI_MODEL = process.env.CHECKER_AI_MODEL ?? 'gemma3:12b';
 const AI_KEY = process.env.CHECKER_AI_KEY ?? '';
@@ -59,7 +64,8 @@ function loadKey(): Uint8Array {
     if (decoded.type !== 'nsec') throw new Error('CHECKER_NSEC must be an nsec');
     return decoded.data;
   }
-  const file = join(dirname(fileURLToPath(import.meta.url)), '.checker-key');
+  // systemd's StateDirectory sets STATE_DIRECTORY; locally the key sits next to the script.
+  const file = process.env.CHECKER_KEY_FILE ?? join(process.env.STATE_DIRECTORY ?? dirname(fileURLToPath(import.meta.url)), '.checker-key');
   if (existsSync(file)) return nip19.decode(readFileSync(file, 'utf8').trim()).data as Uint8Array;
   const sk = generateSecretKey();
   writeFileSync(file, nip19.nsecEncode(sk) + '\n', { mode: 0o600 });
@@ -289,12 +295,6 @@ function rateLimit(keys: string[]) {
   aiCallsToday++;
 }
 
-function clientIp(req: IncomingMessage): string {
-  // Behind Tailscale Serve / a reverse proxy on this machine, trust X-Forwarded-For.
-  const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
-  return fwd || req.socket.remoteAddress || 'unknown';
-}
-
 function send(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { 'content-type': 'application/json' });
   res.end(JSON.stringify(body));
@@ -400,7 +400,7 @@ const server = createServer(async (req, res) => {
       const raw = await readBody(req);
       const pubkey = verifyAuth(req, req.url, raw);
       const body = parseJson(raw);
-      const [status, out] = req.url === '/check' ? await handleCheck(pubkey, clientIp(req), body) : await handleAttest(pubkey, body);
+      const [status, out] = req.url === '/check' ? await handleCheck(pubkey, clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'], TRUST_PROXY), body) : await handleAttest(pubkey, body);
       return send(res, status, out);
     }
     send(res, 404, { error: 'Not found' });
@@ -412,8 +412,8 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`Remedy AI checker on http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`Remedy AI checker on http://${HOST}:${PORT}${TRUST_PROXY ? ' (trusting X-Forwarded-For from loopback)' : ''}`);
   console.log(`Model: ${AI_MODEL} at ${AI_BASE_URL} (key ${AI_KEY ? 'set' : 'not set'})`);
   console.log(`NIP-98 URLs accepted: ${PUBLIC_URLS.join(', ')}`);
   console.log(`Checker pubkey (put in VITE_REMEDY_CHECKER_PUBKEYS): ${CHECKER_PUBKEY}`);
