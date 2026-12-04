@@ -14,6 +14,7 @@ const messages: Translation<typeof en> = {
   you: 'Vous : ',
   contactShared: '{app} partagé',
   thread: {
+    photo: 'Photo de {name}',
     back: 'Tous les messages',
     broken: 'Le lien de cette conversation ne fonctionne pas.',
     ownListing: 'C’est votre propre annonce. Les réponses des autres apparaissent dans Messages.',

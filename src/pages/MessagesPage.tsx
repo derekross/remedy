@@ -246,7 +246,13 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
         </Link>
       </Button>
 
-      <Card>
+      <Card className="overflow-hidden">
+        {/* The package photo from the listing, so both sides see what they're talking about. */}
+        {l?.type === 'offer' && l.image && (
+          <a href={l.image} target="_blank" rel="noopener noreferrer" className="block bg-muted" aria-label={t('messages.thread.photo', { name })}>
+            <img src={l.image} alt={t('messages.thread.photo', { name })} referrerPolicy="no-referrer" className="mx-auto max-h-64 w-full object-contain" />
+          </a>
+        )}
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-3">
             <PersonAvatar pubkey={peer} size={40} className="mt-0.5" />

@@ -14,6 +14,7 @@ const messages: Translation<typeof en> = {
   you: 'أنت: ',
   contactShared: 'تمت مشاركة {app}',
   thread: {
+    photo: 'صورة {name}',
     back: 'كل الرسائل',
     broken: 'رابط هذه المحادثة لا يعمل.',
     ownListing: 'هذا عرضك أنت. تظهر ردود الآخرين في الرسائل.',
