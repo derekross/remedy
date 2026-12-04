@@ -70,6 +70,13 @@ const browse: Translation<typeof en> = {
     browse: { kicker: 'Parcourir', title: 'Voir ce qui est disponible', text: 'Médicaments scellés près de vous.' },
     need: { kicker: 'Besoin', title: 'J’ai besoin d’un médicament', text: 'Toute marque au même principe actif.' },
     principles: 'Pas d’ordonnances · Pas de vente · Zones approximatives',
+    live: {
+      label: 'En direct',
+      aria: 'Voir Remedy en direct : {shared}, {requests}, {handed}',
+      shared: { one: '{count} partagé', other: '{count} partagés' },
+      requests: { one: '{count} demande', other: '{count} demandes' },
+      handed: { one: '{count} remis', other: '{count} remis' },
+    },
   },
   board: {
     title: 'Annonces',

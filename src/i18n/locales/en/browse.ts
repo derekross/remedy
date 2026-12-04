@@ -68,6 +68,13 @@ const browse = {
     browse: { kicker: 'Browse', title: 'See what’s available', text: 'Sealed medicine near you.' },
     need: { kicker: 'Need', title: 'I need medicine', text: 'Any brand with the same active ingredient.' },
     principles: 'No prescriptions · No sales · Rough areas only',
+    live: {
+      label: 'Live',
+      aria: 'See Remedy live: {shared}, {requests}, {handed}',
+      shared: { one: '{count} shared', other: '{count} shared' },
+      requests: { one: '{count} request', other: '{count} requests' },
+      handed: { one: '{count} handed over', other: '{count} handed over' },
+    },
   },
   board: {
     title: 'Listings',

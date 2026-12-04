@@ -18,6 +18,7 @@ const common: Translation<typeof en> = {
     home: 'Remedy، تصفح الأدوية',
   },
   disclaimer: 'ليست نصيحة طبية.',
+  liveLink: 'شاهد ريميدي مباشرةً',
   language: {
     label: 'اللغة',
     choose: 'اختر اللغة',

@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { Camera, MessageCircle, Package, Search, Settings, Sparkles, type LucideIcon } from 'lucide-react';
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
+import { LiveDot } from '@/components/remedy/LiveDot';
 import { InstallPrompt } from '@/components/remedy/InstallPrompt';
 import { Logo } from '@/components/remedy/brand/Logo';
 import { useKeyBackup } from '@/hooks/useKeyBackup';
@@ -62,6 +63,20 @@ function AssistantLink() {
   );
 }
 
+/** Footer link to the live Impact page, on every app screen. */
+function LiveLink({ className }: { className?: string }) {
+  const { t } = useT();
+  return (
+    <NavLink
+      to="/impact"
+      className={cn('inline-flex items-center gap-2 rounded-full py-1 text-[13px] font-semibold text-tint hover:underline', focusRing, className)}
+    >
+      <LiveDot className="size-2" />
+      {t('common.liveLink')}
+    </NavLink>
+  );
+}
+
 export function RemedyLayout({ children }: { children: ReactNode }) {
   const { t } = useT();
   return (
@@ -102,11 +117,17 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
       <main className="flex-1 mx-auto w-full max-w-3xl px-4 pt-5 pb-28 sm:pt-8 sm:pb-10">
         {children}
         {/* Phones: the disclaimer closes every page, above the tab bar. */}
-        <Disclaimer className="mt-10 px-4 sm:hidden" />
+        <div className="mt-10 flex flex-col items-start gap-2 px-4 sm:hidden">
+          <Disclaimer />
+          <LiveLink />
+        </div>
       </main>
 
       <footer className="hidden hairline-t sm:block">
-        <Disclaimer className="mx-auto max-w-3xl px-4 py-4" />
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4">
+          <Disclaimer />
+          <LiveLink />
+        </div>
       </footer>
 
       <InstallPrompt />

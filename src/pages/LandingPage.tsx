@@ -6,6 +6,7 @@ import { Ban, Check, Code, EyeOff, Lock, MapPin, MessageCircle, Network, Play } 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
 import { InstallButton } from '@/components/remedy/InstallButton';
+import { LiveDot } from '@/components/remedy/LiveDot';
 import { ScanIcon, SealBadge, SealIcon } from '@/components/remedy/brand/SealBadge';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
@@ -274,10 +275,7 @@ const LandingPage = () => {
             to="/impact"
             className="mt-5 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[17px] font-semibold text-tint hover:bg-tint-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <span className="relative flex size-2.5" aria-hidden>
-              <span className="absolute inline-flex size-full rounded-full bg-verified-ink opacity-75 motion-safe:animate-ping" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-verified-ink" />
-            </span>
+            <LiveDot />
             {t('landing.live')}
           </Link>
           <Film />
