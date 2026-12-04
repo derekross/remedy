@@ -326,6 +326,7 @@ const OfferPage = () => {
                     [t('offer.confirm.form'), formLabel(result.listing.form)],
                     [t('offer.confirm.expiry'), `\u2066${result.listing.expiry}\u2069`],
                     [t('offer.confirm.package'), result.sealSeen === false ? t('offer.confirm.sealNotShown') : t('offer.confirm.sealed')],
+                    ...(result.tier ? [[t('common.tier.label'), t(result.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')]] : []),
                     ...(result.registry?.status === 'registered'
                       ? [[t('offer.confirm.registry'), `${result.registry.marketed ? t('offer.confirm.registered') : t('offer.confirm.registeredNotMarketed')} · \u2066${result.registry.regNo}\u2069`]]
                       : result.registry?.status === 'not_found' ? [[t('offer.confirm.registry'), t('offer.confirm.notRegistered')]] : []),

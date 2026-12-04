@@ -18,3 +18,5 @@ checker/.checker-key
 # Bundled checker (built in CI)
 checker/dist
 checker/.moph-registry.json
+checker/.moph-rules.json
+checker/.moph-ingredients.json

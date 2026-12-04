@@ -7,7 +7,15 @@ describe('medicine keys', () => {
     expect(innList('Nebivolol hydrochloride / Hydrochlorothiazide')).toEqual(['nebivolol', 'hydrochlorothiazide']);
     expect(innKey(['nebivolol', 'hydrochlorothiazide'])).toBe(innKey(['Hydrochlorothiazide', 'nebivolol HCl']));
     expect(innList('losartan potassium', ['losartan'])).toEqual(['losartan']);
-    expect(innList('sodium valproate')).toEqual(['sodium valproate']);
+    expect(innList('sodium valproate')).toEqual(['valproic acid']);
+  });
+  it('maps US, British and French names to the INN, so store brands match Lebanese ones', () => {
+    expect(innList('Acetaminophen 500 mg')).toEqual(['paracetamol']);
+    expect(innList('albuterol sulfate')).toEqual(['salbutamol']);
+    expect(innList('Vitamin C')).toEqual(['ascorbic acid']);
+    expect(innKey(['acetaminophen', 'caffeine'])).toBe(innKey(['Caffeine', 'Paracetamol']));
+    expect(innList('dextromethorphan HBr')).toEqual(['dextromethorphan']);
+    expect(innList('Caffein')).toEqual(['caffeine']);
   });
   it('prints keys for people', () => {
     expect(prettyMedicineKey('hydrochlorothiazide + nebivolol')).toBe('Hydrochlorothiazide + Nebivolol');

@@ -8,6 +8,10 @@
  * - The MoPH drug lists (CSV) are downloaded at start and once a day, cached on
  *   disk, and matched locally: no photo or question leaves for a registry check.
  *   If Finite is down, the last cached copy is used.
+ * - Marcel's restriction-tier sources (drugs/wiki/medication-restriction-tiers.md):
+ *   the OTC list (otc-medicines-YYYY.csv) and Law 673's controlled substances
+ *   (controlled-substances-law673-YYYY.csv), loaded the same way, newest edition
+ *   winning. Without Law 673 nothing is approved (allow.ts fails closed).
  * - The Assistant searches the brain's wiki pages live (its `search` operation).
  *
  * Env (checker/.env):
@@ -23,6 +27,7 @@ import { join } from 'node:path';
 import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 
 import { buildRegistry, entriesFromCsv, type Registry } from './registry.ts';
+import { parseLaw673, parseOtc, type Law673, type OtcList } from './rules.ts';
 
 // Read in initFinite(), after the server has loaded checker/.env (imports run before it does).
 let HOST = 'https://finite.chat';
@@ -112,6 +117,48 @@ function newest(files: { path: string }[], list: 'marketed' | 'nonmarketed') {
     .sort((a, b) => b.date.localeCompare(a.date))[0];
 }
 
+// ---------- restriction-tier sources: OTC list and Law 673 ----------
+
+let otc: OtcList | undefined;
+let law673: Law673 | undefined;
+const rulesCacheFile = (dir: string) => join(dir, '.moph-rules.json');
+
+/** Newest edition of a dated dataset, e.g. otc-medicines-2018.csv or controlled-substances-law673-2019.csv. */
+function newestEdition(files: { path: string }[], stem: string) {
+  const re = new RegExp(`(^|/)${stem}-(\\d{4}(?:-\\d{2}(?:-\\d{2})?)?)\\.csv$`);
+  return files
+    .map((f) => ({ f, date: re.exec(f.path)?.[2] }))
+    .filter((x): x is { f: (typeof files)[number]; date: string } => Boolean(x.date))
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+}
+
+function applyRules(c: { otc?: { edition: string; text: string }; law673?: { edition: string; text: string } }) {
+  if (c.otc) {
+    const list = parseOtc(c.otc.text, c.otc.edition);
+    if (list.products.length >= 50) otc = list;
+  }
+  if (c.law673) {
+    const law = parseLaw673(c.law673.text, c.law673.edition);
+    // Sanity floor: the 2019 tables list 265 substances in tables 1–3.
+    if (law.controlled.length >= 100) law673 = law;
+  }
+}
+
+async function refreshRules(stateDir: string, files: { path: string; blob?: boolean; sha256?: string }[]) {
+  const o = newestEdition(files, 'otc-medicines');
+  const l = newestEdition(files, 'controlled-substances-law673');
+  const c = {
+    ...(o ? { otc: { edition: o.date, text: await readText(o.f) } } : {}),
+    ...(l ? { law673: { edition: l.date, text: await readText(l.f) } } : {}),
+  };
+  applyRules(c);
+  if (c.otc || c.law673) writeFileSync(rulesCacheFile(stateDir), JSON.stringify({ ...c, fetchedAt: Date.now() }), { mode: 0o600 });
+  console.log(`[finite] OTC list ${otc ? `${otc.edition}: ${otc.products.length} products` : 'missing'}; Law 673 ${law673 ? `${law673.edition}: ${law673.controlled.length} controlled, ${law673.precursors.length} precursors` : 'MISSING (nothing will be approved)'}`);
+}
+
+export const currentOtc = () => otc;
+export const currentLaw673 = () => law673;
+
 async function refreshRegistry(stateDir: string) {
   const files = await listFiles();
   const marketed = newest(files, 'marketed');
@@ -121,6 +168,7 @@ async function refreshRegistry(stateDir: string) {
   const entries = [...entriesFromCsv(texts.marketed, true), ...entriesFromCsv(texts.nonmarketed, false)];
   if (entries.length < 100) throw new Error(`registry looks wrong (${entries.length} rows)`);
   registry = buildRegistry(marketed.date, entries);
+  await refreshRules(stateDir, files);
   writeFileSync(cacheFile(stateDir), JSON.stringify({ release: marketed.date, entries, fetchedAt: Date.now() }), { mode: 0o600 });
   console.log(`[finite] MoPH registry ${marketed.date}: ${entries.length} products from ${BRAIN}`);
 }
@@ -136,6 +184,14 @@ export function startRegistry(stateDir: string) {
       console.log(`[finite] MoPH registry ${c.release} from cache: ${c.entries.length} products`);
     } catch {
       /* a broken cache is refetched */
+    }
+  }
+  if (existsSync(rulesCacheFile(stateDir))) {
+    try {
+      applyRules(JSON.parse(readFileSync(rulesCacheFile(stateDir), 'utf8')));
+      console.log(`[finite] OTC list and Law 673 from cache: ${otc?.products.length ?? 0} OTC products, ${law673?.controlled.length ?? 0} controlled substances`);
+    } catch {
+      /* refetched below */
     }
   }
   const run = () => {

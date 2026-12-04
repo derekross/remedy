@@ -16,10 +16,10 @@
  */
 import { jsonObjectIn, packagingProblem, readCondition, realOpeningSigns, sealSeen, type ContentsState, type SealState } from './reply.ts';
 import { appForm, brandKey, brandsInQuestion, brandSummary, searchRegistry, type RegistryEntry, type RegistryMatch } from './registry.ts';
-import { allowedMedicine, brandChoice, brandIngredientsPrompt, keyForBrand, namesFor, type Allowed, type Refused } from './allow.ts';
-import { brandLabel } from '../src/lib/remedy/medicineKey.ts';
-import { currentRegistry, initFinite, searchBrain, startRegistry } from './finite.ts';
-import { controlledIngredients } from '../src/lib/remedy/controlled.ts';
+import { buildIndex, buildMissing, indexCsv, indexComplete, loadBrandInns, type IngredientIndex } from './ingredients.ts';
+import { controlledDiff } from './rules.ts';
+import { allowedMedicine, brandChoice, brandIngredientsPrompt, genericChoices, type Allowed, type Lists, type Refused, type Tier } from './allow.ts';
+import { currentLaw673, currentOtc, currentRegistry, initFinite, searchBrain, startRegistry } from './finite.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -98,7 +98,8 @@ function loadKey(): Uint8Array {
 const SK = loadKey();
 // Marcel's Finite brain: the MoPH registry (cached next to the checker key) and wiki search for the Assistant.
 const FINITE = initFinite();
-startRegistry(process.env.STATE_DIRECTORY ?? dirname(fileURLToPath(import.meta.url)));
+const STATE_DIR = process.env.STATE_DIRECTORY ?? dirname(fileURLToPath(import.meta.url));
+startRegistry(STATE_DIR);
 const CHECKER_PUBKEY = getPublicKey(SK);
 
 // ---------- vision model ----------
@@ -226,6 +227,81 @@ async function askTextModel(system: string, user: string): Promise<string> {
   return choice?.message?.content ?? '';
 }
 
+// ---------- ingredient index (what each Ministry brand contains) ----------
+
+const brandInns = loadBrandInns(STATE_DIR);
+let ingredientIndex: IngredientIndex | undefined;
+let indexing = false;
+const INDEX_BATCH = Number(process.env.CHECKER_INDEX_BATCH ?? 50);
+const INDEX_CONCURRENCY = Number(process.env.CHECKER_INDEX_CONCURRENCY ?? 2);
+
+/** One index batch: text only, JSON out, deterministic, room for ~50 answers. */
+async function askIndexBatch(prompt: string): Promise<Record<string, unknown>> {
+  const res = await fetch(`${AI_BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(AI_KEY ? { authorization: `Bearer ${AI_KEY}` } : {}) },
+    body: JSON.stringify({
+      model: TEXT_MODEL,
+      temperature: 0,
+      max_tokens: 4000,
+      response_format: { type: 'json_object' },
+      ...thinkingField,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+    signal: AbortSignal.timeout(180_000),
+  });
+  if (!res.ok) throw new Error(`provider returned ${res.status}`);
+  const data = (await res.json()) as Completion;
+  const raw = jsonObjectIn(data.choices?.[0]?.message?.content ?? '') as Record<string, unknown> | undefined;
+  if (!raw) throw new Error('no JSON in the reply');
+  return raw;
+}
+
+function refreshIndex() {
+  const reg = currentRegistry();
+  if (reg) ingredientIndex = buildIndex(reg, brandInns);
+}
+
+/** Every minute: rebuild the index view, and index any Ministry brand not yet indexed (in the background). */
+async function indexTick() {
+  refreshIndex();
+  const reg = currentRegistry();
+  if (!reg || indexing || indexComplete(ingredientIndex)) return;
+  indexing = true;
+  const t0 = Date.now();
+  try {
+    const { calls, failed } = await buildMissing(brandInns, {
+      stateDir: STATE_DIR,
+      registry: currentRegistry,
+      ask: askIndexBatch,
+      batchSize: INDEX_BATCH,
+      concurrency: INDEX_CONCURRENCY,
+      pauseMs: 500,
+      log: (m) => { refreshIndex(); console.log(m); },
+    });
+    refreshIndex();
+    console.log(`[ingredients] pass done: ${calls} AI calls (${failed} failed) in ${Math.round((Date.now() - t0) / 1000)}s; ${ingredientIndex?.indexed}/${ingredientIndex?.total} brands, ${ingredientIndex?.combos.size} ingredient combinations`);
+  } finally {
+    indexing = false;
+  }
+}
+setInterval(() => void indexTick(), 60_000).unref();
+setTimeout(() => void indexTick(), 5_000).unref();
+
+let diffLogged = false;
+/** Everything the allow rule reads, from the brain (allow.ts). */
+function lists(): Lists {
+  const law673 = currentLaw673();
+  if (law673 && !diffLogged) {
+    diffLogged = true;
+    const d = controlledDiff(law673);
+    console.log(`[law673] Remedy's own controlled list adds ${d.onlyRemedy.length} not in Law 673 tables 1–3: ${d.onlyRemedy.join(', ')}`);
+  }
+  return { reg: currentRegistry(), index: ingredientIndex, otc: currentOtc(), law673 };
+}
+
+const TIER_TEXT: Record<Tier, string> = { otc: 'over the counter', rx: 'prescription medicine' };
+
 // ---------- approval rule (the rule lives here, not in the model) ----------
 
 interface Decision {
@@ -240,7 +316,8 @@ function refusalReason(r: Refused): string {
     case 'controlled': return `Controlled medicines can’t be shared on Remedy (${r.controlled.join(', ')}).`;
     case 'unavailable': return 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.';
     case 'unreadable': return 'Can’t read the medicine’s name. Retake the photo with the brand name visible.';
-    case 'not_listed': return `${r.name ? `${r.name} isn’t` : 'This medicine isn’t'} on Lebanon’s Ministry of Health lists, so Remedy can’t accept it yet.`;
+    case 'no_ingredient': return 'Can’t read the active ingredient. Photograph the side panel or label where the ingredients are listed.';
+    case 'not_listed': return `No medicine with ${r.name ? `this active ingredient (${r.name})` : 'this active ingredient'} is on Lebanon’s Ministry of Health lists of medicines on the market, so Remedy can’t accept it yet.`;
   }
 }
 
@@ -248,7 +325,7 @@ function decide(v: VisionResult): Decision {
   const nowYm = new Date().toISOString().slice(0, 7);
   if (!v.readable) return { approved: false, reason: 'Can’t read the box clearly. Retake the photo in good light.' };
   // The Ministry list decides (allow.ts), not the model's opinion: same box, same answer.
-  const allowed = allowedMedicine(v, currentRegistry());
+  const allowed = allowedMedicine(v, lists());
   if (!allowed.ok) return { approved: false, reason: refusalReason(allowed) };
   // Reject on evidence of opening only; "can't see the seal" asks for a seal photo instead.
   const packaging = packagingProblem({ seal: v.seal, contents: v.contents, openingSigns: v.opening_signs });
@@ -403,13 +480,14 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
 
   const med = decision.allowed;
   // The form the box shows, else the registered product's form.
-  const form = vision.form ?? appForm(med.registry.form);
+  const form = vision.form ?? (med.registry ? appForm(med.registry.form) : med.products[0]?.form ?? 'tablet');
   const checkId = randomUUID();
   const seen = sealSeen(vision.seal);
-  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${med.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
-  // Lebanon's MoPH lists, from Marcel's brain: the allow list (allow.ts), and the label on the approval.
-  const registry: RegistryMatch = med.registry;
-  console.log(`[registry] ${registry.brand} ${registry.strength}: ${registry.marketed ? 'marketed' : 'registered, not marketed'} ${registry.regNo}`);
+  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${med.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}, ${TIER_TEXT[med.tier]}`;
+  // The allow list is by active ingredient (allow.ts); the box's own brand on the Ministry lists is a label only.
+  const registry: RegistryMatch = med.registry ?? { status: 'not_found', release: currentRegistry()?.release ?? '' };
+  console.log(`[allow] ${med.key}: ${med.tier}${med.registry ? `; brand ${med.registry.brand} ${med.registry.marketed ? 'marketed' : 'registered, not marketed'} ${med.registry.regNo}` : '; brand not on the Ministry lists'}`);
+  if (med.precursors.length) console.log(`[law673] table 4 precursor allowed (question for Marcel): ${med.precursors.join(', ')}`);
   pending.set(checkId, {
     pubkey,
     ingredient: med.key,
@@ -430,7 +508,9 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
     },
     summary,
     sealSeen: seen,
-    registry,
+    tier: med.tier,
+    // Only when the box's own brand is listed: a CVS box is approved by ingredient, not "not registered".
+    ...(med.registry ? { registry } : {}),
     checker: CHECKER_PUBKEY,
   }] as const;
 }
@@ -440,7 +520,7 @@ async function handleIdentify(pubkey: string, ip: string, body: Record<string, u
   const photo = typeof body.photo === 'string' ? body.photo : '';
   if (!photo.startsWith('data:image/')) return [400, { error: 'Send one photo as an image data URL' }] as const;
   rateLimit([[`id-pk:${pubkey}`, RATE_LIMIT], [`id-ip:${ip}`, RATE_LIMIT_IP]]);
-  const result = identifyResult(await askVisionJson(IDENTIFY_PROMPT, [photo]), currentRegistry());
+  const result = identifyResult(await askVisionJson(IDENTIFY_PROMPT, [photo]), lists());
   console.log(`[identify] ${pubkey.slice(0, 8)} ${result.found ? `${result.ingredient} ${result.strength ?? '?'} ${result.form ?? '?'}` : result.reason}`);
   return [200, result] as const;
 }
@@ -517,7 +597,7 @@ function registryTags(r: RegistryMatch): string[][] {
 
 function registryNote(r: RegistryMatch): string {
   if (r.status === 'registered') return ` Registered with Lebanon's MoPH (reg. ${r.regNo}, ${r.marketed ? 'marketed' : 'not marketed'}, lists of ${r.release}).`;
-  if (r.status === 'not_found') return ` Not on Lebanon's MoPH lists of ${r.release}.`;
+  if (r.status === 'not_found') return ` This brand isn't on Lebanon's MoPH lists of ${r.release}; its active ingredient is.`;
   return '';
 }
 
@@ -536,33 +616,35 @@ async function handleAsk(pubkey: string, ip: string, body: Record<string, unknow
 }
 
 /** Town/neighbourhood search for "Choose your area". No AI, so it doesn't count toward the daily AI cap. */
-/** "I need medicine" typed search over the Ministry list. Never logs the query text. */
+/** "I need medicine" typed search: generic names (any brand) and Ministry brands. Never logs the query text. */
 async function handleMedicines(pubkey: string, ip: string, body: Record<string, unknown>) {
   const q = typeof body.q === 'string' ? body.q.trim() : '';
   if (q.length < 2 || q.length > 60) return [400, { error: 'Type 2 to 60 characters' }] as const;
   rateLimit([[`med-pk:${pubkey}`, PLACES_LIMIT], [`med-ip:${ip}`, PLACES_LIMIT * 4]], false);
-  const reg = currentRegistry();
-  if (!reg) return [503, { error: 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.' }] as const;
-  // A brand whose name names a controlled ingredient is never offered. (The lists carry no ingredients,
-  // so a controlled medicine under a plain brand name can still be picked as a NEED; offers are always
-  // checked by the AI, which reads the ingredients.)
-  const brands = searchRegistry(reg, q, 12, (b) => controlledIngredients([b]).length > 0).map((b) => {
-    const { key, card } = keyForBrand(b.brand);
-    return { ...b, brandKey: brandLabel(b.brand), ingredient: key, ...namesFor(key, card) };
-  });
-  console.log(`[medicines] ${pubkey.slice(0, 8)} ${brands.length} results`);
-  return [200, { medicines: brands }] as const;
+  const l = lists();
+  if (!l.reg || !l.law673) return [503, { error: 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.' }] as const;
+  // Generic first: "paracetamol" or "acetaminophen" means any brand of it.
+  const generic = genericChoices(l, q, 4);
+  // Then brands. A brand is offered when its ingredients are known and allowed, or (not indexed yet) it is marketed
+  // and its name names nothing controlled; picking it still resolves its ingredients (/medicine).
+  const brands = searchRegistry(l.reg, q, 12, (b) => !brandChoice(l, b, null).ok)
+    .map((b) => {
+      const r = brandChoice(l, b.brand, null);
+      return r.ok ? { ...r.choice, marketed: b.marketed } : undefined;
+    })
+    .filter(Boolean);
+  console.log(`[medicines] ${pubkey.slice(0, 8)} ${generic.length} generic, ${brands.length} brands`);
+  return [200, { medicines: [...generic, ...brands] }] as const;
 }
 
-/** A brand's active ingredients, from the model's knowledge (null: it doesn't know the brand). Cached: brands don't change. */
-const brandInns = new Map<string, string[] | null>();
+/** A brand's active ingredients, from the model's knowledge, for a brand the index hasn't reached yet. Cached in the index. */
 async function ingredientsOfBrand(rows: RegistryEntry[]): Promise<string[] | null> {
   const key = brandKey(rows[0].brand);
   if (brandInns.has(key)) return brandInns.get(key)!;
   const raw = await askVisionJson(brandIngredientsPrompt(rows), []);
   const inns = raw.known === true && Array.isArray(raw.ingredients) ? raw.ingredients.map(String).filter(Boolean).slice(0, 10) : null;
-  if (brandInns.size > 5000) brandInns.clear();
   brandInns.set(key, inns && inns.length > 0 ? inns : null);
+  refreshIndex();
   return brandInns.get(key)!;
 }
 
@@ -570,16 +652,17 @@ async function ingredientsOfBrand(rows: RegistryEntry[]): Promise<string[] | nul
 async function handleMedicine(pubkey: string, ip: string, body: Record<string, unknown>) {
   const brand = typeof body.brand === 'string' ? body.brand.trim() : '';
   if (brand.length < 2 || brand.length > 120) return [400, { error: 'Send a brand from the medicine search' }] as const;
-  const reg = currentRegistry();
-  const rows = reg?.byBrand.get(brandKey(brand));
+  const l = lists();
+  const rows = l.reg?.byBrand.get(brandKey(brand));
   let inns: string[] | null = null;
-  if (rows?.length && controlledIngredients([brand]).length === 0) {
-    if (!brandInns.has(brandKey(brand))) rateLimit([[`med1-pk:${pubkey}`, RATE_LIMIT], [`med1-ip:${ip}`, RATE_LIMIT_IP]]);
+  const known = rows?.length ? (l.otc?.byBrand.get(brandKey(rows[0].brand))?.inns ?? brandInns.get(brandKey(rows[0].brand))) : undefined;
+  if (rows?.length && known === undefined && l.law673 && brandChoice(l, brand, null).ok) {
+    rateLimit([[`med1-pk:${pubkey}`, RATE_LIMIT], [`med1-ip:${ip}`, RATE_LIMIT_IP]]);
     inns = await ingredientsOfBrand(rows);
   }
-  const r = brandChoice(reg, brand, inns);
-  console.log(`[medicine] ${pubkey.slice(0, 8)} ${r.ok ? `${r.choice.ingredient}` : r.reason}`);
-  if (!r.ok) return [200, r.reason === 'not_listed' ? { found: false, reason: 'not_listed', name: r.name } : { found: false, reason: r.reason }] as const;
+  const r = brandChoice(lists(), brand, inns);
+  console.log(`[medicine] ${pubkey.slice(0, 8)} ${r.ok ? `${r.choice.ingredient} (${r.choice.tier})` : r.reason}`);
+  if (!r.ok) return [200, r.reason === 'not_listed' || r.reason === 'no_ingredient' ? { found: false, reason: r.reason, name: r.name } : { found: false, reason: r.reason }] as const;
   return [200, { found: true, ...r.choice }] as const;
 }
 
@@ -606,6 +689,13 @@ const server = createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && req.url === '/health') {
       return send(res, 200, { ok: true, checker: CHECKER_PUBKEY });
+    }
+    // The derived brand → active-ingredient index, for a pharmacist to review. Public data: the Ministry's brands plus the AI's reading.
+    if (req.method === 'GET' && req.url === '/medicines/ingredients.csv') {
+      const reg = currentRegistry();
+      if (!reg) return send(res, 503, { error: 'Medicine list unavailable' });
+      res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'inline; filename="remedy-ingredient-index.csv"', 'cache-control': 'no-store' });
+      return void res.end(indexCsv(reg, brandInns));
     }
     if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask' || req.url === '/identify' || req.url === '/places' || req.url === '/medicines' || req.url === '/medicine')) {
       const raw = await readBody(req);

@@ -25,7 +25,7 @@ export type RegistryMatch =
   | { status: 'unavailable' };
 
 export type CheckResult =
-  | { approved: true; checkId: string; listing: ApprovedListing; summary: string; checker: string; registry?: RegistryMatch; /** false: approved from the front only, seal not seen. */ sealSeen?: boolean }
+  | { approved: true; checkId: string; listing: ApprovedListing; summary: string; checker: string; registry?: RegistryMatch; /** Marcel's tier: over the counter or normal prescription. */ tier?: MedicineTier; /** false: approved from the front only, seal not seen. */ sealSeen?: boolean }
   | { approved: false; reason: string };
 
 /**
@@ -65,24 +65,30 @@ export async function requestApproval(signer: NostrSigner, checkId: string, even
 /** A strength and form a Ministry brand is registered in. */
 export interface RegistryProduct { strength: string; form: string }
 
-/** A medicine the Need form can ask for: a Ministry-listed brand, with its medicine key and products. */
+/** Marcel's restriction tiers Remedy allows: 1 over the counter, 2 normal prescription. */
+export type MedicineTier = 'otc' | 'rx';
+
+/** A medicine the Need form can ask for: an active ingredient (any brand) or a Ministry-listed brand, with its key and products. */
 export interface MedicineChoice {
   /** Medicine key for the need's ingredient label (see medicineKey.ts). */
   ingredient: string;
   nameEn: string;
   nameAr: string;
   nameFr?: string;
-  /** The brand as printed in the Ministry lists ("NEBILET PLUS"). */
+  /** The brand as printed in the Ministry lists ("NEBILET PLUS"), as read off a box, or the generic name for a generic pick. */
   brand: string;
-  /** The brand as a label value ("nebilet plus"). */
+  /** The brand as a label value ("nebilet plus"); "" when any brand will do. */
   brandKey: string;
   products: RegistryProduct[];
+  tier?: MedicineTier;
+  /** Picked by active ingredient: any brand. */
+  generic?: true;
 }
 
 export type IdentifyResult =
   | (MedicineChoice & { found: true; strength: string | null; form: string | null })
   | { found: false; reason: 'unreadable' | 'controlled' | 'unavailable' }
-  | { found: false; reason: 'not_listed'; name: string | null };
+  | { found: false; reason: 'not_listed' | 'no_ingredient'; name: string | null };
 
 /** Ask the AI which medicine a photo shows (an empty bottle, a strip, a label). The photo is not stored or published. */
 export function identifyMedicine(signer: NostrSigner, photo: string): Promise<IdentifyResult> {
@@ -99,7 +105,7 @@ export async function searchMedicines(signer: NostrSigner, q: string): Promise<M
 export type MedicineResolution =
   | (MedicineChoice & { found: true })
   | { found: false; reason: 'controlled' | 'unavailable' | 'unreadable' }
-  | { found: false; reason: 'not_listed'; name: string | null };
+  | { found: false; reason: 'not_listed' | 'no_ingredient'; name: string | null };
 
 /** Resolve a picked brand: the checker looks up its active ingredients and refuses controlled medicines. */
 export function resolveMedicine(signer: NostrSigner, brand: string): Promise<MedicineResolution> {

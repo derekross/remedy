@@ -16,18 +16,53 @@ const SALTS = new Set([
   'hydrochloride', 'hcl', 'dihydrochloride', 'sodium', 'potassium', 'calcium', 'magnesium', 'besylate', 'besilate',
   'maleate', 'phosphate', 'sulfate', 'sulphate', 'mesylate', 'mesilate', 'fumarate', 'succinate', 'tartrate',
   'citrate', 'acetate', 'bromide', 'hydrobromide', 'monohydrate', 'dihydrate', 'trihydrate', 'hemihydrate',
-  'anhydrous', 'base', 'hyclate', 'disodium', 'axetil', 'dipropionate', 'propionate', 'valerate', 'medoxomil',
-  'malate', 'oxalate', 'lactate', 'gluconate', 'carbonate',
+  'anhydrous', 'base', 'hbr', 'hyclate', 'disodium', 'axetil', 'dipropionate', 'propionate', 'valerate', 'medoxomil',
+  'malate', 'oxalate', 'lactate', 'gluconate', 'carbonate', 'nitrate', 'diethylamine',
 ]);
 
 const clean = (s: string) =>
   s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').trim();
 
-/** One ingredient name, salts dropped from the end ("nebivolol hydrochloride" → "nebivolol"). */
+/**
+ * Other names for the same ingredient → the INN Remedy keys by. US/USAN names
+ * (acetaminophen), British spellings, French spellings (as in Lebanon's lists)
+ * and vitamin names, so a CVS box and a Lebanese box land on the same key.
+ */
+export const INN_SYNONYMS: Readonly<Record<string, string>> = {
+  caffein: 'caffeine', 'vitamin b2': 'riboflavin', dimethindene: 'dimetindene', 'l-cystine': 'cystine',
+  acetaminophen: 'paracetamol', apap: 'paracetamol', paracetamolum: 'paracetamol',
+  albuterol: 'salbutamol', levalbuterol: 'levosalbutamol',
+  'acetylsalicylic acid': 'acetylsalicylic acid', aspirin: 'acetylsalicylic acid', asa: 'acetylsalicylic acid',
+  'n-acetylcysteine': 'acetylcysteine', 'n acetylcysteine': 'acetylcysteine', nac: 'acetylcysteine',
+  'vitamin c': 'ascorbic acid', 'vitamin b1': 'thiamine', 'vitamin b6': 'pyridoxine', 'vitamin b12': 'cyanocobalamin',
+  'vitamin d3': 'colecalciferol', cholecalciferol: 'colecalciferol', 'vitamin d': 'colecalciferol',
+  'vitamin a': 'retinol', 'vitamin e': 'tocopherol', 'vitamin k1': 'phytomenadione', phytonadione: 'phytomenadione',
+  'folic acid': 'folic acid', 'vitamin b9': 'folic acid',
+  glyburide: 'glibenclamide', meperidine: 'pethidine', lignocaine: 'lidocaine', frusemide: 'furosemide',
+  amoxycillin: 'amoxicillin', cephalexin: 'cefalexin', cyclosporine: 'ciclosporin', rifampin: 'rifampicin',
+  mesalamine: 'mesalazine', chlorpheniramine: 'chlorphenamine', dipyrone: 'metamizole', 'metamizole sodium': 'metamizole',
+  oestradiol: 'estradiol', beclomethasone: 'beclometasone', guaiphenesin: 'guaifenesin', sulphamethoxazole: 'sulfamethoxazole',
+  'valproic acid': 'valproic acid', 'sodium valproate': 'valproic acid', valproate: 'valproic acid',
+  thyroxine: 'levothyroxine', 'l-thyroxine': 'levothyroxine', 'l thyroxine': 'levothyroxine',
+  isoproterenol: 'isoprenaline', epinephrine: 'adrenaline', norepinephrine: 'noradrenaline',
+  nitroglycerin: 'glyceryl trinitrate', nitroglycerine: 'glyceryl trinitrate',
+  dextroamphetamine: 'dexamfetamine', dexamphetamine: 'dexamfetamine', 'methyl phenidate': 'methylphenidate',
+  propoxyphene: 'dextropropoxyphene', 'ethinyl estradiol': 'ethinylestradiol', ethinyloestradiol: 'ethinylestradiol',
+  'insulin glargine': 'insulin glargine', simethicone: 'simeticone', dimethicone: 'dimeticone',
+  hydroxyzine: 'hydroxyzine', 'clavulanic acid': 'clavulanic acid', clavulanate: 'clavulanic acid',
+  'potassium clavulanate': 'clavulanic acid', salmeterol: 'salmeterol', montelukast: 'montelukast',
+};
+
+/** One ingredient name, salts dropped from the end ("nebivolol hydrochloride" → "nebivolol"), synonyms mapped to the INN. */
 export function innName(raw: string): string {
-  const words = clean(raw).split(' ').filter(Boolean);
-  while (words.length > 1 && SALTS.has(words[words.length - 1])) words.pop();
-  return words.join(' ');
+  // A strength after the name ("acetaminophen 500 mg") isn't part of it.
+  const whole = clean(raw).replace(/\s+\d[\d. ]*(mg|g|mcg|ug|iu|ml|%)?(\s.*)?$/, '').trim();
+  if (INN_SYNONYMS[whole]) return INN_SYNONYMS[whole];
+  const words = whole.split(' ').filter(Boolean);
+  // Unless the name is nothing but salt words ("sodium citrate" is an ingredient itself).
+  if (!words.every((w) => SALTS.has(w))) while (words.length > 1 && SALTS.has(words[words.length - 1])) words.pop();
+  const name = words.join(' ');
+  return INN_SYNONYMS[name] ?? name;
 }
 
 /** The ingredients read off a box, split on + / , "and", cleaned and de-duplicated. */

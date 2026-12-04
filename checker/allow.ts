@@ -1,24 +1,44 @@
 /**
  * Which medicines Remedy accepts: THE single allow rule, used by /check (offers),
- * /identify (photo search for needs) and /medicines (typed search for needs).
+ * /identify (photo search for needs), /medicines and /medicine (typed search for needs).
  *
- * Interim rule (Derek, 2026-12-04): a medicine is accepted if and only if its
- * brand is on Lebanon's Ministry of Public Health lists in Marcel's brain
- * (marketed, non-marketed or newly registered) and it is not controlled.
- * Controlled medicines are blocked always, registered or not. If the lists
- * aren't loaded, nothing is accepted (fail closed).
+ * Marcel's restriction tiers (brain: drugs/wiki/medication-restriction-tiers.md).
+ * Derek: allow tier 1 and tier 2, i.e. OTC and normal prescription, by ACTIVE
+ * INGREDIENT, not brand ("CVS or Walgreens isn't approved, but the Ministry
+ * supports those active ingredients"):
  *
- * When Marcel's drugs/wiki/medicine-tiers page is published in the brain, its
- * tier 1 / tier 2 test plugs in HERE (after the controlled check, before the
- * Ministry match), and nowhere else.
+ *  1. Controlled → refused, always: Law 673 tables 1–3 from the brain (by substance),
+ *     plus Remedy's own hard-coded list as a safety net. Table 4 precursors
+ *     (pseudoephedrine) are not Marcel's controlled tier and pass.
+ *  2. OTC: the ingredient combination is on the National OTC list → allowed, tier "otc".
+ *  3. Normal prescription: the combination is that of a MARKETED product on the
+ *     Ministry lists (via the ingredient index, ingredients.ts) → allowed, tier "rx".
+ *     Registered-but-not-marketed is Marcel's "not available" tier: not enough.
+ *  4. Anything else → refused.
  *
- * The 10 seed cards no longer grant approval; they only supply Arabic/French
- * names when the medicine's ingredient matches one.
+ * Exact combination: a single-ingredient box needs a single-ingredient listed product;
+ * a combination needs that same combination (each part being listed separately is
+ * not enough). Brand and strength don't decide; the brand only adds a registry label.
+ * Without Law 673 or the Ministry list loaded, nothing passes (fail closed).
+ *
+ * The 10 seed cards only supply Arabic/French names.
  */
-import { controlledIngredients } from '../src/lib/remedy/controlled.ts';
 import { findCard, SEED_CARDS, type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
-import { brandMedicineKey, innKey, innList, brandLabel, prettyMedicineKey } from '../src/lib/remedy/medicineKey.ts';
-import { brandKey, brandProducts, matchBox, type Registry, type RegistryMatch, type RegistryProduct } from './registry.ts';
+import { brandLabel, innKey, innList, prettyMedicineKey } from '../src/lib/remedy/medicineKey.ts';
+import { searchIngredients, type IngredientIndex } from './ingredients.ts';
+import { brandKey, brandProducts, matchBox, rowsForBrand, type Registry, type RegistryMatch, type RegistryProduct } from './registry.ts';
+import { controlledBy, precursorsIn, type Law673, type OtcList } from './rules.ts';
+
+/** Marcel's tier 1 (over the counter) or tier 2 (normal prescription). */
+export type Tier = 'otc' | 'rx';
+
+/** Everything the rule reads, all from the brain. */
+export interface Lists {
+  reg?: Registry;
+  index?: IngredientIndex;
+  otc?: OtcList;
+  law673?: Law673;
+}
 
 export interface MedicineRead {
   brand: string | null;
@@ -30,18 +50,24 @@ export interface MedicineRead {
 
 export type Allowed = {
   ok: true;
-  /** The medicine key carried in the listing's ingredient label (see medicineKey.ts). */
+  /** The medicine key carried in the listing's ingredient label: the INN combination. */
   key: string;
-  /** The Ministry brand as a label value, e.g. "nebilet plus". */
+  /** The box brand as a label value when it is a Ministry or OTC brand ("nebilet plus"), else "". */
   brand: string;
   nameEn: string;
   nameAr: string;
   nameFr?: string;
-  /** A registered match: at this strength when the lists have it, else the brand at another strength. */
-  registry: Extract<RegistryMatch, { status: 'registered' }>;
+  tier: Tier;
+  /** Precursors present (Law 673 table 4): allowed, flagged in the log for Marcel. */
+  precursors: string[];
+  /** The box's own brand on the Ministry lists, when it is (a label, not the gate). */
+  registry?: Extract<RegistryMatch, { status: 'registered' }>;
+  /** Strengths and forms listed for this medicine (this brand's if listed, else any listed brand's). */
+  products: RegistryProduct[];
 };
 export type Refused =
   | { ok: false; reason: 'unreadable' }
+  | { ok: false; reason: 'no_ingredient'; name: string | null }
   | { ok: false; reason: 'controlled'; controlled: string[] }
   | { ok: false; reason: 'unavailable' }
   | { ok: false; reason: 'not_listed'; name: string | null };
@@ -53,62 +79,143 @@ export function namesFor(key: string, card: MedicineCard | undefined): { nameEn:
   return { nameEn: en, nameAr: en };
 }
 
-export function allowedMedicine(read: MedicineRead, reg: Registry | undefined): Allowed | Refused {
-  const inns = innList(read.ingredient, read.ingredients);
+const isMarketed = (reg: Registry, key: string) => (reg.byBrand.get(key) ?? []).some((r) => r.marketed);
+
+/** Marketed Ministry brands (keys) whose ingredients are exactly this combination. */
+export function marketedBrandsFor(l: Lists, combo: string): string[] {
+  if (!l.reg || !l.index) return [];
+  return (l.index.combos.get(combo) ?? []).filter((k) => isMarketed(l.reg!, k));
+}
+
+/** The tier of an ingredient combination, or undefined when it isn't OTC or marketed. */
+export function tierOf(l: Lists, combo: string): Tier | undefined {
+  if (l.otc?.combos.has(combo)) return 'otc';
+  if (marketedBrandsFor(l, combo).length > 0) return 'rx';
+  return undefined;
+}
+
+/** The OTC list entry for a box brand ("ADOL", "ADVIL COLD & SINUS"). */
+function otcBrand(l: Lists, brand: string | null) {
+  if (!brand || !l.otc) return undefined;
+  return l.otc.byBrand.get(brandKey(brand));
+}
+
+/** Products listed for a combination: this brand's when it's on the lists, else up to 4 marketed brands'. */
+function productsFor(l: Lists, combo: string, brandRows: ReturnType<typeof rowsForBrand>): RegistryProduct[] {
+  if (brandRows.length) return brandProducts(brandRows);
+  if (!l.reg) return [];
+  const rows = marketedBrandsFor(l, combo).slice(0, 4).flatMap((k) => l.reg!.byBrand.get(k) ?? []);
+  return brandProducts(rows).slice(0, 12);
+}
+
+const controlledNames = (l: Lists, texts: readonly (string | null | undefined)[]) => controlledBy(l.law673!, texts).map((c) => c.substance);
+
+export function allowedMedicine(read: MedicineRead, l: Lists): Allowed | Refused {
   const brand = read.brand?.trim() || null;
+  let inns = innList(read.ingredient, read.ingredients);
   if (!brand && inns.length === 0) return { ok: false, reason: 'unreadable' };
-  // Controlled first, always: by ingredient, and by brand words ("… CODEINE").
-  const controlled = controlledIngredients([...inns, read.ingredient, ...read.ingredients, brand]);
+  if (!l.reg || !l.law673) return { ok: false, reason: 'unavailable' };
+  // Controlled first, always: by what was read, and by brand words ("… CODEINE").
+  const controlled = controlledNames(l, [...inns, read.ingredient, ...read.ingredients, brand]);
   if (controlled.length > 0) return { ok: false, reason: 'controlled', controlled };
-  if (!reg) return { ok: false, reason: 'unavailable' };
-  // The Ministry lists are by brand: without a brand there is nothing to look up.
-  if (!brand) return { ok: false, reason: 'not_listed', name: inns.join(' + ') || null };
-  const exact = matchBox(reg, brand, read.strength, read.form);
-  const match = exact.status === 'registered' ? exact : matchBox(reg, brand, null, read.form);
-  if (match.status !== 'registered') return { ok: false, reason: 'not_listed', name: brand };
-  // A seed card supplies translations (and the ingredient, for a known brand read without one).
-  const brandCard = inns.length === 0 ? SEED_CARDS.find((c) => c.brands.some((b) => b.toLowerCase() === brand.toLowerCase())) : undefined;
-  const key = inns.length > 0 ? innKey(inns) : brandCard ? brandCard.ingredient : brandMedicineKey(match.brand);
-  const card = brandCard ?? (inns.length === 1 ? findCard(key) : undefined);
-  return { ok: true, key, brand: brandLabel(match.brand), ...namesFor(key, card), registry: match };
+
+  const rows = brand ? rowsForBrand(l.reg, brand) : [];
+  const otc = otcBrand(l, brand);
+  // No ingredient read: a listed brand's known ingredients stand in (the OTC list's are authoritative).
+  if (inns.length === 0) {
+    const known = otc?.inns ?? (rows.length ? l.index?.brands.get(brandKey(rows[0].brand)) ?? undefined : undefined);
+    if (!known?.length) return { ok: false, reason: 'no_ingredient', name: brand };
+    inns = [...known];
+    const c2 = controlledNames(l, inns);
+    if (c2.length > 0) return { ok: false, reason: 'controlled', controlled: c2 };
+  }
+
+  const key = innKey(inns);
+  let tier = tierOf(l, key);
+  // While the ingredient index is still being built: a box whose own brand is a marketed
+  // Ministry brand not indexed yet passes as prescription (its combination is, by definition, listed).
+  if (!tier && rows.length && rows.some((r) => r.marketed) && !l.index?.brands.has(brandKey(rows[0].brand))) tier = 'rx';
+  if (!tier && otc) tier = 'otc';
+  if (!tier) return { ok: false, reason: 'not_listed', name: prettyMedicineKey(key) };
+
+  let registry: Extract<RegistryMatch, { status: 'registered' }> | undefined;
+  if (brand && rows.length) {
+    const exact = matchBox(l.reg, brand, read.strength, read.form);
+    const any = exact.status === 'registered' ? exact : matchBox(l.reg, brand, null, read.form);
+    if (any.status === 'registered') registry = any;
+  }
+  const card = inns.length === 1 ? findCard(key) : undefined;
+  return {
+    ok: true,
+    key,
+    brand: registry ? brandLabel(registry.brand) : otc ? brandLabel(otc.brand) : '',
+    ...namesFor(key, card),
+    tier,
+    precursors: precursorsIn(l.law673, inns),
+    ...(registry ? { registry } : {}),
+    products: productsFor(l, key, rows),
+  };
 }
 
-/** The brand → medicine key for a need picked from the Ministry list (no ingredient known): a seed card's brand maps to its ingredient. */
-export function keyForBrand(brand: string): { key: string; card?: MedicineCard } {
-  const card = SEED_CARDS.find((c) => c.brands.some((b) => brandLabel(b) === brandLabel(brand)));
-  return card ? { key: card.ingredient, card } : { key: brandMedicineKey(brand) };
-}
-
-export interface BrandChoice {
+export interface MedicineOption {
+  /** The INN combination key, or a brand key ("brand:…") for a brand the index doesn't know yet. */
   ingredient: string;
   nameEn: string;
   nameAr: string;
   nameFr?: string;
+  /** The Ministry brand as printed ("NEBILET PLUS"), or the generic name for a generic pick. */
   brand: string;
+  /** The brand as a label value, "" for a generic pick. */
   brandKey: string;
   products: RegistryProduct[];
+  tier?: Tier;
+  /** Picked by ingredient (any brand), not by brand. */
+  generic?: true;
 }
 
 /**
- * A brand picked from the Ministry list in the Need form. The lists carry no
- * ingredients, so `inns` comes from the model's knowledge of the brand (null when
- * it doesn't know it): it keys the need by ingredient and runs the controlled
- * check, so "ABSTRAL" (fentanyl) or "SOLPADEINE" (codeine) can't be requested.
+ * A brand picked from the Ministry list in the Need form. `modelInns` is the model's
+ * knowledge of the brand, used only when neither the OTC list nor the index has it.
  */
-export function brandChoice(reg: Registry | undefined, brand: string, inns: readonly string[] | null): { ok: true; choice: BrandChoice } | Refused {
-  if (!reg) return { ok: false, reason: 'unavailable' };
-  const rows = reg.byBrand.get(brandKey(brand));
+export function brandChoice(l: Lists, brand: string, modelInns: readonly string[] | null): { ok: true; choice: MedicineOption } | Refused {
+  if (!l.reg || !l.law673) return { ok: false, reason: 'unavailable' };
+  const rows = l.reg.byBrand.get(brandKey(brand));
   if (!rows?.length) return { ok: false, reason: 'not_listed', name: brand };
-  const ingredients = innList(inns ?? []);
-  const controlled = controlledIngredients([...ingredients, brand]);
+  const k = brandKey(rows[0].brand);
+  const otc = l.otc?.byBrand.get(k);
+  const inns = innList(otc?.inns ?? l.index?.brands.get(k) ?? modelInns ?? []);
+  const controlled = controlledNames(l, [...inns, brand]);
   if (controlled.length > 0) return { ok: false, reason: 'controlled', controlled };
-  const fromBrand = keyForBrand(rows[0].brand);
-  const key = ingredients.length > 0 ? innKey(ingredients) : fromBrand.key;
-  const card = ingredients.length === 1 ? findCard(key) : ingredients.length === 0 ? fromBrand.card : undefined;
+  const card = SEED_CARDS.find((c) => c.brands.some((b) => brandLabel(b) === brandLabel(rows[0].brand)));
+  const key = inns.length ? innKey(inns) : card ? card.ingredient : `brand:${brandLabel(rows[0].brand)}`;
+  const marketed = rows.some((r) => r.marketed);
+  const tier: Tier | undefined = (inns.length ? tierOf(l, key) : undefined) ?? (otc ? 'otc' : marketed ? 'rx' : undefined);
+  if (!tier) return { ok: false, reason: 'not_listed', name: rows[0].brand };
+  const named = inns.length === 1 ? findCard(key) : inns.length === 0 ? card : undefined;
   return {
     ok: true,
-    choice: { ingredient: key, ...namesFor(key, card), brand: rows[0].brand, brandKey: brandLabel(rows[0].brand), products: brandProducts(rows) },
+    choice: { ingredient: key, ...namesFor(key, named), brand: rows[0].brand, brandKey: brandLabel(rows[0].brand), products: brandProducts(rows), tier },
   };
+}
+
+/** Generic picks for a typed ingredient name ("paracetamol", "acetaminophen"): OTC or marketed combinations, never controlled. */
+export function genericChoices(l: Lists, query: string, limit = 4): MedicineOption[] {
+  if (!l.reg || !l.law673) return [];
+  const q = innList(query)[0] ?? '';
+  if (q.length < 3) return [];
+  const combos = new Set<string>();
+  if (l.index) for (const c of searchIngredients(l.index, query, limit * 3)) combos.add(c);
+  if (l.otc) for (const c of l.otc.combos.keys()) if (c.split(' + ').some((inn) => inn.startsWith(q))) combos.add(c);
+  const out: MedicineOption[] = [];
+  const sorted = [...combos].sort((a, b) => Number(a.includes(' + ')) - Number(b.includes(' + ')) || a.length - b.length || a.localeCompare(b));
+  for (const combo of sorted) {
+    if (out.length >= limit) break;
+    const tier = tierOf(l, combo);
+    if (!tier || controlledNames(l, combo.split(' + ')).length > 0) continue;
+    const names = namesFor(combo, combo.includes(' + ') ? undefined : findCard(combo));
+    out.push({ ingredient: combo, ...names, brand: names.nameEn, brandKey: '', products: productsFor(l, combo, []), tier, generic: true });
+  }
+  return out;
 }
 
 /** Prompt for a brand's active ingredients (text only, no photo). */

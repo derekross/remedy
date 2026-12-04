@@ -89,7 +89,7 @@ const NeedPage = () => {
   const submit = () => {
     if (!medicine || !area) return;
     postNeed.mutate(
-      { ingredient: medicine.ingredient, brand: medicine.brandKey, nameEn: medicine.nameEn, strength, form, area: area.name, geohash: areaGeohash(area) },
+      { ingredient: medicine.ingredient, brand: medicine.brandKey || undefined, nameEn: medicine.nameEn, strength, form, area: area.name, geohash: areaGeohash(area) },
       {
         onSuccess: () => toast({ title: t('need.toast.posted'), description: t('need.toast.postedDescription') }),
         onError: () => toast({ title: t('need.toast.relaysFailed'), description: t('need.toast.relaysFailedDescription'), variant: 'destructive' }),
