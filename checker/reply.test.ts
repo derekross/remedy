@@ -48,22 +48,36 @@ describe('realOpeningSigns', () => {
   it('still drops wear', () => {
     expect(realOpeningSigns(['scuffed corner', 'creased box'])).toEqual([]);
   });
+  it('ignores outer-box-only damage without hiding medication-seal evidence', () => {
+    expect(realOpeningSigns(['outer box open', 'box flap torn', 'retail package tape cut'])).toEqual([]);
+    expect(realOpeningSigns([
+      'outer box open and bottle foil punctured',
+      'box damaged and medication seal broken',
+      'outer box open with loose pills',
+      'blister pocket empty',
+      'no bottle seal',
+    ])).toEqual([
+      'outer box open and bottle foil punctured',
+      'box damaged and medication seal broken',
+      'outer box open with loose pills',
+      'blister pocket empty',
+      'no bottle seal',
+    ]);
+  });
 });
 
 describe('packagingProblem', () => {
   const ok = { seal: 'intact' as const, contents: 'cannot_tell' as const, openingSigns: [] };
-  it('approves an intact closed carton (contents unseen is fine)', () => {
-    expect(packagingProblem(ok, 1)).toBeNull();
-    expect(packagingProblem(ok, 2)).toBeNull();
+  it('approves an intact medication seal (contents unseen is fine)', () => {
+    expect(packagingProblem(ok)).toBeNull();
   });
-  it('asks for a seal photo instead of calling it opened', () => {
-    expect(packagingProblem({ ...ok, seal: 'cannot_tell' }, 1)).toMatch(/Add a photo of the seal/);
-    expect(packagingProblem({ ...ok, seal: 'cannot_tell' }, 2)).toMatch(/Retake the seal photo/);
+  it('requires a clearer medication-and-seal photo when the seal is unclear', () => {
+    expect(packagingProblem({ ...ok, seal: 'cannot_tell' })).toMatch(/medication and its regular or foil seal visible together/);
   });
   it('rejects on evidence', () => {
-    expect(packagingProblem({ ...ok, seal: 'opened' }, 2)).toMatch(/looks opened/);
-    expect(packagingProblem({ ...ok, contents: 'used' }, 2)).toMatch(/used/);
-    expect(packagingProblem({ ...ok, openingSigns: ['flap torn'] }, 2)).toMatch(/flap torn/);
+    expect(packagingProblem({ ...ok, seal: 'opened' })).toMatch(/looks opened/);
+    expect(packagingProblem({ ...ok, contents: 'used' })).toMatch(/used/);
+    expect(packagingProblem({ ...ok, openingSigns: ['bottle foil torn'] })).toMatch(/bottle foil torn/);
   });
   it('reads new and legacy model keys', () => {
     expect(readCondition({ seal: 'Intact', contents: 'cannot_tell' })).toEqual({ seal: 'intact', contents: 'cannot_tell' });

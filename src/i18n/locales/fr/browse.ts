@@ -57,14 +57,14 @@ const browse: Translation<typeof en> = {
     title1: 'Trouvez le médicament.',
     title2: 'Pas seulement la marque.',
     intro: 'Des voisins partagent des médicaments scellés et inutilisés.',
-    share: { kicker: 'Partager', title: 'J’ai un médicament inutilisé', text: 'Photographiez une boîte scellée. L’IA la vérifie.' },
+    share: { kicker: 'Partager', title: 'J’ai un médicament inutilisé', text: 'Photographiez le médicament avec son scellé. L’IA le vérifie.' },
     browse: { kicker: 'Parcourir', title: 'Voir ce qui est disponible', text: 'Médicaments scellés près de vous.' },
     need: { kicker: 'Besoin', title: 'J’ai besoin d’un médicament', text: 'Toute marque au même principe actif.' },
     principles: 'Pas d’ordonnances · Pas de vente · Zones approximatives',
   },
   board: {
     title: 'Annonces',
-    intro: 'Boîtes scellées, vérifiées par l’IA.',
+    intro: 'Médicaments scellés, vérifiés par l’IA.',
     all: 'Tout',
   },
 };

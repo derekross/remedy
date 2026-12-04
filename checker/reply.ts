@@ -20,21 +20,25 @@ const TAMPER = /\b(torn|tear|tears|ripped|rip|open(ed|ing)?|lift(ed)?|cut|slit|b
 const ABSENT = /^(there is )?(no|missing|absent|without|lacks?|lacking)\b/i;
 const STICKER = /\b(seal|sticker|tamper|hologram|band)\b/i;
 const DAMAGE = /\b(torn|tear|ripped|cut|slit|broken|peel(ed)?|open(ed)?|lift(ed)?|re-?glued|re-?sealed|empty|loose|punctur\w*|removed)\b/i;
-const isNoSticker = (s: string) => ABSENT.test(s) && STICKER.test(s) && !DAMAGE.test(s);
+const MEDICATION = /\b(medication|medicine|bottle|blister|vial|ampoule|tube|sachet|jar|inner|primary|foil|induction|cap|ring|pills?|tablets?|capsules?|contents)\b/i;
+const OUTER_BOX = /\b(box|carton|cardboard|outer\s+packag(?:e|ing)|retail\s+packag(?:e|ing))\b/i;
+const isNoSticker = (s: string) => ABSENT.test(s) && STICKER.test(s) && !DAMAGE.test(s) && !MEDICATION.test(s);
+const isOuterBoxOnly = (s: string) => OUTER_BOX.test(s) && !MEDICATION.test(s);
 
 /** Words that only describe cosmetic wear. */
 const WEAR = /\b(crease[sd]?|creasing|wrinkl\w*|scuff\w*|scratch\w*|dent(ed|s)?|worn|wear|crush(ed)?|bent|fold(ed)?|faded?|smudg\w*|dirty|stain\w*|price|barcode|sticker|label|pen|marker|ink|scuffing|rubbed|corner|edge)\b/i;
 
 /**
- * Opening signs minus pure cosmetic wear. The prompt already says wear is not
- * opening; this catches a model that lists "scuffed corner" anyway. A sign that
- * mentions any tamper word ("torn corner", "seal sticker broken") is kept.
+ * Medication-seal opening signs, minus outer-box-only reports and cosmetic wear.
+ * The prompt already excludes both; these filters catch a model that includes them
+ * anyway. A sign that also names medication or its immediate container stays fail-closed.
  */
 export function tamperSigns(signs: string[]): string[] {
   return signs
     .map((s) => s.trim())
-    // "No seal sticker / tamper band visible" is not evidence: many boxes never had one (the glued flap is the seal).
-    .filter((s) => s && !isNoSticker(s))
+    .filter((s) => s && !isOuterBoxOnly(s))
+    // A generic missing sticker is not opening evidence; an explicit missing medication seal is.
+    .filter((s) => !isNoSticker(s))
     .filter((s) => TAMPER.test(s) || !WEAR.test(s));
 }
 
@@ -84,22 +88,19 @@ export function readCondition(raw: Record<string, unknown>): { seal: SealState; 
 }
 
 /**
- * Remedy's packaging rule. Reject only on EVIDENCE of opening; when the model
- * simply can't see the seal, ask for a (better) seal photo instead of calling
- * the box opened. A closed carton hides its contents, so `cannot_tell`
- * contents is fine. Returns the reason, or null when the packaging passes.
+ * Remedy's medication-seal rule. Genuine opening or usage evidence rejects;
+ * an unclear required photo cannot establish an intact seal. A sealed container
+ * hides its contents, so `cannot_tell` contents is fine. Returns the reason,
+ * or null when the medication seal passes.
  */
 export function packagingProblem(
   c: { seal: SealState; contents: ContentsState; openingSigns: string[] },
-  photoCount: number,
 ): string | null {
-  if (c.openingSigns.length > 0) return `The package looks opened: ${c.openingSigns.join(', ')}.`;
-  if (c.seal === 'opened') return 'The package looks opened. Only sealed, unused packages can be shared.';
-  if (c.contents === 'used') return 'Some of this package looks used. Only full, unused packages can be shared.';
+  if (c.openingSigns.length > 0) return `The medication seal looks opened or tampered with: ${c.openingSigns.join(', ')}.`;
+  if (c.seal === 'opened') return 'The medication looks opened. Only medication with an intact regular or foil seal can be shared.';
+  if (c.contents === 'used') return 'Some of this medication looks used. Only full, unused medication can be shared.';
   if (c.seal === 'cannot_tell') {
-    return photoCount < 2
-      ? 'Can’t confirm it’s sealed from the front. Add a photo of the seal or closing flap.'
-      : 'Couldn’t see the seal clearly. Retake the seal photo closer, in good light.';
+    return 'Retake the required photo with the medication and its regular or foil seal visible together, closer and in good light.';
   }
   return null;
 }

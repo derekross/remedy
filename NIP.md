@@ -33,32 +33,39 @@ listing, never the user's main key. Content is empty: no free text.
 Attestations NIP (Nathan Day). The checker service (`checker/server.ts`) signs,
 with its own key: `["e","<offer event id>"]`, `["p","<offerer>"]`, `["s","valid"]`,
 `valid_to` and `expiration` = end of the medicine's expiry month, content = what it
-saw ("Sealed, unused, Paracetamol 500 mg tablet, exp 2027-06"). It points at the
+saw ("Medication seal intact, unused, Paracetamol 500 mg tablet, exp 2027-06"). It points at the
 exact event id, so re-publishing the listing with different details drops the
 approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
-The check requires a front photo and accepts an optional seal/opening-flap photo.
+The check requires a photo of the medication together with its regular manufacturer
+or foil seal and accepts one optional miscellaneous photo for the label, expiry,
+box or other supporting details. The required photo must show both the medication
+and its seal; a box-only or seal-only view is insufficient. An outer box may be
+open, damaged or missing. Only the required medication photo is published.
+
 The model reports what it sees (`seal`: intact / opened / cannot_tell; `contents`: untouched /
-used / cannot_tell), and the checker decides: only visible opening evidence rejects an offer. A
-closed carton's unseen contents are fine; a seal it can't see asks for a (better) seal photo instead
-of calling the box opened. Confidence is about reading the label, not the contents.
+used / cannot_tell), and the checker decides. Genuine opening, tamper or usage evidence
+rejects an offer, including evidence in the optional photo. An unclear required photo
+cannot establish an intact seal and is not approved; a sealed container's unseen
+contents are fine. Confidence is about reading the label, not a guarantee of
+real-world medication recognition.
 
 **Controlled medicines.** The model only reports the active ingredients printed on
-the box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines
-and Z-drugs, stimulants, barbiturates, pregabalin) decides, so the same box always
+the label or box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines
+and Z-drugs, stimulants, barbiturates, pregabalin) decides, so the same medicine always
 gets the same answer.
 
 **Lebanon MoPH registry.** When the checker can read the Ministry of Public
 Health drug lists (from the partner pharmacist's Finite brain, `checker/finite.ts`)
-and the box's brand and strength are on them, the approval carries:
+and the medication's brand and strength are on them, the approval carries:
 
 ```json
 ["registry", "lb-moph", "<MoPH registration number>", "<list date YYYY-MM-DD>", "marketed" | "not-marketed"]
 ```
 
 and its content says so. Clients show "MoPH registered" only for this tag on an
-approval from a trusted checker key. A box that is not on the lists is still
+approval from a trusted checker key. A medicine that is not on the lists is still
 approved (medicine also comes from abroad); it just carries no tag.
 
 ## Private messages: NIP-17 (kind 14, sealed and gift-wrapped)

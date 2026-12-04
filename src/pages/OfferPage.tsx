@@ -29,11 +29,11 @@ import { watermarkPhoto } from '@/lib/remedy/watermark';
 import { nip19 } from 'nostr-tools';
 import { cn } from '@/lib/utils';
 
-type Slot = 'front' | 'seal';
+type Slot = 'seal' | 'misc';
 
 const SLOTS: { id: Slot; label: Key; hint: Key; optional?: boolean }[] = [
-  { id: 'front', label: 'offer.slots.front.label', hint: 'offer.slots.front.hint' },
-  { id: 'seal', label: 'offer.slots.seal.label', hint: 'offer.slots.seal.hint', optional: true },
+  { id: 'seal', label: 'offer.slots.seal.label', hint: 'offer.slots.seal.hint' },
+  { id: 'misc', label: 'offer.slots.misc.label', hint: 'offer.slots.misc.hint', optional: true },
 ];
 
 /** Dosage form from the checker ("tablet") in the current language; unknown forms stay as given. */
@@ -187,12 +187,12 @@ const OfferPage = () => {
   };
 
   const runCheck = async () => {
-    if (!user || !photos.front) return;
+    if (!user || !photos.seal) return;
     setChecking(true);
     try {
-      const packagePhotos: [string] | [string, string] = photos.seal
-        ? [photos.front.dataUrl, photos.seal.dataUrl]
-        : [photos.front.dataUrl];
+      const packagePhotos: [string] | [string, string] = photos.misc
+        ? [photos.seal.dataUrl, photos.misc.dataUrl]
+        : [photos.seal.dataUrl];
       setResult(await checkPackage(user.signer, packagePhotos));
     } catch (err) {
       toast({ title: t('offer.toast.checkerUnavailable'), description: (err as Error).message, variant: 'destructive' });
@@ -211,13 +211,13 @@ const OfferPage = () => {
 
   const publish = async () => {
     const area = findArea(areaName);
-    if (!user || !result?.approved || !area || !photos.front) return;
+    if (!user || !result?.approved || !area || !photos.seal) return;
     setPublishing(true);
     try {
       const { listing } = result;
       // The public copy carries the poster's short npub (after the AI read the clean photo).
       const npub = nip19.npubEncode(user.pubkey);
-      const marked = await watermarkPhoto(photos.front.blob, `${npub.slice(0, 9)}…${npub.slice(-4)}`);
+      const marked = await watermarkPhoto(photos.seal.blob, `${npub.slice(0, 9)}…${npub.slice(-4)}`);
       const file = new File([marked], 'medicine.jpg', { type: 'image/jpeg' });
       const uploaded = await upload.mutateAsync(file);
       const event = await user.signer.signEvent({
@@ -271,13 +271,13 @@ const OfferPage = () => {
                 <PhotoSlot key={s.id} slot={s} photo={photos[s.id]} onPick={(f) => pick(s.id, f)} onRemove={() => remove(s.id)} />
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">{t('offer.sealOptionalHelp')}</p>
+            <p className="text-sm text-muted-foreground">{t('offer.miscOptionalHelp')}</p>
             <p className="text-sm text-muted-foreground">{t('offer.photoPrivacy')}</p>
 
             {!result && (
               <Button
                 onClick={runCheck}
-                disabled={!photos.front || checking}
+                disabled={!photos.seal || checking}
                 className="w-full"
                 size="lg"
               >
@@ -310,7 +310,7 @@ const OfferPage = () => {
                 {/* Confirm (mock style): photo preview, then what the AI read as an iOS table. */}
                 <div className="overflow-hidden rounded-[24px] bg-gradient-to-br from-tint-soft to-background p-3 ring-1 ring-black/[0.04]">
                   <div className="flex items-center gap-3 rounded-2xl bg-card/80 p-3 backdrop-blur">
-                    {photos.front && <img src={photos.front.dataUrl} alt="" className="size-20 shrink-0 rounded-xl object-cover" />}
+                    {photos.seal && <img src={photos.seal.dataUrl} alt="" className="size-20 shrink-0 rounded-xl object-cover" />}
                     <div className="min-w-0">
                       <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{t('offer.approved.title')}</p>
                       <p className="text-[24px] font-semibold leading-tight tracking-tight">
