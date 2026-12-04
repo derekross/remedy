@@ -26,6 +26,12 @@ const browse = {
   },
   emptyOffers: 'No offers yet.',
   emptyNeeds: 'No requests yet.',
+  mine: {
+    hidden: { one: '1 offer you reported is hidden on this device.', other: '{count} offers you reported are hidden on this device.' },
+    shown: { one: '1 offer you hid is shown.', other: '{count} offers you hid are shown.' },
+    show: 'Show',
+    hide: 'Hide again',
+  },
   flagged: {
     hidden: {
       one: '1 flagged offer hidden.',

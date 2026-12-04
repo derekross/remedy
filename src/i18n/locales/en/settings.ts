@@ -33,6 +33,7 @@ const settings = {
     title: 'Trust and verification',
     description: 'Who you trust, pharmacist checks, and reports of fake medicine.',
     open: 'Open Trust',
+    openReports: { one: '1 report to review', other: '{count} reports to review' },
   },
   language: {
     title: 'Language',

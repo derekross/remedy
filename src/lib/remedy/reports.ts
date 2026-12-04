@@ -69,3 +69,18 @@ export function tallyReports(events: NostrEvent[], posters: Map<string, string>)
   }
   return out;
 }
+
+/** localStorage key: offer id → report count when a reviewer dismissed it (new reports bring it back). */
+export const DISMISSED_REPORTS_KEY = 'remedy:dismissed-reports';
+
+/** The review queue: reported offers not dismissed at their current count, most reported first. */
+export function openReports<O extends { event: Pick<NostrEvent, 'id'> }>(
+  offers: O[],
+  tally: Map<string, OfferReports> | undefined,
+  dismissed: Record<string, number>,
+): { offer: O; r: OfferReports }[] {
+  return offers
+    .map((offer) => ({ offer, r: tally?.get(offer.event.id) }))
+    .filter((x): x is { offer: O; r: OfferReports } => Boolean(x.r) && (dismissed[x.offer.event.id] ?? 0) < x.r!.total)
+    .sort((a, b) => b.r.total - a.r.total);
+}

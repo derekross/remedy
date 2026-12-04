@@ -35,6 +35,7 @@ const settings: Translation<typeof en> = {
     title: 'Confiance et vérification',
     description: 'Les personnes de confiance, vérifications des pharmaciens et signalements de faux médicaments.',
     open: 'Ouvrir Confiance',
+    openReports: { one: '1 signalement à examiner', other: '{count} signalements à examiner' },
   },
   language: {
     title: 'Langue',

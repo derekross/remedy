@@ -35,6 +35,7 @@ const settings: Translation<typeof en> = {
     title: 'الثقة والتحقق',
     description: 'من تثق به، وفحوصات الصيادلة، والإبلاغ عن الأدوية المزيفة.',
     open: 'فتح الثقة',
+    openReports: { zero: 'بلاغات للمراجعة: {count}', one: 'بلاغ واحد للمراجعة', two: 'بلاغات للمراجعة: {count}', few: 'بلاغات للمراجعة: {count}', many: 'بلاغات للمراجعة: {count}', other: 'بلاغات للمراجعة: {count}' },
   },
   language: {
     title: 'اللغة',

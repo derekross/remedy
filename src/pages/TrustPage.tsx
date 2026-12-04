@@ -29,7 +29,7 @@ import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useOffers } from '@/hooks/useRemedyListings';
 import { useReports } from '@/hooks/useReports';
 import { useT, type Key } from '@/i18n';
-import { REPORT_REASONS, type OfferReports, type ReportReason } from '@/lib/remedy/reports';
+import { DISMISSED_REPORTS_KEY, openReports, REPORT_REASONS, type ReportReason } from '@/lib/remedy/reports';
 import { MAX_HOPS, toHexPubkey, type Claim } from '@/lib/remedy/trust';
 import { LICENSE_SUBJECT, parseLicenseMessage } from '@/lib/remedy/verification';
 
@@ -64,8 +64,6 @@ function PersonName({ pubkey, trust }: { pubkey: string; trust?: TrustState }) {
   );
 }
 
-const DISMISSED_KEY = 'remedy:dismissed-reports';
-
 /** Verifier review queue for anonymous reports on offers. */
 function ReportsCard({ me }: { me: string }) {
   const offers = useOffers();
@@ -75,13 +73,10 @@ function ReportsCard({ me }: { me: string }) {
   const { toast } = useToast();
   const { t, pick } = useT();
   // offer id → report count when dismissed; new reports bring it back.
-  const [dismissed, setDismissed] = useLocalStorage<Record<string, number>>(DISMISSED_KEY, {});
+  const [dismissed, setDismissed] = useLocalStorage<Record<string, number>>(DISMISSED_REPORTS_KEY, {});
   const dismiss = (id: string, total: number) => setDismissed({ ...dismissed, [id]: total });
 
-  const queue = active
-    .map((o) => ({ offer: o, r: reports.data?.get(o.event.id) }))
-    .filter((x): x is { offer: (typeof active)[number]; r: OfferReports } => Boolean(x.r) && (dismissed[x.offer.event.id] ?? 0) < x.r!.total)
-    .sort((a, b) => b.r.total - a.r.total);
+  const queue = openReports(active, reports.data, dismissed);
 
   return (
     <Card>

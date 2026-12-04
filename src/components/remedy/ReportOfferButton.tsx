@@ -1,19 +1,26 @@
 import { useState } from 'react';
-import { Flag, Loader2 } from 'lucide-react';
+import { EyeOff, Eye, Flag, Loader2 } from 'lucide-react';
 import type { NostrEvent } from '@nostrify/nostrify';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useMyReports } from '@/hooks/useMyReports';
 import { useReportOffer } from '@/hooks/useReports';
 import { useToast } from '@/hooks/useToast';
+import { hideOffer, isHiddenByMe, isReportedByMe, markReported, unhideOffer } from '@/lib/remedy/myReports';
 import { REPORT_REASONS, type ReportReason } from '@/lib/remedy/reports';
 import { useT } from '@/i18n';
 
-/** "Report" on an offer: anonymous, reviewed by verifiers, never hides anything on its own. */
+/**
+ * "Report" on an offer: anonymous, reviewed by verified pharmacists, never hides
+ * anything for anyone else. Once this device reported an offer, the card says so
+ * and offers "Hide it for me" (this device only), undone with "Show it again".
+ */
 export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'pubkey'> }) {
   const [open, setOpen] = useState(false);
+  const mine = useMyReports();
   const [reason, setReason] = useState<ReportReason | undefined>(undefined);
   const report = useReportOffer();
   const { toast } = useToast();
@@ -25,6 +32,7 @@ export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'p
       { offer, reason },
       {
         onSuccess: () => {
+          mine.update((m) => markReported(m, offer.id));
           setOpen(false);
           setReason(undefined);
           toast({ title: t('listing.report.sent'), description: t('listing.report.sentDescription') });
@@ -33,6 +41,27 @@ export function ReportOfferButton({ offer }: { offer: Pick<NostrEvent, 'id' | 'p
       },
     );
   };
+
+  if (isReportedByMe(mine.state, offer.id)) {
+    const hidden = isHiddenByMe(mine.state, offer.id);
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="inline-flex items-center gap-1.5 type-footnote font-medium text-muted-foreground">
+          <Flag className="size-3.5" aria-hidden />
+          {t('listing.report.reportedByMe')}
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+          onClick={() => mine.update((m) => (hidden ? unhideOffer(m, offer.id) : hideOffer(m, offer.id)))}
+        >
+          {hidden ? <Eye className="size-4" aria-hidden /> : <EyeOff className="size-4" aria-hidden />}
+          {hidden ? t('listing.report.unhide') : t('listing.report.hideForMe')}
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

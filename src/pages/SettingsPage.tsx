@@ -27,6 +27,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useOpenReportCount } from '@/hooks/useReports';
+import { useTrust } from '@/hooks/useTrust';
 import { useInstallState } from '@/hooks/useInstallState';
 import { recordBackup, useKeyBackup } from '@/hooks/useKeyBackup';
 import { useLoginActions } from '@/hooks/useLoginActions';
@@ -227,6 +229,10 @@ const SettingsPage = () => {
   const { t, lang } = useT();
   useSeoMeta({ title: t('settings.seo.title'), description: t('settings.seo.description') });
   const [signerOpen, setSignerOpen] = useState(false);
+  // Verified pharmacists see how many reports wait for review.
+  const { user } = useCurrentUser();
+  const trust = useTrust();
+  const openReportCount = useOpenReportCount(user?.pubkey, Boolean(user && trust.data?.pharmacists.has(user.pubkey)));
 
   return (
     <RemedyLayout>
@@ -278,7 +284,13 @@ const SettingsPage = () => {
           <CardContent>
             <Button asChild variant="outline">
               <Link to="/trust">
-                {t('settings.trust.open')} <ChevronRight className="size-4 rtl:rotate-180" aria-hidden />
+                {t('settings.trust.open')}
+                {openReportCount > 0 && (
+                  <span className="rounded-full bg-flag px-2 py-0.5 text-xs font-semibold text-white" aria-label={t('settings.trust.openReports', { count: openReportCount })}>
+                    {openReportCount}
+                  </span>
+                )}
+                <ChevronRight className="size-4 rtl:rotate-180" aria-hidden />
               </Link>
             </Button>
           </CardContent>
