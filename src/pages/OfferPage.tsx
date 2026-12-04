@@ -241,7 +241,7 @@ const OfferPage = () => {
       await nostr.event(attestation, { signal: AbortSignal.timeout(8000) });
       await queryClient.invalidateQueries({ queryKey: ['remedy', 'offers'] });
       toast({ title: t('offer.toast.listed'), description: t('offer.toast.listedHelp') });
-      navigate('/');
+      navigate('/browse');
     } catch (err) {
       toast({ title: t('offer.toast.listError'), description: (err as Error).message, variant: 'destructive' });
     } finally {
@@ -253,7 +253,7 @@ const OfferPage = () => {
     <RemedyLayout>
       <PageHeader
         title={t('offer.title')}
-        back="/"
+        back="/browse"
         pill={result ? (result.approved ? <Pill tone="green">{t('offer.confirm.ready')}</Pill> : <Pill tone="amber">{t('offer.rejected.title')}</Pill>) : undefined}
       >
         <p className="text-lg text-muted-foreground">{t('offer.intro')}</p>

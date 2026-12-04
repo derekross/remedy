@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { ScrollToTop } from "./components/ScrollToTop";
 
 import Index from "./pages/Index";
+import LandingPage from "./pages/LandingPage";
 import NeedPage from "./pages/NeedPage";
 import OfferPage from "./pages/OfferPage";
 import SettingsPage from "./pages/SettingsPage";
@@ -17,7 +18,8 @@ export function AppRouter() {
     <BrowserRouter>
       <ScrollToTop />
       <Routes>
-        <Route path="/" element={<Index />} />
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/browse" element={<Index />} />
         <Route path="/need" element={<NeedPage />} />
         <Route path="/offer" element={<OfferPage />} />
         <Route path="/settings" element={<SettingsPage />} />

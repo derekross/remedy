@@ -224,7 +224,7 @@ const SettingsPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title={t('settings.title')} back="/" />
+      <PageHeader title={t('settings.title')} back="/browse" />
 
       <div className="space-y-6">
         <ProfileCard />

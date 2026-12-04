@@ -296,7 +296,7 @@ const VerifyPage = () => {
               </AlertDescription>
             </Alert>
             <Button asChild variant="outline">
-              <Link to="/">{t('verify.done.home')}</Link>
+              <Link to="/browse">{t('verify.done.home')}</Link>
             </Button>
           </CardContent>
         </Card>
