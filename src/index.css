@@ -174,6 +174,7 @@
   --caution-ink: #8a4b00;
   --verified-soft: #e3f5e8;
   --verified-ink: #1e7a34;
+  --impact-need: #c45f00; /* Impact page: requests (white icons on it: 3.9:1) */
 
   /* Legacy Carton aliases (deprecated): ink = hairline, band = accent, blush = soft tint */
   --ink: rgba(60, 60, 67, 0.22);
@@ -456,6 +457,13 @@
 }
 .remedy-area--offers { fill: var(--band); fill-opacity: 0.28; }
 .remedy-area--needs { fill: var(--foreground); fill-opacity: 0.14; }
+/* Impact page: a cell that got a listing while the page was open. */
+@media (prefers-reduced-motion: no-preference) {
+  .remedy-area--pulse { animation: remedy-area-pulse 1.4s ease-in-out 6; }
+}
+@keyframes remedy-area-pulse {
+  50% { fill-opacity: 0.7; }
+}
 .remedy-bubble-anchor { background: none; border: 0; }
 .remedy-bubble {
   position: absolute;

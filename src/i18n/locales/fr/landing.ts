@@ -7,6 +7,7 @@ const landing: Translation<typeof en> = {
     description: 'Partagez des médicaments scellés et inutilisés avec ceux qui en ont besoin. L’IA vérifie chaque emballage, les pharmaciens se portent garants, et aucune entreprise ne peut les supprimer.',
   },
   open: 'Ouvrir Remedy',
+  live: 'Voir en direct',
   hero: {
     title: 'Des médicaments partagés. Personne ne peut les supprimer.',
     lead: 'Des médicaments scellés, de ceux qui en ont à ceux qui en ont besoin.',
