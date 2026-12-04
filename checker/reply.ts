@@ -37,3 +37,60 @@ export function tamperSigns(signs: string[]): string[] {
     .filter((s) => s && !isNoSticker(s))
     .filter((s) => TAMPER.test(s) || !WEAR.test(s));
 }
+
+/**
+ * Phrases a model writes when it saw NO opening ("flap intact", "no signs of
+ * tampering", "not opened"). Stripped before looking for damage words, so a
+ * reassurance listed under opening_signs never rejects a box.
+ */
+const NEGATED_SRC = String.raw`\b(no|not|never|without|none of)\s+(\w+\s+){0,3}?(sign|signs|evidence|opened|opening|torn|tear|broken|tamper\w*|damage\w*|cut|peeled|removed|missing)\b(\s+(of|to|or)\s+\w+)*`;
+const NEGATED_ALL = new RegExp(NEGATED_SRC, 'gi');
+const NEGATED = new RegExp(NEGATED_SRC, 'i');
+const REASSURING = /\b(intact|unopened|un-opened|undamaged|sealed|still (glued|closed|sealed)|glued shut|shut|closed|none|n\/a)\b/i;
+/** "Opening flap" is the flap's name, not evidence it was opened. */
+const FLAP_NAME = /\bopening (flap|end|tab|side|edge|strip)\b/gi;
+
+/** Signs that still claim real damage once reassurances ("not opened", "seal intact") are removed. */
+export function realOpeningSigns(signs: string[]): string[] {
+  return tamperSigns(signs).filter((s) => {
+    const rest = s.replace(FLAP_NAME, 'flap').replace(NEGATED_ALL, ' ');
+    if (TAMPER.test(rest)) return true;
+    return !REASSURING.test(s) && rest.trim() !== '' && !NEGATED.test(s);
+  });
+}
+
+export type SealState = 'intact' | 'opened' | 'cannot_tell';
+export type ContentsState = 'untouched' | 'used' | 'cannot_tell';
+
+const oneOf = <T extends string>(v: unknown, values: readonly T[]): T | undefined =>
+  (typeof v === 'string' && (values as readonly string[]).includes(v.trim().toLowerCase()) ? v.trim().toLowerCase() as T : undefined);
+
+/** The model's seal/contents answer; the older boolean `sealed`/`unused` keys still count. */
+export function readCondition(raw: Record<string, unknown>): { seal: SealState; contents: ContentsState } {
+  const seal = oneOf(raw.seal, ['intact', 'opened', 'cannot_tell'] as const)
+    ?? (raw.sealed === true ? 'intact' : 'cannot_tell');
+  const contents = oneOf(raw.contents, ['untouched', 'used', 'cannot_tell'] as const)
+    ?? (raw.unused === true ? 'untouched' : 'cannot_tell');
+  return { seal, contents };
+}
+
+/**
+ * Remedy's packaging rule. Reject only on EVIDENCE of opening; when the model
+ * simply can't see the seal, ask for a (better) seal photo instead of calling
+ * the box opened. A closed carton hides its contents, so `cannot_tell`
+ * contents is fine. Returns the reason, or null when the packaging passes.
+ */
+export function packagingProblem(
+  c: { seal: SealState; contents: ContentsState; openingSigns: string[] },
+  photoCount: number,
+): string | null {
+  if (c.openingSigns.length > 0) return `The package looks opened: ${c.openingSigns.join(', ')}.`;
+  if (c.seal === 'opened') return 'The package looks opened. Only sealed, unused packages can be shared.';
+  if (c.contents === 'used') return 'Some of this package looks used. Only full, unused packages can be shared.';
+  if (c.seal === 'cannot_tell') {
+    return photoCount < 2
+      ? 'Can’t confirm it’s sealed from the front. Add a photo of the seal or closing flap.'
+      : 'Couldn’t see the seal clearly. Retake the seal photo closer, in good light.';
+  }
+  return null;
+}

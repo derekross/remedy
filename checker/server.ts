@@ -14,7 +14,7 @@
  * Run:  node checker/server.ts   (reads checker/.env if present)
  * Env:  see checker/.env.example
  */
-import { jsonObjectIn, tamperSigns } from './reply.ts';
+import { jsonObjectIn, packagingProblem, readCondition, realOpeningSigns, type ContentsState, type SealState } from './reply.ts';
 import { brandsInQuestion, brandSummary, matchBox, type RegistryMatch } from './registry.ts';
 import { currentRegistry, initFinite, searchBrain, startRegistry } from './finite.ts';
 import { controlledIngredients } from '../src/lib/remedy/controlled.ts';
@@ -108,15 +108,17 @@ interface VisionResult {
   batch: string | null;
   /** Every active ingredient printed on the box: the controlled list decides on these, not the model. */
   ingredients: string[];
-  sealed: boolean;
-  unused: boolean;
+  seal: SealState;
+  contents: ContentsState;
   opening_signs: string[];
+  /** Cosmetic wear the model saw; logged only, never a reason to reject. */
+  wear: string[];
   confidence: number;
 }
 
 const PROMPT = `You check photos of medicine packages for a medicine-sharing app.
 Photo 1 is the front of the package. A second photo, when supplied, shows the seal or opening flap.
-The second photo is optional: its absence is not damage or opening evidence. Use only the supplied views. If they do not show enough to conclude that the package is sealed or unused, set "sealed" or "unused" to false and use low confidence instead of guessing.
+The second photo is optional: its absence is not damage or opening evidence. Report only what you can SEE; when you cannot see something, say "cannot_tell" rather than guessing either way.
 Packaging may be in Arabic, French or English.
 
 Return ONLY a JSON object with these keys:
@@ -128,14 +130,15 @@ Return ONLY a JSON object with these keys:
 - "expiry": expiry date as "YYYY-MM", or null if not visible
 - "batch": batch/lot number, or null
 - "ingredients": EVERY active ingredient printed on the box, as lowercase international nonproprietary names, e.g. ["paracetamol", "codeine phosphate"]. Combination products list each one. Read them from the box; do not guess
-- "sealed": true if the package has not been opened since it left the factory. Many boxes have no seal sticker or tamper band: a closing flap that is still glued shut and intact counts as sealed. A missing sticker is not a reason to say false.
-- "unused": true only if nothing appears to have been removed
-- "opening_signs": evidence the package was OPENED or TAMPERED WITH, only: a torn, lifted, cut or re-glued flap; a broken, cut or peeled seal sticker or tamper band; cut or re-applied tape; opened, pushed-through or empty blister pockets; loose pills; a punctured or missing bottle seal. Empty list if none.
+- "seal": "intact" if the package visibly has not been opened since it left the factory (a closing flap still glued shut and intact counts: many boxes have no seal sticker or tamper band, and a missing sticker is NOT opening); "opened" only if you SEE the flap, seal or band opened, torn, cut, lifted or re-glued; "cannot_tell" if the closing flap or seal is not visible in the photos
+- "contents": "used" only if you SEE removed or missing contents (empty or pushed-through blister pockets, loose pills, a lower fill level); "untouched" if you can see full contents; "cannot_tell" for a closed box whose contents you cannot see (this is normal and fine)
+- "opening_signs": visible evidence the package was OPENED or TAMPERED WITH, only: a torn, lifted, cut or re-glued flap; a broken, cut or peeled seal sticker or tamper band; cut or re-applied tape; opened, pushed-through or empty blister pockets; loose pills; a punctured or missing bottle seal. Empty list if none.
 - "wear": cosmetic wear that does NOT mean the package was opened, listed separately: creases, wrinkles, scuffs, dents, crushed or worn corners and edges, faded or scratched print, pharmacy price or barcode stickers, pen marks. Empty list if none.
-- "confidence": 0 to 1, how sure you are about all of the above
+- "confidence": 0 to 1, how sure you are that you READ the label correctly (name, ingredient, strength, expiry). Not about the contents you cannot see: a closed box is normal
 
 Boxes that were carried around, stored at home or sat on a pharmacy shelf are often creased or scuffed. That is normal and must NOT go in "opening_signs" and must NOT make "sealed" false.
-Be strict about real opening: if the closing flap or seal itself looks opened, set "sealed" to false. Never guess an expiry date.`;
+Never put reassurances in "opening_signs" (no "flap intact", "no signs of opening"): leave it empty instead.
+Be strict about REAL opening you can see: if the closing flap or seal itself looks opened, set "seal" to "opened". Never guess an expiry date.`;
 
 async function askVisionModel(photos: string[]): Promise<VisionResult> {
   let raw: Partial<VisionResult> | undefined;
@@ -181,10 +184,10 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
     expiry: raw.expiry && /^\d{4}-\d{2}$/.test(raw.expiry) ? raw.expiry : null,
     batch: raw.batch ?? null,
     ingredients: Array.isArray(raw.ingredients) ? raw.ingredients.map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 10) : [],
-    sealed: raw.sealed === true,
-    unused: raw.unused === true,
-    // Backstop: drop signs that only describe cosmetic wear (creases, scuffs), keep anything about opening.
-    opening_signs: tamperSigns(Array.isArray(raw.opening_signs) ? raw.opening_signs.map(String) : []),
+    ...readCondition(raw as Record<string, unknown>),
+    // Backstop: drop cosmetic wear (creases, scuffs) and reassurances ("flap intact"), keep real opening evidence.
+    opening_signs: realOpeningSigns(Array.isArray(raw.opening_signs) ? raw.opening_signs.map(String) : []),
+    wear: Array.isArray(raw.wear) ? raw.wear.map(String).slice(0, 10) : [],
     confidence: typeof raw.confidence === 'number' ? raw.confidence : 0,
   };
 }
@@ -228,7 +231,7 @@ function cardFor(ingredient: string | null, brand: string | null): MedicineCard 
   return b ? SEED_CARDS.find((c) => c.brands.some((x) => x.toLowerCase() === b)) : undefined;
 }
 
-function decide(v: VisionResult): Decision {
+function decide(v: VisionResult, photoCount: number): Decision {
   const card = cardFor(v.ingredient, v.brand);
   const nowYm = new Date().toISOString().slice(0, 7);
   if (!v.readable) return { approved: false, reason: 'Can’t read the box clearly. Retake the photo in good light.' };
@@ -238,12 +241,13 @@ function decide(v: VisionResult): Decision {
     return { approved: false, reason: `Controlled medicines can’t be shared on Remedy${controlled.length ? ` (${controlled.join(', ')})` : ''}.` };
   }
   if (!card) return { approved: false, reason: 'This medicine isn’t in Remedy’s pharmacist-approved list yet.' };
-  if (v.opening_signs.length > 0) return { approved: false, reason: `The package looks opened: ${v.opening_signs.join(', ')}.` };
-  if (!v.sealed || !v.unused) return { approved: false, reason: 'Only full, unused, sealed packages can be shared.' };
+  // Reject on evidence of opening only; "can't see the seal" asks for a seal photo instead.
+  const packaging = packagingProblem({ seal: v.seal, contents: v.contents, openingSigns: v.opening_signs }, photoCount);
+  if (packaging) return { approved: false, reason: packaging };
   if (!v.expiry) return { approved: false, reason: 'Can’t see the expiry date. Include it in the photo.' };
   if (v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
   if (!v.strength) return { approved: false, reason: 'Can’t read the strength. Retake the photo.' };
-  if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Not sure enough about this package. Retake the front photo or add the optional seal view.' };
+  if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Couldn’t read the label clearly. Retake the front photo in good light, close up.' };
   return { approved: true, reason: null, card };
 }
 
@@ -378,8 +382,10 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   rateLimit([`pk:${pubkey}`, `ip:${ip}`]);
 
   const vision = await askVisionModel(photos);
-  const decision = decide(vision);
+  const decision = decide(vision, photos.length);
   console.log(`[check] ${pubkey.slice(0, 8)} ${decision.approved ? 'APPROVED' : 'REJECTED'} ${vision.ingredient ?? '?'} ${vision.strength ?? ''} ${decision.reason ?? ''}`);
+  // What the model saw, for diagnosing wrong rejections. No photos, no keys.
+  console.log(`[seen] photos=${photos.length} seal=${vision.seal} contents=${vision.contents} confidence=${vision.confidence} expiry=${vision.expiry ?? '-'} signs=${JSON.stringify(vision.opening_signs)} wear=${JSON.stringify(vision.wear)}`);
 
   if (!decision.approved || !decision.card) {
     return [200, { approved: false, reason: decision.reason, seen: vision }] as const;

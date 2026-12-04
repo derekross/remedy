@@ -39,9 +39,10 @@ approval. The checker only signs if the listing's tags match what it approved. C
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
 The check requires a front photo and accepts an optional seal/opening-flap photo.
-A missing optional view is not opening evidence, but any visible opening or tamper
-evidence still rejects the offer; unclear photos cannot establish that a package is
-sealed, unused and in date.
+The model reports what it sees (`seal`: intact / opened / cannot_tell; `contents`: untouched /
+used / cannot_tell), and the checker decides: only visible opening evidence rejects an offer. A
+closed carton's unseen contents are fine; a seal it can't see asks for a (better) seal photo instead
+of calling the box opened. Confidence is about reading the label, not the contents.
 
 **Controlled medicines.** The model only reports the active ingredients printed on
 the box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines

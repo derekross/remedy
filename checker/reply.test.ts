@@ -32,3 +32,42 @@ describe('tamperSigns', () => {
     expect(tamperSigns(['glue residue on the flap'])).toEqual(['glue residue on the flap']);
   });
 });
+
+import { packagingProblem, readCondition, realOpeningSigns } from './reply.ts';
+
+describe('realOpeningSigns', () => {
+  it('drops reassurances the model lists as signs', () => {
+    expect(realOpeningSigns(['closing flap intact', 'no signs of opening', 'not opened', 'opening flap glued shut', 'none'])).toEqual([]);
+  });
+  it('keeps real opening evidence, even next to a reassurance', () => {
+    expect(realOpeningSigns(['opening flap torn'])).toEqual(['opening flap torn']);
+    expect(realOpeningSigns(['seal intact, but flap re-glued'])).toEqual(['seal intact, but flap re-glued']);
+    expect(realOpeningSigns(['not opened, but two blister pockets empty'])).toHaveLength(1);
+    expect(realOpeningSigns(['seal sticker broken'])).toEqual(['seal sticker broken']);
+  });
+  it('still drops wear', () => {
+    expect(realOpeningSigns(['scuffed corner', 'creased box'])).toEqual([]);
+  });
+});
+
+describe('packagingProblem', () => {
+  const ok = { seal: 'intact' as const, contents: 'cannot_tell' as const, openingSigns: [] };
+  it('approves an intact closed carton (contents unseen is fine)', () => {
+    expect(packagingProblem(ok, 1)).toBeNull();
+    expect(packagingProblem(ok, 2)).toBeNull();
+  });
+  it('asks for a seal photo instead of calling it opened', () => {
+    expect(packagingProblem({ ...ok, seal: 'cannot_tell' }, 1)).toMatch(/Add a photo of the seal/);
+    expect(packagingProblem({ ...ok, seal: 'cannot_tell' }, 2)).toMatch(/Retake the seal photo/);
+  });
+  it('rejects on evidence', () => {
+    expect(packagingProblem({ ...ok, seal: 'opened' }, 2)).toMatch(/looks opened/);
+    expect(packagingProblem({ ...ok, contents: 'used' }, 2)).toMatch(/used/);
+    expect(packagingProblem({ ...ok, openingSigns: ['flap torn'] }, 2)).toMatch(/flap torn/);
+  });
+  it('reads new and legacy model keys', () => {
+    expect(readCondition({ seal: 'Intact', contents: 'cannot_tell' })).toEqual({ seal: 'intact', contents: 'cannot_tell' });
+    expect(readCondition({ sealed: true, unused: false })).toEqual({ seal: 'intact', contents: 'cannot_tell' });
+    expect(readCondition({})).toEqual({ seal: 'cannot_tell', contents: 'cannot_tell' });
+  });
+});
