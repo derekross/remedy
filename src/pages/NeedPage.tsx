@@ -89,7 +89,7 @@ const NeedPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title={t('need.title')} back="/" />
+      <PageHeader title={t('need.title')} back="/browse" />
 
       <Card className="mb-8 border-ink">
         <CardContent className="p-4 sm:p-6 space-y-6">
@@ -204,7 +204,7 @@ const NeedPage = () => {
           )}
           {activeNeeds.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              {t('need.matchesHint.before')}<Link to="/" className="underline underline-offset-4">{t('need.matchesHint.link')}</Link>{t('need.matchesHint.after')}
+              {t('need.matchesHint.before')}<Link to="/browse" className="underline underline-offset-4">{t('need.matchesHint.link')}</Link>{t('need.matchesHint.after')}
             </p>
           )}
         </CardContent>

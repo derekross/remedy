@@ -9,7 +9,7 @@ import { LanguageSwitcher, useT, type Key } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 const navItems: { to: string; labelKey: Key; icon: LucideIcon; primary?: boolean }[] = [
-  { to: '/', labelKey: 'common.nav.browse', icon: Package },
+  { to: '/browse', labelKey: 'common.nav.browse', icon: Package },
   { to: '/need', labelKey: 'common.nav.need', icon: Search },
   { to: '/offer', labelKey: 'common.nav.share', icon: Camera, primary: true },
   { to: '/messages', labelKey: 'common.nav.messages', icon: MessageCircle },
@@ -68,7 +68,7 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
       {/* Top bar: translucent, hairline below. Phones show the mark and Settings; each page gives its own large title. */}
       <header className="sticky top-0 z-20 bar-material hairline-b pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex h-12 max-w-3xl items-center gap-2 px-4 sm:h-14">
-          <NavLink to="/" className={cn('rounded-lg py-1 pe-1', focusRing)} aria-label={t('common.nav.home')}>
+          <NavLink to="/browse" className={cn('rounded-lg py-1 pe-1', focusRing)} aria-label={t('common.nav.home')}>
             <Logo />
           </NavLink>
           {/* Wide screens: plain text tabs in the top bar. Phones use the tab bar below. */}
