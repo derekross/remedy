@@ -24,6 +24,7 @@ export const REG_INN = buildRegistry('2026-11-11', [
   row('BRUFEN', '400mg', 'Tablet'),
   row('SOLPADEINE', '', 'Tablet'),
   row('SUDAFED', '60mg', 'Tablet'),
+  row('CODAPAR', '30mg/500mg', 'Tablet'),
   row('ONLYOLD', '10mg', 'Tablet', false),
   row('NOTYET', '5mg', 'Capsule'),
 ]);
@@ -35,6 +36,7 @@ export const INNS = new Map<string, string[] | null>([
   ['ADOL', ['paracetamol']],
   ['BRUFEN', ['ibuprofen']],
   ['SOLPADEINE', ['caffeine', 'codeine', 'paracetamol']],
+  ['CODAPAR', ['codeine', 'paracetamol']],
   ['SUDAFED', ['pseudoephedrine']],
   ['ONLYOLD', ['oldamine']],
   // NOTYET: not indexed yet.
@@ -46,6 +48,7 @@ ADVIL,,24,Tablet,2,2/2,B,Ibuprofen - 200mg,M01AE01,A,M,X
 ACC LONG,,10,"Tablet,
 effervescent",3,3/3,G,"N-acetylcysteine - 600mg, Vitamin C -
 75mg",R05CB01,A,M,X
+SOLPADEINE,,24,Tablet,4,4/4,B,"Paracetamol - 500mg, Caffeine - 30mg, Codeine - 8mg",N02AJ06,A,M,X
 `;
 
 export const LAW673_CSV = `substance,law673_table,convention_source,category,note,source_page

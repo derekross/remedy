@@ -44,7 +44,7 @@ describe('OTC list', () => {
   });
   it('indexes OTC combinations and brands', () => {
     const otc = parseOtc(OTC_CSV, '2018');
-    expect([...otc.combos.keys()]).toEqual(['paracetamol', 'ibuprofen', 'acetylcysteine + ascorbic acid']);
+    expect([...otc.combos.keys()]).toEqual(['paracetamol', 'ibuprofen', 'acetylcysteine + ascorbic acid', 'caffeine + codeine + paracetamol']);
     expect(otc.byBrand.get('ACC LONG')?.combo).toBe('acetylcysteine + ascorbic acid');
   });
 });

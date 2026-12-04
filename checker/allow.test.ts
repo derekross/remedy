@@ -39,7 +39,9 @@ describe('allowedMedicine (Marcel tiers 1 and 2, by active ingredient)', () => {
     expect(allowedMedicine(read({ brand: 'X', ingredients: ['tramadol'] }), L)).toMatchObject({ ok: false, reason: 'controlled', controlled: ['tramadol'] });
     expect(allowedMedicine(read({ brand: 'Paracetamol Codeine' }), L)).toMatchObject({ ok: false, reason: 'controlled' });
     // A listed brand read without ingredients: its known ingredients are checked too.
-    expect(allowedMedicine(read({ brand: 'Solpadeine' }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(allowedMedicine(read({ brand: 'Codapar' }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    // ...except the exact OTC-list combination (Marcel: OTC list first).
+    expect(allowedMedicine(read({ brand: 'Solpadeine' }), L)).toMatchObject({ ok: true, tier: 'otc' });
   });
   it('lets Law 673 table 4 precursors through, noting them', () => {
     expect(allowedMedicine(read({ brand: 'Sudafed', ingredients: ['pseudoephedrine hydrochloride'] }), L)).toMatchObject({ ok: true, tier: 'rx', precursors: ['pseudoephedrine'] });
@@ -68,7 +70,7 @@ describe('brandChoice (a brand picked from the Ministry list for a need)', () =>
     expect(brandChoice(L, 'ADOL', null)).toMatchObject({ ok: true, choice: { ingredient: 'paracetamol', tier: 'otc', nameAr: 'باراسيتامول' } });
   });
   it('refuses a registered brand whose ingredients are controlled', () => {
-    expect(brandChoice(L, 'SOLPADEINE', null)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(brandChoice(L, 'CODAPAR', null)).toMatchObject({ ok: false, reason: 'controlled' });
   });
   it('uses the model’s answer only for a brand not indexed yet, and keys by brand when nobody knows it', () => {
     expect(brandChoice(L, 'NOTYET', ['newamine'])).toMatchObject({ ok: true, choice: { ingredient: 'newamine', tier: 'rx' } });
@@ -83,9 +85,24 @@ describe('brandChoice (a brand picked from the Ministry list for a need)', () =>
 
 describe('genericChoices (typing an ingredient in the Need form)', () => {
   it('finds a medicine by its generic name, US names included, never a controlled one', () => {
-    expect(genericChoices(L, 'paracetamol').map((m) => m.ingredient)).toEqual(['paracetamol']);
+    expect(genericChoices(L, 'paracetamol').map((m) => m.ingredient)).toEqual(['paracetamol', 'caffeine + codeine + paracetamol']);
     expect(genericChoices(L, 'acetaminophen')[0]).toMatchObject({ ingredient: 'paracetamol', generic: true, brandKey: '', tier: 'otc' });
     expect(genericChoices(L, 'nebiv').map((m) => m.ingredient)).toEqual(['nebivolol', 'hydrochlorothiazide + nebivolol']);
-    expect(genericChoices(L, 'codeine')).toEqual([]);
+    // Only the OTC-list codeine combination; co-codamol (codeine + paracetamol) never.
+    expect(genericChoices(L, 'codeine').map((m) => m.ingredient)).toEqual(['caffeine + codeine + paracetamol']);
+  });
+});
+
+describe('OTC list first (Marcel: Solpadeine is sold without prescription in Lebanon)', () => {
+  it('allows exactly the OTC codeine combination, as OTC', () => {
+    expect(allowedMedicine(read({ brand: 'Solpadeine', ingredients: ['paracetamol', 'codeine phosphate', 'caffeine'] }), L)).toMatchObject({ ok: true, tier: 'otc', key: 'caffeine + codeine + paracetamol' });
+    // Any brand with that exact combination (a store brand abroad) counts too.
+    expect(allowedMedicine(read({ brand: 'Store brand', ingredients: ['acetaminophen', 'caffeine', 'codeine'] }), L)).toMatchObject({ ok: true, tier: 'otc' });
+    expect(brandChoice(L, 'SOLPADEINE', null)).toMatchObject({ ok: true, choice: { tier: 'otc' } });
+  });
+  it('keeps every other codeine product controlled', () => {
+    expect(allowedMedicine(read({ brand: 'Co-codamol', ingredients: ['paracetamol', 'codeine'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(allowedMedicine(read({ brand: 'X', ingredients: ['codeine'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(allowedMedicine(read({ brand: 'X', ingredients: ['paracetamol', 'caffeine', 'codeine', 'doxylamine'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
   });
 });
