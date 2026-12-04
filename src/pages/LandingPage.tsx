@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Ban, Check, Code, EyeOff, Lock, MapPin, MessageCircle, Play, Volume2, VolumeX } from 'lucide-react';
+import { Ban, Check, Code, EyeOff, Lock, MapPin, MessageCircle, Network, Play, Volume2, VolumeX } from 'lucide-react';
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
@@ -19,6 +19,7 @@ const REPO_URL = 'https://github.com/derekross/remedy';
 const STEPS = [{ id: 'snap' }, { id: 'check' }, { id: 'find' }, { id: 'vouch' }] as const;
 
 const SAFETY = [
+  { id: 'decentral', icon: Network },
   { id: 'noId', icon: EyeOff },
   { id: 'city', icon: MapPin },
   { id: 'private', icon: Lock },

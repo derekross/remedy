@@ -47,6 +47,7 @@ const landing: Translation<typeof en> = {
   safety: {
     title: 'Sûr dès la conception',
     items: {
+      decentral: 'Décentralisé : personne ne peut le supprimer',
       noId: 'Ni e-mail, ni téléphone, ni pièce d’identité',
       city: 'Votre ville, jamais votre adresse',
       private: 'Messages privés et chiffrés',

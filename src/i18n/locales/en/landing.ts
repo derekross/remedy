@@ -44,6 +44,7 @@ const landing = {
   safety: {
     title: 'Safe by design',
     items: {
+      decentral: 'Decentralized: nobody can take it down',
       noId: 'No email, phone number or ID',
       city: 'Your city, never your address',
       private: 'Private, encrypted messages',

@@ -47,6 +47,7 @@ const landing: Translation<typeof en> = {
   safety: {
     title: 'آمن من الأساس',
     items: {
+      decentral: 'لامركزي: لا أحد يستطيع حذفه',
       noId: 'لا بريد ولا رقم هاتف ولا هوية',
       city: 'مدينتك، لا عنوانك أبداً',
       private: 'رسائل خاصة ومشفّرة',
