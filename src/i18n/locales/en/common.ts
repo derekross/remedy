@@ -22,6 +22,9 @@ const common = {
     auto: 'Automatic (phone language)',
   },
   install: {
+    notNow: 'Not now',
+    iosStep1: 'Tap',
+    iosStep2: 'then “Add to Home Screen”.',
     button: 'Install app',
     ios: 'On iPhone: tap Share, then “Add to Home Screen”.',
     title: 'Install Remedy',

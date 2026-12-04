@@ -24,6 +24,9 @@ const common: Translation<typeof en> = {
     auto: 'Automatique (langue du téléphone)',
   },
   install: {
+    notNow: 'Plus tard',
+    iosStep1: 'Touchez',
+    iosStep2: 'puis « Sur l’écran d’accueil ».',
     button: 'Installer l’app',
     ios: 'Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ».',
     title: 'Installer Remedy',
