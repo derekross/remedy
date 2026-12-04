@@ -625,7 +625,7 @@ async function handleMedicines(pubkey: string, ip: string, body: Record<string, 
   if (!l.reg || !l.law673) return [503, { error: 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.' }] as const;
   // Generic first: "paracetamol" or "acetaminophen" means any brand of it.
   const generic = genericChoices(l, q, 4);
-  // Then brands. A brand is offered when its ingredients are known and allowed, or (not indexed yet) it is marketed
+  // Then brands. A brand is offered when its ingredients are known and allowed, or (not indexed yet) it is listed
   // and its name names nothing controlled; picking it still resolves its ingredients (/medicine).
   const brands = searchRegistry(l.reg, q, 12, (b) => !brandChoice(l, b, null).ok)
     .map((b) => {

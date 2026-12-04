@@ -26,8 +26,11 @@ describe('allowedMedicine (Marcel tiers 1 and 2, by active ingredient)', () => {
     expect(allowedMedicine(read({ brand: 'Combogesic', ingredients: ['paracetamol', 'ibuprofen'] }), L))
       .toEqual({ ok: false, reason: 'not_listed', name: 'Ibuprofen + Paracetamol' });
   });
-  it('counts only marketed products for prescription medicines (registered but not marketed is "not available")', () => {
-    expect(allowedMedicine(read({ brand: 'Somebrand', ingredients: ['oldamine'] }), L)).toMatchObject({ ok: false, reason: 'not_listed' });
+  it('allows registered-but-not-marketed medicines as prescription (Derek, 2026-12-04)', () => {
+    expect(allowedMedicine(read({ brand: 'Somebrand', ingredients: ['oldamine'] }), L)).toMatchObject({ ok: true, tier: 'rx', key: 'oldamine' });
+    expect(allowedMedicine(read({ brand: 'Onlyold' }), L)).toMatchObject({ ok: true, tier: 'rx', registry: { marketed: false } });
+    // Still refused: not on any Ministry list.
+    expect(allowedMedicine(read({ brand: 'Zorvex', ingredients: ['zorvexamide'] }), L)).toMatchObject({ ok: false, reason: 'not_listed' });
   });
   it('uses the OTC list as the authority for OTC combinations ("Vitamin C" is ascorbic acid)', () => {
     expect(allowedMedicine(read({ brand: 'Any', ingredients: ['acetylcysteine', 'ascorbic acid'] }), L)).toMatchObject({ ok: true, tier: 'otc', key: 'acetylcysteine + ascorbic acid' });
@@ -76,9 +79,9 @@ describe('brandChoice (a brand picked from the Ministry list for a need)', () =>
     expect(brandChoice(L, 'NOTYET', ['newamine'])).toMatchObject({ ok: true, choice: { ingredient: 'newamine', tier: 'rx' } });
     expect(brandChoice(L, 'NOTYET', null)).toMatchObject({ ok: true, choice: { ingredient: 'brand:notyet', tier: 'rx' } });
   });
-  it('refuses brands not on the list, not marketed, and everything without the lists', () => {
+  it('refuses brands not on the list and everything without the lists; not marketed is fine', () => {
     expect(brandChoice(L, 'ALEVE', ['naproxen'])).toEqual({ ok: false, reason: 'not_listed', name: 'ALEVE' });
-    expect(brandChoice(L, 'ONLYOLD', null)).toMatchObject({ ok: false, reason: 'not_listed' });
+    expect(brandChoice(L, 'ONLYOLD', null)).toMatchObject({ ok: true, choice: { tier: 'rx' } });
     expect(brandChoice({}, 'NEBILET', ['nebivolol'])).toEqual({ ok: false, reason: 'unavailable' });
   });
 });
