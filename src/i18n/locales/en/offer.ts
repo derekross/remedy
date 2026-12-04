@@ -59,7 +59,6 @@ const offer = {
   camera: {
     use: 'Use camera',
     chooseFile: 'Choose a file instead',
-    useLive: 'Use live camera',
     help: 'Hold the box close, in good light, so the text is sharp.',
     take: 'Take photo',
     switch: 'Switch camera',
