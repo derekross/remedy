@@ -51,6 +51,10 @@
   .tile svg { width: 100%; height: 100%; }
   .word { position: absolute; font-size: 140px; font-weight: 700; letter-spacing: -0.04em; color: var(--ink); }
 
+  /* Wordmark: Remedy as one word, the R drawn as the Rx sign with a black X below the line. */
+  .word, .wm { color: var(--blue); }
+  .rxw { height: 1.33em; width: auto; vertical-align: -0.5em; font-family: inherit; overflow: visible; }
+
   /* phone */
   .phone { position: absolute; width: 560px; height: 960px; top: 60px; border-radius: 76px; background: #000; padding: 16px; box-shadow: 0 50px 120px -40px rgba(0,60,140,.45); }
   .screen { position: relative; width: 100%; height: 100%; border-radius: 62px; overflow: hidden; background: var(--bg); }
@@ -121,7 +125,17 @@
     <div class="tile" id="tile" style="left:560px;top:380px">
       <svg viewBox="0 0 32 32"><path fill="#fff" d="M13.25 7.5h5.5a1 1 0 0 1 1 1v4.75h4.75a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-4.75v4.75a1 1 0 0 1-1 1h-5.5a1 1 0 0 1-1-1v-4.75H7.5a1 1 0 0 1-1-1v-5.5a1 1 0 0 1 1-1h4.75V8.5a1 1 0 0 1 1-1z"/></svg>
     </div>
-    <div class="word" id="word" style="left:800px;top:395px">Remedy</div>
+    <div class="word" id="word" style="left:800px;top:395px"><svg class="rxw" viewBox="0 0 500 178" overflow="visible"><defs>
+    <clipPath id="rx-top"><rect x="-10" y="0" width="160" height="98" /></clipPath>
+    <clipPath id="rx-bot"><rect x="-10" y="98" width="160" height="80" /></clipPath>
+    <clipPath id="rx-crs"><rect x="-10" y="96" width="160" height="90" /></clipPath>
+  </defs>
+  <rect x="0" y="0" width="17" height="98" fill="currentColor" />
+  <path d="M8,8.5 H46 A24,24 0 0 1 46,56.5 H8" fill="none" stroke="currentColor" stroke-width="17" />
+  <line x1="32" y1="50" x2="122" y2="178" stroke="currentColor" stroke-width="17.5" clip-path="url(#rx-top)" />
+  <line x1="32" y1="50" x2="122" y2="178" stroke="var(--rx-x, #000)" stroke-width="17.5" clip-path="url(#rx-bot)" />
+  <line x1="126" y1="88" x2="48" y2="190" stroke="var(--rx-x, #000)" stroke-width="17.5" clip-path="url(#rx-crs)" />
+  <text x="92" y="98" font-size="134" font-weight="700" letter-spacing="-3" fill="currentColor">emedy</text></svg></div>
     <div class="sub center" style="top:640px" id="c5">Medicine, shared in a crisis.</div>
   </section>
 
@@ -155,7 +169,17 @@
   <section class="scene light" id="s7">
     <div class="phone" style="left:1160px" id="p7">
       <div class="screen">
-        <div class="bar"><span class="mini"></span>Remedy</div>
+        <div class="bar"><span class="mini"></span><span class="wm"><svg class="rxw" viewBox="0 0 500 178" overflow="visible"><defs>
+    <clipPath id="rx-top"><rect x="-10" y="0" width="160" height="98" /></clipPath>
+    <clipPath id="rx-bot"><rect x="-10" y="98" width="160" height="80" /></clipPath>
+    <clipPath id="rx-crs"><rect x="-10" y="96" width="160" height="90" /></clipPath>
+  </defs>
+  <rect x="0" y="0" width="17" height="98" fill="currentColor" />
+  <path d="M8,8.5 H46 A24,24 0 0 1 46,56.5 H8" fill="none" stroke="currentColor" stroke-width="17" />
+  <line x1="32" y1="50" x2="122" y2="178" stroke="currentColor" stroke-width="17.5" clip-path="url(#rx-top)" />
+  <line x1="32" y1="50" x2="122" y2="178" stroke="var(--rx-x, #000)" stroke-width="17.5" clip-path="url(#rx-bot)" />
+  <line x1="126" y1="88" x2="48" y2="190" stroke="var(--rx-x, #000)" stroke-width="17.5" clip-path="url(#rx-crs)" />
+  <text x="92" y="98" font-size="134" font-weight="700" letter-spacing="-3" fill="currentColor">emedy</text></svg></span></div>
         <div id="list7">
           <div class="card"><div class="thumb"></div><div><div class="ttl">Paracetamol 500 mg</div><div class="meta">Beirut · exp 2028-06</div><span class="pill ai">AI approved</span></div></div>
           <div class="card"><div class="thumb"></div><div><div class="ttl">Amoxicillin 500 mg</div><div class="meta">Tripoli · exp 2027-11</div><span class="pill ai">AI approved</span></div></div>
@@ -179,7 +203,17 @@
   <section class="scene light" id="s8">
     <div class="phone" style="left:260px" id="p8">
       <div class="screen">
-        <div class="bar"><span class="mini"></span>Remedy</div>
+        <div class="bar"><span class="mini"></span><span class="wm"><svg class="rxw" viewBox="0 0 500 178" overflow="visible"><defs>
+    <clipPath id="rx-top"><rect x="-10" y="0" width="160" height="98" /></clipPath>
+    <clipPath id="rx-bot"><rect x="-10" y="98" width="160" height="80" /></clipPath>
+    <clipPath id="rx-crs"><rect x="-10" y="96" width="160" height="90" /></clipPath>
+  </defs>
+  <rect x="0" y="0" width="17" height="98" fill="currentColor" />
+  <path d="M8,8.5 H46 A24,24 0 0 1 46,56.5 H8" fill="none" stroke="currentColor" stroke-width="17" />
+  <line x1="32" y1="50" x2="122" y2="178" stroke="currentColor" stroke-width="17.5" clip-path="url(#rx-top)" />
+  <line x1="32" y1="50" x2="122" y2="178" stroke="var(--rx-x, #000)" stroke-width="17.5" clip-path="url(#rx-bot)" />
+  <line x1="126" y1="88" x2="48" y2="190" stroke="var(--rx-x, #000)" stroke-width="17.5" clip-path="url(#rx-crs)" />
+  <text x="92" y="98" font-size="134" font-weight="700" letter-spacing="-3" fill="currentColor">emedy</text></svg></span></div>
         <div class="card" style="flex-direction:column;align-items:flex-start;margin-top:40px">
           <div style="display:flex;gap:18px;align-items:center"><div class="thumb"></div><div><div class="ttl">Paracetamol 500 mg</div><div class="meta">Beirut · exp 2028-06</div></div></div>
           <div style="margin-top:8px">
@@ -208,7 +242,17 @@
   <!-- 10. End card -->
   <section class="scene light" id="s10">
     <div class="tile" style="left:860px;top:250px"><svg viewBox="0 0 32 32"><path fill="#fff" d="M13.25 7.5h5.5a1 1 0 0 1 1 1v4.75h4.75a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-4.75v4.75a1 1 0 0 1-1 1h-5.5a1 1 0 0 1-1-1v-4.75H7.5a1 1 0 0 1-1-1v-5.5a1 1 0 0 1 1-1h4.75V8.5a1 1 0 0 1 1-1z"/></svg></div>
-    <div class="cap xl center" style="top:500px" id="c10a">Remedy</div>
+    <div class="cap xl center wm" style="top:500px" id="c10a"><svg class="rxw" viewBox="0 0 500 178" overflow="visible"><defs>
+    <clipPath id="rx-top"><rect x="-10" y="0" width="160" height="98" /></clipPath>
+    <clipPath id="rx-bot"><rect x="-10" y="98" width="160" height="80" /></clipPath>
+    <clipPath id="rx-crs"><rect x="-10" y="96" width="160" height="90" /></clipPath>
+  </defs>
+  <rect x="0" y="0" width="17" height="98" fill="currentColor" />
+  <path d="M8,8.5 H46 A24,24 0 0 1 46,56.5 H8" fill="none" stroke="currentColor" stroke-width="17" />
+  <line x1="32" y1="50" x2="122" y2="178" stroke="currentColor" stroke-width="17.5" clip-path="url(#rx-top)" />
+  <line x1="32" y1="50" x2="122" y2="178" stroke="var(--rx-x, #000)" stroke-width="17.5" clip-path="url(#rx-bot)" />
+  <line x1="126" y1="88" x2="48" y2="190" stroke="var(--rx-x, #000)" stroke-width="17.5" clip-path="url(#rx-crs)" />
+  <text x="92" y="98" font-size="134" font-weight="700" letter-spacing="-3" fill="currentColor">emedy</text></svg></div>
     <div class="sub center" style="top:640px" id="c10b">Connecting people with medicine in a crisis.</div>
     <div id="cta" style="position:absolute;left:0;right:0;top:740px;text-align:center"><span style="display:inline-block;padding:24px 56px;border-radius:999px;background:var(--blue);color:#fff;font-size:40px;font-weight:700">Open Remedy</span></div>
   </section>
