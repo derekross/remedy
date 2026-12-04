@@ -72,7 +72,7 @@ describe('packagingProblem', () => {
     expect(packagingProblem(ok)).toBeNull();
   });
   it('requires a clearer medication-and-seal photo when the seal is unclear', () => {
-    expect(packagingProblem({ ...ok, seal: 'cannot_tell' })).toMatch(/medication and its regular or foil seal visible together/);
+    expect(packagingProblem({ ...ok, seal: 'cannot_tell' })).toMatch(/optional misc photo can support the required view/);
   });
   it('rejects on evidence', () => {
     expect(packagingProblem({ ...ok, seal: 'opened' })).toMatch(/looks opened/);

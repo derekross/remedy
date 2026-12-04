@@ -99,6 +99,7 @@ const CHECKER_PUBKEY = getPublicKey(SK);
 // ---------- vision model ----------
 
 interface VisionResult {
+  medication_visible: boolean;
   readable: boolean;
   brand: string | null;
   ingredient: string | null;
@@ -117,13 +118,15 @@ interface VisionResult {
 }
 
 const PROMPT = `You check photos of medication for a medicine-sharing app.
-Photo 1 is the required picture of the medication or its immediate container together with its regular manufacturer seal or foil seal. The medication and the seal must both be visible: a box-only photo or an isolated seal close-up without the medication is not enough.
-Photo 2, when supplied, is an optional miscellaneous view for additional information, such as the medicine label, expiry date, box, or another angle. Its absence is not damage or opening evidence. It can help read details, but cannot substitute for the required medication-and-seal view in Photo 1.
-Report only what you can SEE; when you cannot see something, say "cannot_tell" rather than guessing either way. Use only the supplied views. Opening or tamper evidence visible in any supplied photo still counts.
+Photo 1 is the requested picture of the medication or its immediate container with its regular manufacturer seal or foil seal. Aim to show them together when practical, but do not demand a perfect single frame.
+Photo 2, when supplied, is an optional miscellaneous view for additional information, such as the medicine label, expiry date, seal, box, or another angle. Its absence is not damage or opening evidence. Use the supplied views together: minor cropping, angle, glare or lighting imperfections are NOT reasons to reject when the medication and seal can still be assessed.
+At least one supplied photo must show the actual medication or its immediate container (for example a bottle, blister, vial or tube). An outer box, a loose label, or an isolated seal without the medication cannot validate the medication by itself.
+Report only what you can SEE; when you cannot see something, say "cannot_tell" rather than guessing either way. Opening or tamper evidence visible in any supplied photo still counts.
 Assess the medication's own regular or foil seal, NOT the outer retail box. The box may be missing, open or damaged: that alone must NOT make "seal" opened and must NOT appear in "opening_signs".
 Labels and packaging may be in Arabic, French or English.
 
 Return ONLY a JSON object with these keys:
+- "medication_visible": true only if the actual medication or its immediate container is visibly present in at least one supplied photo. False for an outer box, label or isolated seal alone
 - "readable": true if you can read the medicine name and strength from any supplied photo
 - "brand": brand name on the medicine label or box, or null
 - "ingredient": the active ingredient as a lowercase international nonproprietary name (e.g. "paracetamol"), or null
@@ -132,7 +135,7 @@ Return ONLY a JSON object with these keys:
 - "expiry": expiry date as "YYYY-MM", or null if not visible
 - "batch": batch/lot number, or null
 - "ingredients": EVERY active ingredient printed on the medicine label or box, as lowercase international nonproprietary names, e.g. ["paracetamol", "codeine phosphate"]. Combination products list each one. Read them from the label or box; do not guess
-- "seal": "intact" only if Photo 1 visibly shows the medication together with an intact regular manufacturer seal, foil/induction seal, unbroken tamper-evident cap or ring, intact blister foil, or another intact factory seal; "opened" only if you SEE the medication's seal or closure opened, torn, cut, lifted, punctured, peeled or re-glued; "cannot_tell" if Photo 1 does not show both the medication and its seal, or if the seal's condition is unclear. An outer box flap does not establish that the medication is sealed.
+- "seal": "intact" when the supplied photos together show an intact regular manufacturer seal, foil/induction seal, unbroken tamper-evident cap or ring, intact blister foil, or another intact factory seal. A separate foil seal is not required when another regular intact closure establishes that the medication is sealed; "opened" only if you SEE the medication's seal or closure opened, torn, cut, lifted, punctured, peeled or re-glued; "cannot_tell" only when no supplied view gives enough evidence to assess the seal. An outer box flap does not establish that the medication is sealed.
 - "contents": "used" only if you SEE removed or missing contents (empty or pushed-through blister pockets, loose pills from an opened container, a lower fill level); "untouched" if you can see full contents; "cannot_tell" when a sealed container hides its contents (this is normal and fine)
 - "opening_signs": visible evidence the medication's regular or foil seal was OPENED or TAMPERED WITH, only: a broken, cut or peeled medication seal; a broken tamper-evident cap or ring; opened, pushed-through or empty blister pockets; loose pills from an opened container; a punctured or missing bottle seal. Empty list if none. Never include an open or torn outer box, box flap, or box tape.
 - "wear": cosmetic wear that does NOT mean the medication was opened, listed separately: creases, wrinkles, scuffs, dents, crushed, worn, frayed or slightly torn corners and edges (as from a bag or backpack), faded or scratched print, pharmacy price or barcode stickers, pen marks. Empty list if none.
@@ -140,7 +143,7 @@ Return ONLY a JSON object with these keys:
 
 An open, damaged or missing outer box is allowed and is not opening evidence. Ordinary cosmetic wear must NOT go in "opening_signs" and must NOT change an intact medication seal to "opened".
 Never put reassurances in "opening_signs" (no "seal intact", "no signs of opening"): leave it empty instead.
-Be strict about REAL opening you can see: if the medication's regular or foil seal looks opened, set "seal" to "opened". If Photo 1 cannot establish an intact seal, use "cannot_tell". Never guess an expiry date.`;
+Be strict about REAL opening you can see: if the medication's regular or foil seal looks opened, set "seal" to "opened". If no supplied view can establish an intact seal, use "cannot_tell", but do not use it merely because the framing or photo quality is imperfect. Never guess an expiry date.`;
 
 async function askVisionModel(photos: string[]): Promise<VisionResult> {
   let raw: Partial<VisionResult> | undefined;
@@ -178,6 +181,7 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
   }
   if (!raw) throw new HttpError(502, 'The AI could not read the photos. Try again, or retake them closer and in good light.');
   return {
+    medication_visible: raw.medication_visible === true,
     readable: raw.readable === true,
     brand: raw.brand ?? null,
     ingredient: raw.ingredient ? String(raw.ingredient).trim().toLowerCase() : null,
@@ -236,6 +240,7 @@ function cardFor(ingredient: string | null, brand: string | null): MedicineCard 
 function decide(v: VisionResult): Decision {
   const card = cardFor(v.ingredient, v.brand);
   const nowYm = new Date().toISOString().slice(0, 7);
+  if (!v.medication_visible) return { approved: false, reason: 'Show the actual medication or its immediate container in at least one photo. An outer box, label or isolated seal alone is not enough.' };
   if (!v.readable) return { approved: false, reason: 'Can’t read the medicine label clearly. Retake in good light or add the optional misc photo.' };
   // The list decides, not the model's opinion: same medicine, same answer.
   const controlled = controlledIngredients([v.ingredient, ...v.ingredients]);
@@ -243,7 +248,7 @@ function decide(v: VisionResult): Decision {
     return { approved: false, reason: `Controlled medicines can’t be shared on Remedy${controlled.length ? ` (${controlled.join(', ')})` : ''}.` };
   }
   if (!card) return { approved: false, reason: 'This medicine isn’t in Remedy’s pharmacist-approved list yet.' };
-  // The required photo must establish an intact medication seal; the optional misc view cannot replace it.
+  // Use both views for the seal, but never waive genuine opening evidence or an unclear seal.
   const packaging = packagingProblem({ seal: v.seal, contents: v.contents, openingSigns: v.opening_signs });
   if (packaging) return { approved: false, reason: packaging };
   if (!v.expiry) return { approved: false, reason: 'Can’t see the expiry date. Include it in the required photo or optional misc photo.' };
@@ -387,7 +392,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   const decision = decide(vision);
   console.log(`[check] ${pubkey.slice(0, 8)} ${decision.approved ? 'APPROVED' : 'REJECTED'} ${vision.ingredient ?? '?'} ${vision.strength ?? ''} ${decision.reason ?? ''}`);
   // What the model saw, for diagnosing wrong rejections. No photos, no keys.
-  console.log(`[seen] photos=${photos.length} seal=${vision.seal} contents=${vision.contents} confidence=${vision.confidence} expiry=${vision.expiry ?? '-'} signs=${JSON.stringify(vision.opening_signs)} wear=${JSON.stringify(vision.wear)}`);
+  console.log(`[seen] photos=${photos.length} medication=${vision.medication_visible} seal=${vision.seal} contents=${vision.contents} confidence=${vision.confidence} expiry=${vision.expiry ?? '-'} signs=${JSON.stringify(vision.opening_signs)} wear=${JSON.stringify(vision.wear)}`);
 
   if (!decision.approved || !decision.card) {
     return [200, { approved: false, reason: decision.reason, seen: vision }] as const;

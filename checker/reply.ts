@@ -89,7 +89,7 @@ export function readCondition(raw: Record<string, unknown>): { seal: SealState; 
 
 /**
  * Remedy's medication-seal rule. Genuine opening or usage evidence rejects;
- * an unclear required photo cannot establish an intact seal. A sealed container
+ * unclear supplied views cannot establish an intact seal. A sealed container
  * hides its contents, so `cannot_tell` contents is fine. Returns the reason,
  * or null when the medication seal passes.
  */
@@ -100,7 +100,7 @@ export function packagingProblem(
   if (c.seal === 'opened') return 'The medication looks opened. Only medication with an intact regular or foil seal can be shared.';
   if (c.contents === 'used') return 'Some of this medication looks used. Only full, unused medication can be shared.';
   if (c.seal === 'cannot_tell') {
-    return 'Retake the required photo with the medication and its regular or foil seal visible together, closer and in good light.';
+    return 'Add or retake a photo showing the medication’s regular or foil seal in good light. The optional misc photo can support the required view.';
   }
   return null;
 }

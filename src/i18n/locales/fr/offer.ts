@@ -10,19 +10,19 @@ const offer: Translation<typeof en> = {
   intro: 'Médicaments scellés et inutilisés uniquement. Montrez le médicament avec son scellé ordinaire ou en aluminium ; ajoutez une photo facultative pour plus de détails.',
   signIn: 'Connectez-vous pour partager. Ni e-mail ni pièce d’identité.',
   slots: {
-    seal: { label: 'Médicament avec scellé', hint: 'Montrez le médicament et son scellé ordinaire ou en aluminium ensemble' },
+    seal: { label: 'Médicament avec scellé', hint: 'Montrez le médicament avec son scellé ordinaire ou en aluminium si possible' },
     misc: { label: 'Informations supplémentaires', hint: 'Boîte, étiquette, expiration ou autres détails utiles' },
   },
   optional: 'Facultatif',
   removeOptional: 'Retirer la photo facultative',
-  miscOptionalHelp: 'Le médicament et son scellé ordinaire ou en aluminium doivent être visibles ensemble sur la photo requise. La photo facultative peut ajouter une étiquette, une date d’expiration, une boîte ou un autre angle utile.',
+  miscOptionalHelp: 'Le médicament lui-même ou son contenant immédiat doit être visible sur au moins une photo. Il n’est pas nécessaire de tout montrer sur une seule photo : la photo facultative peut préciser le scellé, l’étiquette, l’expiration, la boîte ou un autre angle utile.',
   photoPrivacy: 'Les données de localisation sont supprimées. Seule la photo requise du médicament est publiée.',
   check: 'Vérifier le médicament',
   checking: 'Vérification du médicament…',
   rejected: {
     title: 'Non approuvé',
     reasonHeading: 'Motif donné par l’IA',
-    help: 'Reprenez le médicament avec son scellé ordinaire ou en aluminium visible, ou ajoutez la photo facultative pour plus de détails.',
+    help: 'Montrez le médicament lui-même ou son contenant immédiat. Ajoutez ou reprenez les photos en bonne lumière ; la photo facultative peut préciser le scellé, l’étiquette ou l’expiration.',
     retake: 'Reprendre les photos',
   },
   approved: {

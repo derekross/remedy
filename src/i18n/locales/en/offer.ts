@@ -8,19 +8,19 @@ const offer = {
   intro: 'Sealed, unused medication only. Show the medication with its regular or foil seal; add an optional misc photo for extra details.',
   signIn: 'Log in to share. No email or ID needed.',
   slots: {
-    seal: { label: 'Medication with seal', hint: 'Show the medication and its regular or foil seal together' },
+    seal: { label: 'Medication with seal', hint: 'Show the medication with its regular or foil seal when possible' },
     misc: { label: 'Miscellaneous information', hint: 'Box, label, expiry or other supporting details' },
   },
   optional: 'Optional',
   removeOptional: 'Remove optional photo',
-  miscOptionalHelp: 'The medication and its regular or foil seal must be visible together in the required photo. The optional misc photo can add a label, expiry, box or another useful view.',
+  miscOptionalHelp: 'The medication itself or its immediate container must be visible in at least one photo. You do not need every detail in one photo: the optional misc photo can support the seal, label, expiry, box or another useful view.',
   photoPrivacy: 'Location data is removed. Only the required medication photo is published.',
   check: 'Check medication',
   checking: 'Checking the medication…',
   rejected: {
     title: 'Not approved',
     reasonHeading: 'Reason from the AI checker',
-    help: 'Retake the medication with its regular or foil seal visible, or add the optional misc photo for extra details.',
+    help: 'Show the medication itself or its immediate container. Add or retake photos in good light; the optional misc photo can help with the seal, label or expiry.',
     retake: 'Retake photos',
   },
   approved: {

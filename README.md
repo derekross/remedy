@@ -16,7 +16,9 @@ needs it" posts were deleted by the platform they used.
   regular manufacturer or foil seal, plus an optional misc photo for the label,
   expiry, box or other supporting details. An outer box is not required. Photos are
   re-encoded on the phone to strip location data, and only the required medication
-  photo is published. The **AI checker** reads the label (ingredient, strength,
+  photo is published. The **AI checker** can use both views together and does not
+  demand a perfect single frame, but at least one view must show the actual
+  medication or its immediate container. It reads the label (ingredient, strength,
   form, expiry) and approves only full, unused, in-date, non-controlled medicine
   that matches a medicine card. There is no manual posting.
 - **Need:** pick a medicine from the medicine cards. The request is signed by a

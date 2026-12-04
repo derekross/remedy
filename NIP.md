@@ -38,18 +38,23 @@ exact event id, so re-publishing the listing with different details drops the
 approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
-The check requires a photo of the medication together with its regular manufacturer
+The check requests a photo of the medication together with its regular manufacturer
 or foil seal and accepts one optional miscellaneous photo for the label, expiry,
-box or other supporting details. The required photo must show both the medication
-and its seal; a box-only or seal-only view is insufficient. An outer box may be
-open, damaged or missing. Only the required medication photo is published.
+box or other supporting details. The checker can use both views together: minor
+cropping, angle or lighting imperfections are not reasons to reject when the
+medication and seal can still be assessed. At least one supplied view must show
+the actual medication or its immediate container; an outer box, label or isolated
+seal alone cannot validate the medication. An outer box may be open, damaged or
+missing. Only the required medication photo is published.
 
-The model reports what it sees (`seal`: intact / opened / cannot_tell; `contents`: untouched /
-used / cannot_tell), and the checker decides. Genuine opening, tamper or usage evidence
-rejects an offer, including evidence in the optional photo. An unclear required photo
-cannot establish an intact seal and is not approved; a sealed container's unseen
-contents are fine. Confidence is about reading the label, not a guarantee of
-real-world medication recognition.
+The model reports what it sees (`medication_visible`; `seal`: intact / opened /
+cannot_tell; `contents`: untouched / used / cannot_tell), and the checker decides.
+The offer is rejected unless the actual medication or its immediate container is
+visible. Genuine opening, tamper or usage evidence rejects an offer, including
+evidence in the optional photo. If the supplied views cannot establish an intact
+seal, the offer is not approved; a sealed container's unseen contents are fine.
+Confidence is about reading the label, not a guarantee of real-world medication
+recognition.
 
 **Controlled medicines.** The model only reports the active ingredients printed on
 the label or box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines
