@@ -17,7 +17,7 @@ const SALTS = new Set([
   'maleate', 'phosphate', 'sulfate', 'sulphate', 'mesylate', 'mesilate', 'fumarate', 'succinate', 'tartrate',
   'citrate', 'acetate', 'bromide', 'hydrobromide', 'monohydrate', 'dihydrate', 'trihydrate', 'hemihydrate',
   'anhydrous', 'base', 'hbr', 'hyclate', 'disodium', 'axetil', 'dipropionate', 'propionate', 'valerate', 'medoxomil',
-  'malate', 'oxalate', 'lactate', 'gluconate', 'carbonate', 'nitrate', 'diethylamine',
+  'malate', 'oxalate', 'lactate', 'gluconate', 'carbonate', 'nitrate', 'diethylamine', 'digluconate', 'butyrate', 'micronised', 'micronized',
 ]);
 
 const clean = (s: string) =>
@@ -29,7 +29,7 @@ const clean = (s: string) =>
  * and vitamin names, so a CVS box and a Lebanese box land on the same key.
  */
 export const INN_SYNONYMS: Readonly<Record<string, string>> = {
-  caffein: 'caffeine', 'vitamin b2': 'riboflavin', dimethindene: 'dimetindene', 'l-cystine': 'cystine',
+  caffein: 'caffeine', carbocysteine: 'carbocisteine', 'alpha-amylase': 'amylase', 'aluminum hydroxide': 'aluminium hydroxide', 'magnesium hydroxyde': 'magnesium hydroxide', chlorbutanol: 'chlorobutanol', troxerutine: 'troxerutin', 'fusidic acid sodium salt': 'fusidic acid', 'sodium fusidate': 'fusidic acid', 'vitamin b2': 'riboflavin', dimethindene: 'dimetindene', 'l-cystine': 'cystine',
   acetaminophen: 'paracetamol', apap: 'paracetamol', paracetamolum: 'paracetamol',
   albuterol: 'salbutamol', levalbuterol: 'levosalbutamol',
   'acetylsalicylic acid': 'acetylsalicylic acid', aspirin: 'acetylsalicylic acid', asa: 'acetylsalicylic acid',
