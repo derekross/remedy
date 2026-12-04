@@ -3,9 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { allowedMedicine, brandChoice, genericChoices, type Lists } from './allow.ts';
 import { buildIndex } from './ingredients.ts';
 import { parseLaw673, parseOtc } from './rules.ts';
-import { INNS, LAW673_CSV, OTC_CSV, REG_INN } from './fixtures.test-helpers.ts';
+import { buildRegistry } from './registry.ts';
+import { INNS, LAW673_CSV, OTC_CSV, REG_INN, row } from './fixtures.test-helpers.ts';
 
 const L: Lists = { reg: REG_INN, index: buildIndex(REG_INN, INNS), otc: parseOtc(OTC_CSV, '2018'), law673: parseLaw673(LAW673_CSV, '2019') };
+/** Plus plain codeine (CODEINUM) and a listed brand nobody knew the ingredients of (123 COLD AND FLU). */
+const REG_C = buildRegistry('2026-11-11', [...[...REG_INN.byBrand.values()].flat(), row('CODEINUM', '15mg', 'Tablet'), row('123 COLD AND FLU', '', 'Tablet')]);
+const INNS_C = new Map([...INNS, ['CODEINUM', ['codeine']], ['123 COLD AND FLU', null]] as [string, string[] | null][]);
+const LC: Lists = { ...L, reg: REG_C, index: buildIndex(REG_C, INNS_C) };
 const read = (o: Partial<Parameters<typeof allowedMedicine>[0]>) =>
   ({ brand: null, ingredient: null, ingredients: [], strength: null, form: null, ...o });
 
@@ -36,13 +41,13 @@ describe('allowedMedicine (Marcel tiers 1 and 2, by active ingredient)', () => {
     expect(allowedMedicine(read({ brand: 'Any', ingredients: ['acetylcysteine', 'ascorbic acid'] }), L)).toMatchObject({ ok: true, tier: 'otc', key: 'acetylcysteine + ascorbic acid' });
   });
   it('blocks controlled medicines from Law 673 tables 1–3, and from Remedy’s own list as a safety net', () => {
-    expect(allowedMedicine(read({ brand: 'Co-codamol', ingredients: ['paracetamol', 'codeine phosphate'] }), L)).toMatchObject({ ok: false, reason: 'controlled', controlled: ['codeine'] });
+    expect(allowedMedicine(read({ brand: 'X', ingredients: ['codeine phosphate'] }), L)).toMatchObject({ ok: false, reason: 'controlled', controlled: ['codeine'] });
     expect(allowedMedicine(read({ brand: 'X', ingredients: ['methylphenidate'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
     expect(allowedMedicine(read({ brand: 'X', ingredients: ['chlordiazepoxide'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
     expect(allowedMedicine(read({ brand: 'X', ingredients: ['tramadol'] }), L)).toMatchObject({ ok: false, reason: 'controlled', controlled: ['tramadol'] });
     expect(allowedMedicine(read({ brand: 'Paracetamol Codeine' }), L)).toMatchObject({ ok: false, reason: 'controlled' });
     // A listed brand read without ingredients: its known ingredients are checked too.
-    expect(allowedMedicine(read({ brand: 'Codapar' }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(allowedMedicine(read({ brand: 'Codeinum' }), LC)).toMatchObject({ ok: false, reason: 'controlled' });
     // ...except the exact OTC-list combination (Marcel: OTC list first).
     expect(allowedMedicine(read({ brand: 'Solpadeine' }), L)).toMatchObject({ ok: true, tier: 'otc' });
   });
@@ -73,7 +78,9 @@ describe('brandChoice (a brand picked from the Ministry list for a need)', () =>
     expect(brandChoice(L, 'ADOL', null)).toMatchObject({ ok: true, choice: { ingredient: 'paracetamol', tier: 'otc', nameAr: 'باراسيتامول' } });
   });
   it('refuses a registered brand whose ingredients are controlled', () => {
-    expect(brandChoice(L, 'CODAPAR', null)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(brandChoice(LC, 'CODEINUM', null)).toMatchObject({ ok: false, reason: 'controlled' });
+    // A codeine combination is fine (Derek: low-dose codeine combinations).
+    expect(brandChoice(L, 'CODAPAR', null)).toMatchObject({ ok: true, choice: { tier: 'rx' } });
   });
   it('uses the model’s answer only for a brand not indexed yet, and keys by brand when nobody knows it', () => {
     expect(brandChoice(L, 'NOTYET', ['newamine'])).toMatchObject({ ok: true, choice: { ingredient: 'newamine', tier: 'rx' } });
@@ -88,11 +95,12 @@ describe('brandChoice (a brand picked from the Ministry list for a need)', () =>
 
 describe('genericChoices (typing an ingredient in the Need form)', () => {
   it('finds a medicine by its generic name, US names included, never a controlled one', () => {
-    expect(genericChoices(L, 'paracetamol').map((m) => m.ingredient)).toEqual(['paracetamol', 'caffeine + codeine + paracetamol']);
+    expect(genericChoices(L, 'paracetamol').map((m) => m.ingredient)).toEqual(['paracetamol', 'codeine + paracetamol', 'caffeine + codeine + paracetamol']);
     expect(genericChoices(L, 'acetaminophen')[0]).toMatchObject({ ingredient: 'paracetamol', generic: true, brandKey: '', tier: 'otc' });
     expect(genericChoices(L, 'nebiv').map((m) => m.ingredient)).toEqual(['nebivolol', 'hydrochlorothiazide + nebivolol']);
-    // Only the OTC-list codeine combination; co-codamol (codeine + paracetamol) never.
-    expect(genericChoices(L, 'codeine').map((m) => m.ingredient)).toEqual(['caffeine + codeine + paracetamol']);
+    // Codeine combinations only; plain codeine (CODEINUM) never.
+    expect(genericChoices(L, 'codeine').map((m) => m.ingredient)).toEqual(['codeine + paracetamol', 'caffeine + codeine + paracetamol']);
+    expect(genericChoices(LC, 'codeine').map((m) => m.ingredient)).not.toContain('codeine');
   });
 });
 
@@ -103,9 +111,14 @@ describe('OTC list first (Marcel: Solpadeine is sold without prescription in Leb
     expect(allowedMedicine(read({ brand: 'Store brand', ingredients: ['acetaminophen', 'caffeine', 'codeine'] }), L)).toMatchObject({ ok: true, tier: 'otc' });
     expect(brandChoice(L, 'SOLPADEINE', null)).toMatchObject({ ok: true, choice: { tier: 'otc' } });
   });
-  it('keeps every other codeine product controlled', () => {
-    expect(allowedMedicine(read({ brand: 'Co-codamol', ingredients: ['paracetamol', 'codeine'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+  it('allows Ministry-listed codeine combinations as prescription (Derek: low-dose codeine combinations)', () => {
+    expect(allowedMedicine(read({ brand: 'Co-codamol', ingredients: ['paracetamol', 'codeine'] }), L)).toMatchObject({ ok: true, tier: 'rx', key: 'codeine + paracetamol' });
+    // A listed brand whose ingredients nobody knew (123 COLD AND FLU) passes on the box's own reading.
+    expect(allowedMedicine(read({ brand: '123 Cold and Flu', ingredients: ['paracetamol', 'pseudoephedrine', 'chlorphenamine', 'codeine'] }), LC)).toMatchObject({ ok: true, tier: 'rx', registry: { brand: '123 COLD AND FLU' } });
+  });
+  it('still refuses plain codeine, unlisted codeine combinations, and codeine with another controlled substance', () => {
     expect(allowedMedicine(read({ brand: 'X', ingredients: ['codeine'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
-    expect(allowedMedicine(read({ brand: 'X', ingredients: ['paracetamol', 'caffeine', 'codeine', 'doxylamine'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(allowedMedicine(read({ brand: 'X', ingredients: ['paracetamol', 'caffeine', 'codeine', 'doxylamine'] }), L)).toMatchObject({ ok: false, reason: 'not_listed' });
+    expect(allowedMedicine(read({ brand: 'X', ingredients: ['codeine', 'diazepam'] }), L)).toMatchObject({ ok: false, reason: 'controlled', controlled: ['diazepam'] });
   });
 });

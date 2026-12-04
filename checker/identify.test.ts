@@ -23,7 +23,7 @@ describe('identifyResult', () => {
     expect(identifyResult({ readable: false, ingredient: 'paracetamol' }, L)).toEqual({ found: false, reason: 'unreadable' });
   });
   it('refuses controlled medicines', () => {
-    expect(identifyResult({ readable: true, brand: 'Co-codamol', ingredient: 'paracetamol', ingredients: ['paracetamol', 'codeine phosphate'] }, L))
+    expect(identifyResult({ readable: true, brand: 'X', ingredient: 'codeine phosphate', ingredients: ['codeine phosphate'] }, L))
       .toEqual({ found: false, reason: 'controlled' });
   });
   it('names an ingredient that is not on the lists, asks for the panel when none was read, and fails closed', () => {
