@@ -23,6 +23,12 @@ const common: Translation<typeof en> = {
     choose: 'اختر اللغة',
     auto: 'تلقائي (لغة الهاتف)',
   },
+  install: {
+    button: 'ثبّت التطبيق',
+    ios: 'على iPhone: اضغط مشاركة، ثم «إضافة إلى الشاشة الرئيسية».',
+    title: 'ثبّت Remedy',
+    description: 'أضف Remedy إلى شاشتك الرئيسية. يفتح كتطبيق ويعمل مع اتصال ضعيف.',
+  },
 };
 
 export default common;

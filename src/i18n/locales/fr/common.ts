@@ -23,6 +23,12 @@ const common: Translation<typeof en> = {
     choose: 'Choisir la langue',
     auto: 'Automatique (langue du téléphone)',
   },
+  install: {
+    button: 'Installer l’app',
+    ios: 'Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ».',
+    title: 'Installer Remedy',
+    description: 'Ajoutez Remedy à votre écran d’accueil. Il s’ouvre comme une app et fonctionne avec une connexion faible.',
+  },
 };
 
 export default common;

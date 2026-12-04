@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { useNostrLogin } from '@nostrify/react/login';
 import { getPublicKey, nip19 } from 'nostr-tools';
-import { BadgeCheck, ChevronRight, Copy, Globe, KeyRound, Loader2, LogOut, ShieldCheck, Upload } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Copy, Download, Globe, KeyRound, Loader2, LogOut, ShieldCheck, Upload } from 'lucide-react';
 
 import AuthDialog from '@/components/auth/AuthDialog';
+import { InstallButton } from '@/components/remedy/InstallButton';
 import { KeyBackupCard } from '@/components/remedy/KeyBackupCard';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { PageHeader } from '@/components/remedy/brand/PageHeader';
@@ -24,6 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuthor } from '@/hooks/useAuthor';
+import { useInstallState } from '@/hooks/useInstallState';
 import { recordBackup, useKeyBackup } from '@/hooks/useKeyBackup';
 import { useLoginActions } from '@/hooks/useLoginActions';
 import { useSaveProfile } from '@/hooks/useSaveProfile';
@@ -259,6 +261,8 @@ const SettingsPage = () => {
           </CardContent>
         </Card>
 
+        <InstallCard />
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -309,3 +313,23 @@ const SettingsPage = () => {
 };
 
 export default SettingsPage;
+
+/** Shown only when this browser can install Remedy (or on iPhone, with the steps). */
+function InstallCard() {
+  const { t } = useT();
+  if (!useInstallState()) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Download className="size-5" />
+          {t('common.install.title')}
+        </CardTitle>
+        <CardDescription>{t('common.install.description')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <InstallButton className="h-10 text-base" />
+      </CardContent>
+    </Card>
+  );
+}

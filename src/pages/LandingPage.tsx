@@ -5,6 +5,7 @@ import { Ban, Check, Code, EyeOff, Lock, MapPin, MessageCircle, Network, Play } 
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
+import { InstallButton } from '@/components/remedy/InstallButton';
 import { ScanIcon, SealBadge, SealIcon } from '@/components/remedy/brand/SealBadge';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
@@ -265,7 +266,10 @@ const LandingPage = () => {
           <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">
             {t('landing.hero.lead')}
           </p>
-          <OpenButton className="mt-9" />
+          <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <OpenButton />
+            <InstallButton />
+          </div>
           <Film />
         </section>
 
