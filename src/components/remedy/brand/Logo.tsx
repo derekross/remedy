@@ -41,7 +41,7 @@ export function Wordmark({ className }: { className?: string }) {
       <line x1="32" y1="50" x2="122" y2="178" stroke="currentColor" strokeWidth="17.5" clipPath="url(#rx-top)" />
       <line x1="32" y1="50" x2="122" y2="178" stroke="var(--rx-x, #000)" strokeWidth="17.5" clipPath="url(#rx-bot)" />
       <line x1="126" y1="88" x2="48" y2="190" stroke="var(--rx-x, #000)" strokeWidth="17.5" clipPath="url(#rx-crs)" />
-      <text x="92" y="98" fontSize="134" fontWeight="700" letterSpacing="-3" fill="currentColor">emedy</text>
+      <text x="80" y="98" fontSize="134" fontWeight="700" letterSpacing="-3" fill="currentColor">emedy</text>
     </svg>
   );
 }
