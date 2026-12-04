@@ -13,8 +13,14 @@ export interface ApprovedListing {
   brand: string | null;
 }
 
+/** The box against Lebanon's MoPH lists (from Marcel's Finite brain). Never a reason to reject. */
+export type RegistryMatch =
+  | { status: 'registered'; marketed: boolean; regNo: string; brand: string; strength: string; form: string; manufacturer: string; release: string }
+  | { status: 'not_found'; release: string }
+  | { status: 'unavailable' };
+
 export type CheckResult =
-  | { approved: true; checkId: string; listing: ApprovedListing; summary: string; checker: string }
+  | { approved: true; checkId: string; listing: ApprovedListing; summary: string; checker: string; registry?: RegistryMatch }
   | { approved: false; reason: string };
 
 /**

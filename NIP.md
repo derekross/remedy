@@ -38,6 +38,23 @@ exact event id, so re-publishing the listing with different details drops the
 approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
+**Controlled medicines.** The model only reports the active ingredients printed on
+the box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines
+and Z-drugs, stimulants, barbiturates, pregabalin) decides, so the same box always
+gets the same answer.
+
+**Lebanon MoPH registry.** When the checker can read the Ministry of Public
+Health drug lists (from the partner pharmacist's Finite brain, `checker/finite.ts`)
+and the box's brand and strength are on them, the approval carries:
+
+```json
+["registry", "lb-moph", "<MoPH registration number>", "<list date YYYY-MM-DD>", "marketed" | "not-marketed"]
+```
+
+and its content says so. Clients show "MoPH registered" only for this tag on an
+approval from a trusted checker key. A box that is not on the lists is still
+approved (medicine also comes from abroad); it just carries no tag.
+
 ## Private messages: NIP-17 (kind 14, sealed and gift-wrapped)
 
 Contacting someone about a listing is a NIP-17 message (kind 14 rumor, NIP-59

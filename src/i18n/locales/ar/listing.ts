@@ -10,6 +10,9 @@ const listing: Translation<typeof en> = {
     member: 'عضو موثّق',
     approved: 'وافق عليه الذكاء الاصطناعي',
     notApproved: 'لم تتم الموافقة',
+    registered: 'مسجّل في وزارة الصحة',
+    registeredNotMarketed: 'مسجّل في وزارة الصحة، غير مسوّق',
+    registryHelp: 'على لائحة وزارة الصحة العامة اللبنانية، رقم التسجيل {regNo} ({date})',
   },
   forms: {
     tablet: 'أقراص',

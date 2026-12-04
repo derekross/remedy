@@ -7,9 +7,14 @@ import { CHECKER_PUBKEYS, KIND_ATTESTATION, KIND_LISTING, NEED_TAG, OFFER_TAG } 
 import { latestActive, parseListing, type Listing } from '@/lib/remedy/listings';
 import { parseCoordinate } from '@/lib/remedy/messages';
 
+/** What the checker's approval says about Lebanon's MoPH lists (its `registry` tag), when the box matched. */
+export interface RegistryInfo { regNo: string; release: string; marketed: boolean }
+
 export interface Offer extends Listing {
   /** True when an AI checker signed a `valid` attestation for this exact event (edits drop it). */
   approved: boolean;
+  /** Set when that approval says the box is registered with Lebanon's MoPH. */
+  registry?: RegistryInfo;
 }
 
 /** Active need listings. Needs don't require AI approval (they hold no stock). */
@@ -41,7 +46,7 @@ export function useOffers() {
       const events = await nostr.query([{ kinds: [KIND_LISTING], '#t': [OFFER_TAG], limit: 300 }], { signal });
       const offers = latestActive(events.map(parseListing).filter((l): l is Listing => l?.type === 'offer'));
 
-      let approvedIds = new Set<string>();
+      let approvedIds = new Map<string, RegistryInfo | undefined>();
       if (CHECKER_PUBKEYS.length > 0 && offers.length > 0) {
         // Trust boundary: only attestations signed by the configured checker keys count.
         const attestations = await nostr.query(
@@ -51,14 +56,17 @@ export function useOffers() {
         approvedIds = latestApprovals(attestations);
       }
 
-      return offers.map<Offer>((o) => ({ ...o, approved: approvedIds.has(o.event.id) }));
+      return offers.map<Offer>((o) => ({ ...o, approved: approvedIds.has(o.event.id), registry: approvedIds.get(o.event.id) }));
     },
     refetchInterval: 15000,
   });
 }
 
-/** Event ids whose latest checker attestation (per signer + d) is `valid` and not expired. */
-function latestApprovals(events: { pubkey: string; created_at: number; tags: string[][] }[]): Set<string> {
+/**
+ * Event ids whose latest checker attestation (per signer + d) is `valid` and not expired,
+ * with its MoPH registry tag (`["registry", "lb-moph", <reg. no>, <date>, "marketed" | "not-marketed"]`) if any.
+ */
+export function latestApprovals(events: { pubkey: string; created_at: number; tags: string[][] }[]): Map<string, RegistryInfo | undefined> {
   const now = Math.floor(Date.now() / 1000);
   const latest = new Map<string, (typeof events)[number]>();
   for (const e of events) {
@@ -67,12 +75,14 @@ function latestApprovals(events: { pubkey: string; created_at: number; tags: str
     const prev = latest.get(key);
     if (!prev || e.created_at > prev.created_at) latest.set(key, e);
   }
-  const approved = new Set<string>();
+  const approved = new Map<string, RegistryInfo | undefined>();
   for (const e of latest.values()) {
     const get = (n: string) => e.tags.find(([t]) => t === n)?.[1];
     const id = get('e');
     const validTo = Number(get('valid_to') ?? get('expiration') ?? Infinity);
-    if (id && get('s') === 'valid' && validTo >= now) approved.add(id);
+    if (!id || get('s') !== 'valid' || validTo < now) continue;
+    const r = e.tags.find(([t, scheme]) => t === 'registry' && scheme === 'lb-moph');
+    approved.set(id, r?.[2] ? { regNo: r[2].slice(0, 40), release: (r[3] ?? '').slice(0, 10), marketed: r[4] !== 'not-marketed' } : undefined);
   }
   return approved;
 }

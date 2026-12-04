@@ -74,6 +74,10 @@ const offer: Translation<typeof en> = {
     expiry: 'Expiration',
     package: 'Emballage',
     sealed: 'Scellé',
+    registry: 'Ministère (Liban)',
+    registered: 'Enregistré',
+    registeredNotMarketed: 'Enregistré, non commercialisé',
+    notRegistered: 'Absent de la liste',
     watermarkNote: 'Choisissez une ville, jamais votre adresse. La photo porte votre npub en filigrane.',
   },
 };

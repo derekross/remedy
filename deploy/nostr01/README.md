@@ -11,7 +11,7 @@ nostr01 has no GPU, so the checker calls an OpenAI-compatible vision API. Its ke
 3. Copy this folder to the server, then `sudo DRY_RUN=1 bash setup-checker.sh <domain>`, then the real run.
    It installs Node 24 (checksum-verified) in `/opt/node`, a `remedy-checker` system user, the hardened
    systemd unit, a path unit that restarts the checker after each deploy, and the `/api` nginx include.
-4. `sudoedit /etc/remedy-checker/checker.env`: AI base URL, model, key (dedicated key with a spend limit).
+4. `sudoedit /etc/remedy-checker/checker.env`: AI base URL, model, key (dedicated key with a spend limit). With GLM, `CHECKER_AI_THINKING=disabled`. For Marcel's Finite brain: `CHECKER_FINITE_BRAIN` and a key of Remedy's own (`CHECKER_FINITE_NSEC`) that Marcel has added to the brain as a viewer. The MoPH lists are cached in the state directory and refreshed daily.
 5. GitHub repo settings:
    - secrets `PROD_HOST`, `PROD_USER` (deploy), `PROD_SSH_KEY`, `PROD_PATH` (`/var/www/html/<domain>`), `PROD_PORT` (1022)
    - variables `REMEDY_DOMAIN`, `VITE_REMEDY_TRUST_ROOTS`, and after the first start `VITE_REMEDY_CHECKER_PUBKEYS`

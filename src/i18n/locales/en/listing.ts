@@ -8,6 +8,9 @@ const listing = {
     member: 'Verified member',
     approved: 'AI approved',
     notApproved: 'Not approved',
+    registered: 'MoPH registered',
+    registeredNotMarketed: 'MoPH registered, not marketed',
+    registryHelp: 'On Lebanon’s Ministry of Public Health list, reg. {regNo} ({date})',
   },
   /** Medicine forms. The stored value stays English; unknown forms are shown as-is. */
   forms: {

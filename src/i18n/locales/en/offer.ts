@@ -72,6 +72,10 @@ const offer = {
     expiry: 'Expiry',
     package: 'Package',
     sealed: 'Sealed',
+    registry: 'Lebanon MoPH',
+    registered: 'Registered',
+    registeredNotMarketed: 'Registered, not marketed',
+    notRegistered: 'Not on the list',
     watermarkNote: 'Pick a city, never your address. The photo is watermarked with your npub.',
   },
 };

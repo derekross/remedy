@@ -29,6 +29,8 @@ const brain = {
     card: 'Medicine card',
     lesson: 'Pharmacist lesson',
     stock: 'On Remedy now',
+    brain: 'Marcel’s brain',
+    registry: 'Lebanon MoPH list',
   },
   lessons: {
     header: 'Lessons from verified pharmacists',
