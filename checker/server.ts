@@ -123,19 +123,20 @@ interface VisionResult {
 }
 
 const PROMPT = `You check photos of medicine packages for a medicine-sharing app.
-Photo 1 is the front of the package. A second photo, when supplied, shows the seal or opening flap.
+The package may be a box, a bottle, or a blister pack or sleeve on its own (no box). Photo 1 is the front: the side with the name and strength. A second photo, when supplied, shows the back, the seal, cap, foil or closing flap.
+For a blister pack, every pocket still full and its foil unbroken counts as "seal": "intact" and "contents": "untouched". For a bottle, an unbroken cap seal or tamper ring counts as intact.
 The second photo is optional: its absence is not damage or opening evidence. Report only what you can SEE; when you cannot see something, say "cannot_tell" rather than guessing either way.
 Packaging may be in Arabic, French or English.
 
 Return ONLY a JSON object with these keys:
 - "readable": true if you can read the medicine name
-- "brand": brand name on the box, or null
+- "brand": brand name on the package, or null
 - "ingredient": the active ingredient as a lowercase international nonproprietary name (e.g. "paracetamol"), or null
 - "strength": e.g. "500 mg". For a combination, every dose in label order joined with " / " (e.g. "500 mg / 30 mg / 2 mg"). null if not printed
 - "form": one of "tablet", "capsule", "syrup", "suspension", "inhaler", "pen", "vial", "cream", or null
 - "expiry": expiry date as "YYYY-MM", or null if not visible
 - "batch": batch/lot number, or null
-- "ingredients": EVERY active ingredient printed on the box, as lowercase international nonproprietary names, e.g. ["paracetamol", "codeine phosphate"]. Combination products list each one. Read them from the box; do not guess
+- "ingredients": EVERY active ingredient printed on the box, as lowercase international nonproprietary names, e.g. ["paracetamol", "codeine phosphate"]. Combination products list each one. Read them from the package; do not guess
 - "seal": "intact" if the package visibly has not been opened since it left the factory (a closing flap still glued shut and intact counts: many boxes have no seal sticker or tamper band, and a missing sticker is NOT opening); "opened" only if you SEE the flap, seal or band opened, torn, cut, lifted or re-glued; "cannot_tell" if the closing flap or seal is not visible in the photos
 - "contents": "used" only if you SEE removed or missing contents (empty or pushed-through blister pockets, loose pills, a lower fill level); "untouched" if you can see full contents; "cannot_tell" for a closed box whose contents you cannot see (this is normal and fine)
 - "opening_signs": visible evidence the package was OPENED or TAMPERED WITH, only: a torn, lifted, cut or re-glued flap; a broken, cut or peeled seal sticker or tamper band; cut or re-applied tape; opened, pushed-through or empty blister pockets; loose pills; a punctured or missing bottle seal. Empty list if none.
@@ -322,7 +323,7 @@ function refusalReason(r: Refused): string {
 }
 
 function decide(v: VisionResult): Decision {
-  if (!v.readable) return { approved: false, reason: 'Can’t read the box clearly. Retake the photo in good light.' };
+  if (!v.readable) return { approved: false, reason: 'Can’t read the medicine clearly. Retake the front in good light.' };
   // The Ministry list decides (allow.ts), not the model's opinion: same box, same answer.
   const allowed = allowedMedicine(v, lists());
   if (!allowed.ok) return { approved: false, reason: refusalReason(allowed) };
@@ -458,7 +459,7 @@ function cors(req: IncomingMessage, res: ServerResponse) {
 async function handleCheck(pubkey: string, ip: string, body: Record<string, unknown>) {
   const photos = Array.isArray(body.photos) ? body.photos.map(String) : [];
   if (photos.length < 1 || photos.length > 2 || !photos.every((p) => p.startsWith('data:image/'))) {
-    return [400, { error: 'Send one front photo and an optional seal photo as image data URLs' }] as const;
+    return [400, { error: 'Send one front photo and an optional back or seal photo as image data URLs' }] as const;
   }
   // Per account: strict. Per network: generous, since a venue's Wi-Fi puts everyone on one IP.
   rateLimit([[`pk:${pubkey}`, RATE_LIMIT], [`ip:${ip}`, RATE_LIMIT_IP]]);
@@ -481,7 +482,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   // Strength is optional (combination boxes print several doses; the model sometimes returns none):
   // the box's reading, else the Ministry-registered strength of its brand, else none.
   const strength = vision.strength ?? (med.registry?.strength || '');
-  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${[med.nameEn, strength, form].filter(Boolean).join(' ')}${vision.expiry ? `, exp ${vision.expiry}${vision.expiry < new Date().toISOString().slice(0, 7) ? ' (past date)' : ''}` : ''}, ${TIER_TEXT[med.tier]}`;
+  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (back or seal not photographed)'}, ${[med.nameEn, strength, form].filter(Boolean).join(' ')}${vision.expiry ? `, exp ${vision.expiry}${vision.expiry < new Date().toISOString().slice(0, 7) ? ' (past date)' : ''}` : ''}, ${TIER_TEXT[med.tier]}`;
   // The allow list is by active ingredient (allow.ts); the box's own brand on the Ministry lists is a label only.
   const registry: RegistryMatch = med.registry ?? { status: 'not_found', release: currentRegistry()?.release ?? '' };
   console.log(`[allow] ${med.key}: ${med.tier}${med.registry ? `; brand ${med.registry.brand} ${med.registry.marketed ? 'marketed' : 'registered, not marketed'} ${med.registry.regNo}` : '; brand not on the Ministry lists'}`);

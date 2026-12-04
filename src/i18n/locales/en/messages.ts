@@ -33,7 +33,7 @@ const messages = {
     requestClosed: 'Request closed. Glad you found it.',
     receivedCloseMine: 'I received it: close my request',
     myRequestClosed: 'Your request is closed.',
-    safety: 'Meet in public. Check the seal and expiry.',
+    safety: 'Meet in public. Check the seal before you take it.',
     messageLabel: 'Message',
     placeholder: 'Write a message',
     encrypted: 'End-to-end encrypted',

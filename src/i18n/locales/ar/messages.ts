@@ -35,7 +35,7 @@ const messages: Translation<typeof en> = {
     requestClosed: 'تم إغلاق الطلب. يسعدنا أنك وجدته.',
     receivedCloseMine: 'استلمته: أغلق طلبي',
     myRequestClosed: 'تم إغلاق طلبك.',
-    safety: 'التقوا في مكان عام. افحص الختم وتاريخ الانتهاء.',
+    safety: 'التقوا في مكان عام. افحص الختم قبل الاستلام.',
     messageLabel: 'الرسالة',
     placeholder: 'اكتب رسالة',
     encrypted: 'مشفّرة بين الطرفين',
