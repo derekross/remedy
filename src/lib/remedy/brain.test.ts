@@ -107,3 +107,19 @@ describe('validateAsk', () => {
     [{ question: 'q', sources: [{ ...src, type: 'lesson' }] }],
   ])('rejects %j', (body) => expect(typeof validateAsk(body)).toBe('string'));
 });
+
+describe('source ids with spaces (a misspelled question sends every card, insulin glargine included)', () => {
+  it('accepts the sources the app builds for a question naming no known medicine', () => {
+    const sources = buildSources({ question: 'i need ibrophen', cards: SEED_CARDS, lessons: [], offers: [], needs: [] });
+    expect(sources.some((s) => s.id === 'card:insulin glargine')).toBe(true);
+    expect(typeof validateAsk({ question: 'i need ibrophen', lang: 'en', sources })).toBe('object');
+  });
+  it('still refuses ids with "]", a line break, or edge spaces', () => {
+    for (const id of ['card:a]b', 'card:a\nb', 'card: a', 'card:a ']) {
+      expect(typeof validateAsk({ question: 'q', sources: [{ id, type: 'card', title: 't', text: 'x' }] })).toBe('string');
+    }
+  });
+  it('reads citations with spaces', () => {
+    expect(citedIds('Long-acting [card:insulin glargine].', new Set(['card:insulin glargine']))).toEqual(['card:insulin glargine']);
+  });
+});
