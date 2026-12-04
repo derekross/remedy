@@ -25,7 +25,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 
-import { SEED_CARDS, type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
+import { type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
+import { cardFor, IDENTIFY_PROMPT, identifyResult } from './identify.ts';
 import { clientIp } from './net.ts';
 import { answerQuestion } from './brain.ts';
 import { isDoseOrDiagnosisQuestion, validateAsk, type BrainSource } from '../src/lib/remedy/brain.ts';
@@ -141,8 +142,9 @@ Boxes that were carried around, stored at home or sat on a pharmacy shelf are of
 Never put reassurances in "opening_signs" (no "flap intact", "no signs of opening"): leave it empty instead.
 Be strict about REAL opening you can see: if the closing flap or seal itself looks opened, set "seal" to "opened". Never guess an expiry date.`;
 
-async function askVisionModel(photos: string[]): Promise<VisionResult> {
-  let raw: Partial<VisionResult> | undefined;
+/** One vision call that must answer with a JSON object (retried once if the reply is unusable). */
+async function askVisionJson(prompt: string, photos: string[]): Promise<Record<string, unknown>> {
+  let raw: Record<string, unknown> | undefined;
   for (let attempt = 1; attempt <= 2 && !raw; attempt++) {
     const res = await fetch(`${AI_BASE_URL}/chat/completions`, {
       method: 'POST',
@@ -156,7 +158,7 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
         messages: [
           {
             role: 'user',
-            content: [{ type: 'text', text: PROMPT }, ...photos.map((url) => ({ type: 'image_url', image_url: { url } }))],
+            content: [{ type: 'text', text: prompt }, ...photos.map((url) => ({ type: 'image_url', image_url: { url } }))],
           },
         ],
       }),
@@ -170,12 +172,17 @@ async function askVisionModel(photos: string[]): Promise<VisionResult> {
     const data = (await res.json()) as Completion;
     const choice = data.choices?.[0];
     const text = choice?.message?.content ?? '';
-    raw = jsonObjectIn(text) as Partial<VisionResult> | undefined;
+    raw = jsonObjectIn(text) as Record<string, unknown> | undefined;
     if (!raw) {
       console.error(`[ai] unusable vision reply (attempt ${attempt}): finish=${choice?.finish_reason ?? '?'} tokens=${data.usage?.completion_tokens ?? '?'} length=${text.length}`);
     }
   }
   if (!raw) throw new HttpError(502, 'The AI could not read the photos. Try again, or retake them closer and in good light.');
+  return raw;
+}
+
+async function askVisionModel(photos: string[]): Promise<VisionResult> {
+  const raw = (await askVisionJson(PROMPT, photos)) as Partial<VisionResult>;
   return {
     readable: raw.readable === true,
     brand: raw.brand ?? null,
@@ -222,14 +229,6 @@ interface Decision {
   approved: boolean;
   reason: string | null;
   card?: MedicineCard;
-}
-
-function cardFor(ingredient: string | null, brand: string | null): MedicineCard | undefined {
-  // Medicine cards win over the model: map brand names to the card's ingredient.
-  const byIngredient = SEED_CARDS.find((c) => c.ingredient === ingredient);
-  if (byIngredient) return byIngredient;
-  const b = brand?.toLowerCase();
-  return b ? SEED_CARDS.find((c) => c.brands.some((x) => x.toLowerCase() === b)) : undefined;
 }
 
 function decide(v: VisionResult): Decision {
@@ -423,6 +422,16 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   }] as const;
 }
 
+/** "I need medicine" photo search: which medicine is this? Never stored, never logged, never signed. */
+async function handleIdentify(pubkey: string, ip: string, body: Record<string, unknown>) {
+  const photo = typeof body.photo === 'string' ? body.photo : '';
+  if (!photo.startsWith('data:image/')) return [400, { error: 'Send one photo as an image data URL' }] as const;
+  rateLimit([[`id-pk:${pubkey}`, RATE_LIMIT], [`id-ip:${ip}`, RATE_LIMIT_IP]]);
+  const result = identifyResult(await askVisionJson(IDENTIFY_PROMPT, [photo]));
+  console.log(`[identify] ${pubkey.slice(0, 8)} ${result.found ? `${result.ingredient} ${result.strength ?? '?'} ${result.form ?? '?'}` : result.reason}`);
+  return [200, result] as const;
+}
+
 async function handleAttest(pubkey: string, body: Record<string, unknown>) {
   const checkId = String(body.checkId ?? '');
   const event = body.event as Event | undefined;
@@ -520,13 +529,14 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/health') {
       return send(res, 200, { ok: true, checker: CHECKER_PUBKEY });
     }
-    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask')) {
+    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask' || req.url === '/identify')) {
       const raw = await readBody(req);
       const pubkey = verifyAuth(req, req.url, raw);
       const body = parseJson(raw);
       const ip = clientIp(req.socket.remoteAddress, req.headers['x-forwarded-for'], TRUST_PROXY);
       const [status, out] = req.url === '/check' ? await handleCheck(pubkey, ip, body)
         : req.url === '/ask' ? await handleAsk(pubkey, ip, body)
+        : req.url === '/identify' ? await handleIdentify(pubkey, ip, body)
         : await handleAttest(pubkey, body);
       return send(res, status, out);
     }

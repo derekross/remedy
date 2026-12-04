@@ -30,6 +30,17 @@ const need: Translation<typeof en> = {
     link: 'Parcourir',
     after: '.',
   },
+  photo: {
+    button: 'Rechercher avec une photo',
+    help: 'Photographiez un flacon vide, une plaquette ou une étiquette : l’IA remplit le médicament. La photo n’est ni conservée ni publiée.',
+    checking: 'Lecture de la photo…',
+    found: '{name} trouvé. Vérifiez le dosage et la forme ci-dessous.',
+    unreadable: 'Impossible de lire le médicament. Reprenez la photo de plus près, bien éclairée, avec le nom visible.',
+    notListed: '{name} n’est pas encore dans la liste de Remedy. Choisissez le médicament le plus proche ci-dessous.',
+    notListedNoName: 'Ce médicament n’est pas encore dans la liste de Remedy. Choisissez le médicament le plus proche ci-dessous.',
+    controlled: 'Les médicaments contrôlés ne peuvent pas être demandés sur Remedy.',
+    failed: 'Impossible de vérifier la photo.',
+  },
   toast: {
     noLocation: 'Localisation indisponible',
     pickArea: 'Choisissez plutôt votre zone dans la liste.',
