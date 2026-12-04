@@ -68,6 +68,22 @@ export function NeedPhotoSearch({ onFound }: { onFound: (r: Found) => void }) {
       }}
     />
   );
+  // Phones: `capture` opens the camera straight away, so a second input without it
+  // lets people pick a photo they already took (gallery / files).
+  const libraryInput = (
+    <input
+      id="need-photo-library"
+      type="file"
+      accept="image/*"
+      className="sr-only"
+      disabled={busy}
+      onChange={(e) => {
+        const f = e.target.files?.[0];
+        if (f) void identify(f);
+        e.target.value = '';
+      }}
+    />
+  );
   const icon = busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Camera className="size-4" aria-hidden />;
   const label = busy ? t('need.photo.checking') : t('need.photo.button');
 
@@ -86,13 +102,19 @@ export function NeedPhotoSearch({ onFound }: { onFound: (r: Found) => void }) {
           <WebcamCapture open={webcamOpen} onOpenChange={setWebcamOpen} title={t('need.photo.button')} onCapture={(f) => void identify(f)} />
         </div>
       ) : (
-        <Button type="button" variant="outline" asChild disabled={busy}>
-          <label htmlFor="need-photo" className="cursor-pointer">
-            {icon}
-            {label}
-            {input}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Button type="button" variant="outline" asChild disabled={busy}>
+            <label htmlFor="need-photo" className="cursor-pointer">
+              {icon}
+              {label}
+              {input}
+            </label>
+          </Button>
+          <label htmlFor="need-photo-library" className="cursor-pointer text-sm font-medium text-tint hover:underline focus-within:ring-2 focus-within:ring-ring">
+            {t('need.photo.fromLibrary')}
+            {libraryInput}
           </label>
-        </Button>
+        </div>
       )}
       <p className="text-sm text-muted-foreground">{t('need.photo.help')}</p>
       <p aria-live="polite" className={status ? (status.ok ? 'text-sm font-medium' : 'text-sm font-medium text-destructive') : 'sr-only'}>

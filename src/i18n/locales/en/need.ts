@@ -36,6 +36,7 @@ const need = {
     change: 'Change',
   },
   photo: {
+    fromLibrary: 'Choose an existing photo',
     button: 'Search with a photo',
     help: 'Snap an empty bottle, a strip or a label and the AI fills in the medicine. The photo is not stored or published.',
     checking: 'Reading the photo…',
