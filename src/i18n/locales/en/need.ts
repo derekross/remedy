@@ -28,6 +28,17 @@ const need = {
     link: 'Browse',
     after: '.',
   },
+  photo: {
+    button: 'Search with a photo',
+    help: 'Snap an empty bottle, a strip or a label and the AI fills in the medicine. The photo is not stored or published.',
+    checking: 'Reading the photo…',
+    found: 'Found {name}. Check the strength and form below.',
+    unreadable: 'Couldn’t read the medicine. Retake it closer, in good light, with the name showing.',
+    notListed: '{name} isn’t on Remedy’s list yet. Choose the closest medicine below.',
+    notListedNoName: 'This medicine isn’t on Remedy’s list yet. Choose the closest medicine below.',
+    controlled: 'Controlled medicines can’t be requested on Remedy.',
+    failed: 'Couldn’t check the photo.',
+  },
   toast: {
     noLocation: 'Location not available',
     pickArea: 'Pick your area from the list instead.',

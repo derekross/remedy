@@ -55,3 +55,14 @@ export async function requestApproval(signer: NostrSigner, checkId: string, even
   const { attestation } = await post<{ attestation: NostrEvent }>(signer, '/attest', { checkId, event });
   return attestation;
 }
+
+/** What the checker read from a "find this medicine" photo (see checker/identify.ts). */
+export type IdentifyResult =
+  | { found: true; ingredient: string; nameEn: string; nameAr: string; nameFr?: string; strength: string | null; form: string | null; brand: string | null }
+  | { found: false; reason: 'unreadable' | 'controlled' }
+  | { found: false; reason: 'not_listed'; name: string | null };
+
+/** Ask the AI which medicine a photo shows (an empty bottle, a strip, a label). The photo is not stored or published. */
+export function identifyMedicine(signer: NostrSigner, photo: string): Promise<IdentifyResult> {
+  return post<IdentifyResult>(signer, '/identify', { photo });
+}

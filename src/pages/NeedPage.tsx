@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { Check, EyeOff, LocateFixed, Loader2 } from 'lucide-react';
 
+import { NeedPhotoSearch } from '@/components/remedy/NeedPhotoSearch';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { Badge } from '@/components/ui/badge';
@@ -93,6 +94,15 @@ const NeedPage = () => {
 
       <Card className="mb-8 border-ink">
         <CardContent className="p-4 sm:p-6 space-y-6">
+          <NeedPhotoSearch
+            onFound={(r) => {
+              const c = findCard(r.ingredient);
+              setIngredient(r.ingredient);
+              setStrength(r.strength ?? c?.strengths[0] ?? '');
+              setForm(r.form ?? c?.forms[0] ?? '');
+            }}
+          />
+
           <div className="space-y-2">
             <Label htmlFor="medicine">{t('need.medicineLabel')}</Label>
             <Select value={ingredient} onValueChange={chooseMedicine}>
