@@ -86,20 +86,22 @@ else
   say "  nginx reloaded (backup: $VHOST.bak-$stamp)"
 fi
 
-say "=== nginx: allow the camera on this site only ==="
-# nostr01's shared headers set camera=(), which blocks "Use live camera" on Share.
-# This site gets its own copy with camera=(self); every other site keeps the shared one.
+say "=== nginx: allow the camera and location on this site only ==="
+# nostr01's shared headers set camera=() and geolocation=(), which block "Use live camera"
+# and "Use my approximate area". This site gets its own copy with both set to (self);
+# every other site keeps the shared one.
 SHARED_HDR=/etc/nginx/snippets/security-headers.conf
 SITE_HDR=/etc/nginx/snippets/security-headers-remedy.conf
+HDR_SED='s/camera=()/camera=(self)/; s/geolocation=()/geolocation=(self)/'
 if grep -q "security-headers-remedy.conf" "$VHOST"; then
-  say "  already using $SITE_HDR"
+  say "  already using $SITE_HDR (run fix-geolocation.sh if it still has geolocation=())"
 elif [ "$DRY_RUN" = 1 ]; then
-  say "  [dry-run] would write $SITE_HDR (shared headers with camera=(self)) and point $VHOST at it:"
-  sed 's/camera=()/camera=(self)/' "$SHARED_HDR" | grep -i permissions-policy | sed 's/^/    /'
+  say "  [dry-run] would write $SITE_HDR (shared headers with camera=(self), geolocation=(self)) and point $VHOST at it:"
+  sed "$HDR_SED" "$SHARED_HDR" | grep -i permissions-policy | sed 's/^/    /'
 else
   stamp="$(date +%Y%m%d-%H%M%S)"
   cp -a "$VHOST" "$VHOST.bak-cam-$stamp"
-  sed 's/camera=()/camera=(self)/' "$SHARED_HDR" > "$SITE_HDR"
+  sed "$HDR_SED" "$SHARED_HDR" > "$SITE_HDR"
   camrollback() { say "  ROLLING BACK camera header change"; cp -a "$VHOST.bak-cam-$stamp" "$VHOST"; rm -f "$SITE_HDR"; nginx -t && systemctl reload nginx; exit 1; }
   grep -q 'camera=(self)' "$SITE_HDR" || { say "  shared headers have no camera=() to change"; camrollback; }
   sed -i "s#include $SHARED_HDR;#include $SITE_HDR;#g" "$VHOST"
@@ -107,7 +109,7 @@ else
   mark="$(wc -l < /var/log/nginx/error.log)"
   systemctl reload nginx; sleep 2
   if tail -n "+$((mark+1))" /var/log/nginx/error.log | grep -qi emerg; then say "  reload DID NOT APPLY"; camrollback; fi
-  say "  camera allowed for $DOMAIN (backup: $VHOST.bak-cam-$stamp)"
+  say "  camera and location allowed for $DOMAIN (backup: $VHOST.bak-cam-$stamp)"
 fi
 
 say ""

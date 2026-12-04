@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useMyNeeds } from '@/hooks/useMyNeeds';
 import { useToast } from '@/hooks/useToast';
 import { AREAS, areaGeohash, findArea, nearestArea } from '@/lib/remedy/areas';
+import { locate } from '@/lib/remedy/location';
 import { findCard, SEED_CARDS } from '@/lib/remedy/medicineCards';
 import { useT, type Key } from '@/i18n';
 
@@ -53,24 +54,19 @@ const NeedPage = () => {
     setForm(c?.forms[0] ?? '');
   };
 
-  const useMyLocation = () => {
-    if (!navigator.geolocation) {
-      toast({ title: t('need.toast.noLocation'), description: t('need.toast.pickArea') });
-      return;
-    }
+  const useMyLocation = async () => {
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        // The precise position never leaves this device: it only picks the nearest preset area.
-        setAreaName(nearestArea(pos.coords.latitude, pos.coords.longitude).name);
-        setLocating(false);
-      },
-      () => {
-        setLocating(false);
-        toast({ title: t('need.toast.locationFailed'), description: t('need.toast.pickArea') });
-      },
-      { enableHighAccuracy: false, timeout: 10000 },
-    );
+    try {
+      const { lat, lon } = await locate();
+      // The precise position never leaves this device: it only picks the nearest preset area.
+      setAreaName(nearestArea(lat, lon).name);
+    } catch (e) {
+      toast(e === 'denied'
+        ? { title: t('common.location.denied'), description: t('common.location.deniedHelp') }
+        : { title: t('need.toast.locationFailed'), description: t('need.toast.pickArea') });
+    } finally {
+      setLocating(false);
+    }
   };
 
   const submit = () => {

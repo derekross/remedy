@@ -18,6 +18,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { useUploadFile } from '@/hooks/useUploadFile';
 import { AREAS, areaGeohash, findArea, nearestArea } from '@/lib/remedy/areas';
+import { locate } from '@/lib/remedy/location';
 import { useT, type Key } from '@/i18n';
 import { checkPackage, requestApproval, type CheckResult } from '@/lib/remedy/checker';
 import { KIND_LISTING } from '@/lib/remedy/constants';
@@ -201,12 +202,15 @@ const OfferPage = () => {
     }
   };
 
-  const useMyLocation = () => {
-    navigator.geolocation?.getCurrentPosition(
-      (pos) => setAreaName(nearestArea(pos.coords.latitude, pos.coords.longitude).name),
-      () => toast({ title: t('offer.toast.locationError'), description: t('offer.toast.locationErrorHelp') }),
-      { enableHighAccuracy: false, timeout: 10000 },
-    );
+  const useMyLocation = async () => {
+    try {
+      const { lat, lon } = await locate();
+      setAreaName(nearestArea(lat, lon).name);
+    } catch (e) {
+      toast(e === 'denied'
+        ? { title: t('common.location.denied'), description: t('common.location.deniedHelp') }
+        : { title: t('offer.toast.locationError'), description: t('offer.toast.locationErrorHelp') });
+    }
   };
 
   const publish = async () => {
