@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Camera, Code, EyeOff, Lock, MapPin, MessageCircle, Play, Search, Ban, Volume2, VolumeX } from 'lucide-react';
+import { Ban, Check, Code, EyeOff, Lock, MapPin, MessageCircle, Play, Volume2, VolumeX } from 'lucide-react';
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
@@ -16,12 +16,7 @@ const VIDEO_WEBM = '/video/remedy-60s.webm';
 const VIDEO_POSTER = '/video/remedy-60s-poster.jpg';
 const REPO_URL = 'https://github.com/derekross/remedy';
 
-const STEPS = [
-  { id: 'snap', icon: Camera },
-  { id: 'check', icon: ScanIcon },
-  { id: 'find', icon: Search },
-  { id: 'vouch', icon: SealIcon },
-] as const;
+const STEPS = [{ id: 'snap' }, { id: 'check' }, { id: 'find' }, { id: 'vouch' }] as const;
 
 const SAFETY = [
   { id: 'noId', icon: EyeOff },
@@ -151,6 +146,99 @@ function RemovedVersusRemedy() {
   );
 }
 
+/** A cropped phone screen: the frame every step's picture sits in. */
+function Screen({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn('relative aspect-[4/5] overflow-hidden rounded-[30px] bg-black p-2 shadow-[0_24px_60px_-30px_rgba(0,64,140,0.55)]', className)}>
+      <div className="relative h-full overflow-hidden rounded-[24px] bg-background">{children}</div>
+    </div>
+  );
+}
+
+/** A medicine carton, drawn: the same box appears in every step. */
+function Carton({ className }: { className?: string }) {
+  return (
+    <div aria-hidden className={cn('relative rounded-xl bg-gradient-to-b from-white to-[#dfe5ee] shadow-[inset_0_0_0_1px_rgba(0,0,0,0.08)]', className)}>
+      <span className="absolute inset-x-[16%] top-[13%] h-[7%] rounded-full bg-primary" />
+      <span className="absolute start-[16%] top-[28%] h-[5%] w-[45%] rounded-full bg-black/20" />
+      <span dir="ltr" className="absolute start-[16%] top-[38%] whitespace-nowrap text-[13px] font-bold text-foreground">500 mg</span>
+    </div>
+  );
+}
+
+function HowItWorks() {
+  const { t } = useT();
+  const step = (id: (typeof STEPS)[number]['id']) => ({
+    title: t(`landing.how.steps.${id}.title` as Key),
+    body: t(`landing.how.steps.${id}.body` as Key),
+  });
+  const pictures: Record<(typeof STEPS)[number]['id'], ReactNode> = {
+    snap: (
+      <Screen>
+        <div className="absolute inset-0 bg-[#1c1c1e]">
+          <Carton className="absolute inset-x-[26%] top-[18%] bottom-[24%]" />
+          {['top-[12%] start-[14%] border-t-4 border-s-4 rounded-ss-xl', 'top-[12%] end-[14%] border-t-4 border-e-4 rounded-se-xl', 'bottom-[18%] start-[14%] border-b-4 border-s-4 rounded-es-xl', 'bottom-[18%] end-[14%] border-b-4 border-e-4 rounded-ee-xl'].map((c) => (
+            <span key={c} aria-hidden className={cn('absolute size-9 border-white', c)} />
+          ))}
+          <span aria-hidden className="absolute bottom-[4%] inset-x-0 mx-auto size-12 rounded-full border-4 border-white bg-white/25" />
+        </div>
+      </Screen>
+    ),
+    check: (
+      <Screen>
+        <Carton className="absolute inset-x-[30%] top-[8%] h-[34%] opacity-60" />
+        <div className="absolute inset-x-0 bottom-0 h-[62%] rounded-t-[22px] bg-white p-4">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-verified-ink text-white"><Check className="size-6" strokeWidth={3} aria-hidden /></span>
+            <div className="min-w-0">
+              <p className="font-semibold leading-tight">{t('landing.problem.approved')}</p>
+              <p className="text-xs text-muted-foreground">{t('landing.how.visual.sealed')}</p>
+            </div>
+          </div>
+          <div className="mt-4 rounded-2xl bg-background p-3">
+            <p className="text-sm font-semibold">{t('landing.problem.listing')}</p>
+            <p className="text-xs text-muted-foreground">exp 2028-06</p>
+          </div>
+        </div>
+      </Screen>
+    ),
+    find: (
+      <Screen>
+        <div className="flex h-full flex-col justify-end gap-2 p-3 pb-5 text-[13px] leading-snug">
+          <p className="mb-auto mt-2 flex items-center justify-center gap-1 text-[11px] text-muted-foreground"><Lock className="size-3" aria-hidden /> Beirut</p>
+          <p dir="auto" className="ms-auto max-w-[80%] rounded-2xl rounded-ee-md bg-primary px-3 py-2 text-primary-foreground">{t('landing.how.visual.ask')}</p>
+          <p dir="auto" className="me-auto max-w-[80%] rounded-2xl rounded-es-md bg-white px-3 py-2">{t('landing.how.visual.reply')}</p>
+        </div>
+      </Screen>
+    ),
+    vouch: (
+      <Screen>
+        <div className="absolute inset-x-3 top-[16%] rounded-2xl bg-white p-3">
+          <div className="flex items-center gap-3">
+            <Carton className="h-16 w-12 shrink-0 [&>span:nth-child(3)]:hidden" />
+            <p className="text-sm font-semibold leading-tight">{t('landing.problem.listing')}</p>
+          </div>
+          <div className="mt-3 flex flex-col items-start gap-1.5">
+            <SealBadge variant="sticker" icon={<SealIcon />} className="h-6 text-[11px]">{t('landing.how.visual.verified')}</SealBadge>
+            <SealBadge variant="seal" icon={<SealIcon />} className="h-6 text-[11px]">{t('landing.how.visual.batch')}</SealBadge>
+          </div>
+        </div>
+      </Screen>
+    ),
+  };
+  return (
+    <ol className="-mx-5 mt-10 flex snap-x snap-mandatory scroll-px-5 gap-5 overflow-x-auto px-5 pb-4 [scrollbar-width:none] lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-8 lg:overflow-visible lg:px-0">
+      {STEPS.map(({ id }) => (
+        <li key={id} className="w-[72vw] max-w-[300px] shrink-0 snap-start lg:w-auto lg:max-w-none">
+          {pictures[id]}
+          <h3 className="mt-5 text-lg font-semibold leading-snug">{step(id).title}</h3>
+          <p className="mt-1 text-[15px] leading-relaxed text-muted-foreground">{step(id).body}</p>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 const LandingPage = () => {
   const { t } = useT();
   const location = useLocation();
@@ -198,22 +286,9 @@ const LandingPage = () => {
         </section>
 
         <section className="px-5 py-20 sm:py-24">
-          <div className="mx-auto max-w-5xl">
+          <div className="mx-auto max-w-6xl">
             <h2 className="text-[32px] font-bold tracking-[-0.025em] sm:text-[44px]">{t('landing.how.title')}</h2>
-            <ol className="mt-10 grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-              {STEPS.map(({ id, icon: Icon }, i) => (
-                <li key={id} className="relative">
-                  <div className="flex items-center gap-3">
-                    <span className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                      <Icon className="size-[22px]" />
-                    </span>
-                    <span className="text-sm font-semibold tabular-nums text-muted-foreground">{i + 1}</span>
-                  </div>
-                  <h3 className="mt-4 text-lg font-semibold">{t(`landing.how.steps.${id}.title` as Key)}</h3>
-                  <p className="mt-1.5 leading-relaxed text-muted-foreground">{t(`landing.how.steps.${id}.body` as Key)}</p>
-                </li>
-              ))}
-            </ol>
+            <HowItWorks />
           </div>
         </section>
 

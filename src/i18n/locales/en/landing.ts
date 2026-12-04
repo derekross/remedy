@@ -27,11 +27,18 @@ const landing = {
   },
   how: {
     title: 'How it works',
+    visual: {
+      sealed: 'Sealed, unused, in date',
+      ask: 'Is the paracetamol still available?',
+      reply: 'Yes. Can we meet in Beirut tomorrow?',
+      verified: 'Verified pharmacist',
+      batch: 'Batch checked',
+    },
     steps: {
-      snap: { title: 'Snap a sealed box', body: 'Two photos: the front and the seal. Location data is removed on your phone.' },
-      check: { title: 'AI checks it', body: 'Only sealed, unused, in-date medicine gets listed. Controlled medicines never do.' },
-      find: { title: 'Find it and talk privately', body: 'Search by medicine, not brand. Messages are encrypted, and areas are city-level only.' },
-      vouch: { title: 'Pharmacists vouch', body: 'Verified pharmacists check offers and each other. Trust comes from people, not a company.' },
+      snap: { title: 'Snap a sealed box', body: 'Front and seal. Location removed.' },
+      check: { title: 'AI checks it', body: 'Only sealed, unused and in date.' },
+      find: { title: 'Find it, talk privately', body: 'Your city, never your address.' },
+      vouch: { title: 'Pharmacists vouch', body: 'Trust from people, not a company.' },
     },
   },
   safety: {

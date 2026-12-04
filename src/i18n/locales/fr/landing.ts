@@ -30,11 +30,18 @@ const landing: Translation<typeof en> = {
   },
   how: {
     title: 'Comment ça marche',
+    visual: {
+      sealed: 'Scellé, inutilisé, non périmé',
+      ask: 'Le paracétamol est-il toujours disponible ?',
+      reply: 'Oui. On se retrouve à Beyrouth demain ?',
+      verified: 'Pharmacien vérifié',
+      batch: 'Lot contrôlé',
+    },
     steps: {
-      snap: { title: 'Photographiez une boîte scellée', body: 'Deux photos : la face et le scellé. La localisation est retirée sur votre téléphone.' },
-      check: { title: 'L’IA la vérifie', body: 'Seuls les médicaments scellés, inutilisés et non périmés sont publiés. Jamais les médicaments contrôlés.' },
-      find: { title: 'Trouvez et échangez en privé', body: 'Cherchez par médicament, pas par marque. Messages chiffrés, zones à l’échelle de la ville seulement.' },
-      vouch: { title: 'Les pharmaciens se portent garants', body: 'Des pharmaciens vérifiés contrôlent les offres et se vérifient entre eux. La confiance vient des gens, pas d’une entreprise.' },
+      snap: { title: 'Photographiez une boîte scellée', body: 'La face et le scellé. Localisation retirée.' },
+      check: { title: 'L’IA la vérifie', body: 'Scellé, inutilisé et non périmé uniquement.' },
+      find: { title: 'Trouvez, échangez en privé', body: 'Votre ville, jamais votre adresse.' },
+      vouch: { title: 'Les pharmaciens se portent garants', body: 'La confiance vient des gens, pas d’une entreprise.' },
     },
   },
   safety: {
