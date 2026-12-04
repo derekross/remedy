@@ -50,7 +50,10 @@ const browse: Translation<typeof en> = {
     showing: 'Zone : {area}',
     clear: 'Toutes les zones',
     empty: 'Rien sur la carte pour l’instant.',
-    note: 'Zones approximatives (~30–40 km). Carte : OpenStreetMap.',
+    emptyBody: 'Les médicaments proposés et demandés s’affichent ici par zone approximative.',
+    legendOffers: 'Disponible',
+    legendNeeds: 'Demandé',
+    note: 'Zones approximatives (~30–40 km), jamais une adresse.',
   },
   home: {
     eyebrow: 'Quand les rayons sont vides',

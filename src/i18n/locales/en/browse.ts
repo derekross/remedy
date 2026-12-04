@@ -48,7 +48,10 @@ const browse = {
     showing: 'Area: {area}',
     clear: 'Show all areas',
     empty: 'Nothing on the map yet.',
-    note: 'Rough areas only (~30–40 km). Map: OpenStreetMap.',
+    emptyBody: 'Shared and requested medicine appears here by rough area.',
+    legendOffers: 'Available',
+    legendNeeds: 'Needed',
+    note: 'Areas are approximate (~30–40 km), never an address.',
   },
   home: {
     eyebrow: 'When shelves empty',
