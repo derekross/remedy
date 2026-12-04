@@ -93,13 +93,6 @@ const browse: Translation<typeof en> = {
     browse: { kicker: 'تصفح', title: 'شاهد ما هو متوفر', text: 'أدوية مختومة قريبة منك.' },
     need: { kicker: 'طلب', title: 'أحتاج دواء', text: 'أي ماركة بالمادة الفعالة نفسها.' },
     principles: 'لا وصفات · لا بيع · مناطق تقريبية فقط',
-    live: {
-      label: 'مباشر',
-      aria: 'شاهد ريميدي مباشرةً: {shared}، {requests}، {handed}',
-      shared: { zero: 'لا مُشارَك', one: 'دواء واحد مُشارَك', two: 'دواءان مُشارَكان', few: '{count} أدوية مُشارَكة', many: '{count} دواءً مُشارَكًا', other: '{count} دواء مُشارَك' },
-      requests: { zero: 'لا طلبات', one: 'طلب واحد', two: 'طلبان', few: '{count} طلبات', many: '{count} طلبًا', other: '{count} طلب' },
-      handed: { zero: 'لا تسليم', one: 'تسليم واحد', two: 'تسليمان', few: '{count} تسليمات', many: '{count} تسليمًا', other: '{count} تسليم' },
-    },
   },
   board: {
     title: 'العروض والطلبات',

@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { ArrowRight, Info, List, Map as MapIcon, X } from 'lucide-react';
 
-import { LiveDot } from '@/components/remedy/LiveDot';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { ReportOfferButton } from '@/components/remedy/ReportOfferButton';
 import { useMyReports } from '@/hooks/useMyReports';
@@ -21,7 +20,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useInboxPrefs } from '@/hooks/useInboxPrefs';
 import { useIdentities } from '@/hooks/useMessages';
-import { useImpact } from '@/hooks/useImpact';
 import { useMyNeeds } from '@/hooks/useMyNeeds';
 import { useNeeds, useOffers, type Offer } from '@/hooks/useRemedyListings';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
@@ -62,37 +60,6 @@ function HomeAction({ to, kicker, title, text, dark }: { to: string; kicker: str
   return to.startsWith('#') ? <a href={to} className={className}>{body}</a> : <Link to={to} className={className}>{body}</Link>;
 }
 const devMode = CHECKER_PUBKEYS.length === 0;
-
-/** "● Live · 28 shared · 11 requests · 5 handed over →", linking to the Impact page. */
-function LiveStrip() {
-  const { t } = useT();
-  const { stats } = useImpact();
-  const parts = stats
-    ? [
-        t('browse.home.live.shared', { count: stats.offers }),
-        t('browse.home.live.requests', { count: stats.needs }),
-        t('browse.home.live.handed', { count: stats.closed }),
-      ]
-    : [];
-  return (
-    <Link
-      to="/impact"
-      aria-label={stats ? t('browse.home.live.aria', { shared: parts[0], requests: parts[1], handed: parts[2] }) : t('common.liveLink')}
-      className="group mb-3 flex items-center gap-3 rounded-[28px] bg-card px-4 py-3 shadow-sm ring-1 ring-black/[0.04] transition hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.08em] text-verified-ink">
-          <LiveDot className="size-2" />
-          {t('browse.home.live.label')}
-        </span>
-        {stats
-          ? <span className="mt-0.5 block text-[15px] font-semibold tabular-nums text-foreground">{parts.join(' · ')}</span>
-          : <Skeleton className="mt-1.5 h-4 w-52" />}
-      </span>
-      <ArrowRight className="size-5 shrink-0 text-tint transition group-hover:translate-x-0.5 rtl:-scale-x-100" aria-hidden />
-    </Link>
-  );
-}
 
 /** Longest the offer list waits for trust and flags before showing anyway (ms). */
 const FLAG_WAIT_MS = 4000;
@@ -283,7 +250,6 @@ const Index = () => {
         <HomeAction to="#board" kicker={t('browse.home.browse.kicker')} title={t('browse.home.browse.title')} text={t('browse.home.browse.text')} />
         <HomeAction to="/need" dark kicker={t('browse.home.need.kicker')} title={t('browse.home.need.title')} text={t('browse.home.need.text')} />
       </nav>
-      <LiveStrip />
       <p className="mb-10 text-center type-footnote text-muted-foreground">{t('browse.home.principles')}</p>
 
       {devMode && (
