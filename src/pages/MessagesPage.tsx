@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { PersonAvatar } from '@/components/remedy/PersonAvatar';
 import { useSeoMeta } from '@unhead/react';
 import { Archive, ArchiveRestore, ArrowLeft, BellOff, Check, ExternalLink, Loader2, Lock, MoreHorizontal, Phone, Send, ShieldCheck, Volume2 } from 'lucide-react';
 
@@ -248,7 +249,8 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
+            <PersonAvatar pubkey={peer} size={40} className="mt-0.5" />
+            <div className="min-w-0 flex-1">
               <CardTitle className="text-xl">{listing.isLoading ? <Skeleton className="h-6 w-48" /> : name}</CardTitle>
               <p className="text-sm text-muted-foreground">
                 {l?.type === 'need' ? t('messages.thread.request') : t('messages.thread.offer')}
@@ -439,8 +441,10 @@ function ConversationRow({ conversation }: { conversation: Conversation }) {
   return (
     <Link
       to={threadHref(conversation.coordinate, conversation.peer)}
-      className="block rounded-xl border p-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex items-start gap-3 rounded-xl border p-4 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
+      <PersonAvatar pubkey={conversation.peer} size={36} className="mt-0.5" />
+      <div className="min-w-0 flex-1">
       <div className="flex items-baseline justify-between gap-3">
         <p className="font-medium truncate">{conversation.subject ?? t('messages.conversation')}</p>
         <span className="text-xs text-muted-foreground shrink-0">{timeLabel(conversation.lastAt)}</span>
@@ -451,6 +455,7 @@ function ConversationRow({ conversation }: { conversation: Conversation }) {
           {last.contact ? t('messages.contactShared', { app: channelLabel(last.contact.channel) }) : last.text}
         </p>
       )}
+      </div>
     </Link>
   );
 }

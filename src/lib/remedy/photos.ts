@@ -31,3 +31,22 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   });
   return { blob, dataUrl };
 }
+
+const AVATAR_SIDE = 512;
+
+/** A profile photo: centre square crop, at most 512 px, re-encoded (no EXIF, no location). */
+export async function prepareAvatar(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const side = Math.min(bitmap.width, bitmap.height);
+  const out = Math.min(AVATAR_SIDE, side);
+  const canvas = document.createElement('canvas');
+  canvas.width = out;
+  canvas.height = out;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas not supported');
+  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, out, out);
+  bitmap.close();
+  return new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not encode photo'))), 'image/jpeg', 0.85),
+  );
+}

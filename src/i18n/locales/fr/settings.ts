@@ -8,6 +8,7 @@ const settings: Translation<typeof en> = {
   },
   title: 'Réglages',
   profile: {
+    photo: { choose: 'Ajouter une photo', change: 'Changer la photo', save: 'Enregistrer la photo', cancel: 'Annuler', remove: 'Retirer la photo', saved: 'Photo enregistrée', removed: 'Photo retirée. Votre motif est de retour.', unreadable: 'Impossible de lire cette image', hint: 'Ce motif est créé à partir de votre compte : chacun vous voit comme une personne distincte. La photo est facultative.', privacy: 'Votre photo est publique et reste liée à ce compte. N’utilisez pas une photo de votre visage si vous voulez rester anonyme.' },
     title: 'Votre compte',
     descriptionKey: 'Votre compte Remedy vit dans ce navigateur. Ni e-mail ni numéro de téléphone nécessaire.',
     descriptionSigner: 'Vous êtes connecté avec votre propre signataire Nostr.',

@@ -6,6 +6,7 @@ const settings = {
   },
   title: 'Settings',
   profile: {
+    photo: { choose: 'Add a photo', change: 'Change photo', save: 'Save photo', cancel: 'Cancel', remove: 'Remove photo', saved: 'Photo saved', removed: 'Photo removed. Your pattern is back.', unreadable: 'Couldn’t read that image', hint: 'This pattern is made from your account, so everyone sees you as a different person. A photo is optional.', privacy: 'Your photo is public and stays with this account. Don’t use a photo of your face if you want to stay anonymous.' },
     title: 'Your account',
     descriptionKey: 'Your Remedy account lives in this browser. No email or phone number needed.',
     descriptionSigner: 'You’re signed in through your own Nostr signer.',

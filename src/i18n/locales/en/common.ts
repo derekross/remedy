@@ -21,6 +21,7 @@ const common = {
     choose: 'Choose language',
     auto: 'Automatic (phone language)',
   },
+  identicon: 'Account {npub}',
   location: { denied: 'Location is blocked for this site', deniedHelp: 'Allow location in your browser’s site settings, or pick your area.' },
   areaSearch: { placeholder: 'Search a town or neighbourhood', searching: 'Searching…', empty: 'No towns or neighbourhoods found.', failed: 'Place search is unavailable. Pick an area above.', signIn: 'Log in to search any town. Or pick one above.', privacy: 'Only the town name and a ~20 km area are public.' },
   install: {
