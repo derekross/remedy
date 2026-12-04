@@ -32,3 +32,12 @@ describe('offerTags expiry (optional)', () => {
     expect(offerTags({ ...base, expiry: '2028-06' })).toContainEqual(['expiry', '2028-06']);
   });
 });
+
+describe('offerTags strength (optional)', () => {
+  const base = { d: 'd1', ingredient: 'ibuprofen', nameEn: 'Ibuprofen', form: 'tablet', area: 'San Francisco', geohash: '9q8yy', imeta: [] };
+  it('omits an empty strength and keeps the title tidy', () => {
+    const tags = offerTags({ ...base, strength: '' });
+    expect(tags.some(([n]) => n === 'strength')).toBe(false);
+    expect(tags).toContainEqual(['title', 'Ibuprofen tablet']);
+  });
+});
