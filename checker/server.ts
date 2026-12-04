@@ -308,7 +308,7 @@ function lists(): Lists {
   return { reg: currentRegistry(), index: ingredientIndex, otc: currentOtc(), law673 };
 }
 
-const TIER_TEXT: Record<Tier, string> = { otc: 'over the counter', rx: 'prescription medicine' };
+const TIER_TEXT: Record<Tier, string> = { otc: 'over the counter', rx: 'prescription medicine', supplement: 'supplement' };
 
 // ---------- approval rule (the rule lives here, not in the model) ----------
 

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useT } from '@/i18n';
-import { resolveMedicine, searchMedicines, type MedicineChoice } from '@/lib/remedy/checker';
+import { resolveMedicine, searchMedicines, tierKey, type MedicineChoice } from '@/lib/remedy/checker';
 
 /** Up to three strengths of a brand, for the result line ("5mg/12.5mg · 5mg/25mg"). */
 const strengthsLine = (m: MedicineChoice) => {
@@ -85,8 +85,8 @@ export function MedicinePicker({ value, onChange, labelledBy }: { value: Medicin
         <div className="min-w-0 flex-1">
           <p className="font-semibold" dir="auto">{value.generic ? name(value) : value.brand}</p>
           {value.generic
-            ? <p className="truncate text-sm text-muted-foreground" dir="auto">{t('need.medicineSearch.anyBrand')}{value.tier ? ` · ${t(value.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')}` : ''}</p>
-            : name(value).toLowerCase() !== value.brand.toLowerCase() && <p className="truncate text-sm text-muted-foreground" dir="auto">{name(value)}{value.tier ? ` · ${t(value.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')}` : ''}</p>}
+            ? <p className="truncate text-sm text-muted-foreground" dir="auto">{t('need.medicineSearch.anyBrand')}{value.tier ? ` · ${t(tierKey(value.tier))}` : ''}</p>
+            : name(value).toLowerCase() !== value.brand.toLowerCase() && <p className="truncate text-sm text-muted-foreground" dir="auto">{name(value)}{value.tier ? ` · ${t(tierKey(value.tier))}` : ''}</p>}
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(undefined); setQuery(''); }}>
           <X className="size-4" aria-hidden /> {t('need.medicineSearch.change')}
@@ -137,7 +137,7 @@ export function MedicinePicker({ value, onChange, labelledBy }: { value: Medicin
                   <span className="min-w-0">
                     <span className="block font-semibold" dir="auto">{m.generic ? name(m) : m.brand}</span>
                     <span className="block truncate text-sm text-muted-foreground" dir="auto">
-                      {m.generic ? `${t('need.medicineSearch.anyBrand')}${m.tier ? ` · ${t(m.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')}` : ''}` : <span dir="ltr">{strengthsLine(m)}</span>}
+                      {m.generic ? `${t('need.medicineSearch.anyBrand')}${m.tier ? ` · ${t(tierKey(m.tier))}` : ''}` : <span dir="ltr">{strengthsLine(m)}</span>}
                     </span>
                   </span>
                 </button>

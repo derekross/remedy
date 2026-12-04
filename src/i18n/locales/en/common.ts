@@ -25,7 +25,7 @@ const common = {
   identicon: 'Account {npub}',
   location: { denied: 'Location is blocked for this site', deniedHelp: 'Allow location in your browser’s site settings, or pick your area.', noTown: 'Couldn’t find your town', noTownHelp: 'Type your town or neighbourhood in the search box.' },
   areaSearch: { placeholder: 'Search a town or neighbourhood', searching: 'Searching…', empty: 'No towns or neighbourhoods found.', failed: 'Place search is unavailable. Pick an area above.', signIn: 'Log in to search any town. Or pick one above.', privacy: 'Only the town name and a ~20 km area are public.' },
-  tier: { label: 'Type', otc: 'Over the counter', rx: 'Prescription medicine' },
+  tier: { label: 'Type', otc: 'Over the counter', rx: 'Prescription medicine', supplement: 'Supplement' },
   install: {
     notNow: 'Not now',
     iosStep1: 'Tap',
