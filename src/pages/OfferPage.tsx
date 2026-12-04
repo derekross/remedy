@@ -21,7 +21,7 @@ import { areaGeohash, type Area } from '@/lib/remedy/areas';
 import { useLocateArea } from '@/hooks/useLocateArea';
 import { AreaPicker } from '@/components/remedy/AreaPicker';
 import { useT, type Key } from '@/i18n';
-import { checkPackage, requestApproval, type CheckResult } from '@/lib/remedy/checker';
+import { checkPackage, requestApproval, tierKey, type CheckResult } from '@/lib/remedy/checker';
 import { KIND_LISTING } from '@/lib/remedy/constants';
 import { offerTags } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
@@ -328,7 +328,7 @@ const OfferPage = () => {
                     [t('offer.confirm.form'), formLabel(result.listing.form)],
                     ...(result.listing.expiry ? [[t('offer.confirm.expiry'), `\u2066${result.listing.expiry}\u2069`]] : []),
                     [t('offer.confirm.package'), result.sealSeen === false ? t('offer.confirm.sealNotShown') : t('offer.confirm.sealed')],
-                    ...(result.tier ? [[t('common.tier.label'), t(result.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')]] : []),
+                    ...(result.tier ? [[t('common.tier.label'), t(tierKey(result.tier))]] : []),
                     ...(result.registry?.status === 'registered'
                       ? [[t('offer.confirm.registry'), `${result.registry.marketed ? t('offer.confirm.registered') : t('offer.confirm.registeredNotMarketed')} · \u2066${result.registry.regNo}\u2069`]]
                       : result.registry?.status === 'not_found' ? [[t('offer.confirm.registry'), t('offer.confirm.notRegistered')]] : []),

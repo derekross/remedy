@@ -66,8 +66,12 @@ export async function requestApproval(signer: NostrSigner, checkId: string, even
 /** A strength and form a Ministry brand is registered in. */
 export interface RegistryProduct { strength: string; form: string }
 
-/** Marcel's restriction tiers Remedy allows: 1 over the counter, 2 normal prescription. */
-export type MedicineTier = 'otc' | 'rx';
+/** Marcel's restriction tiers Remedy allows: 1 over the counter, 2 normal prescription; plus safe supplements. */
+export type MedicineTier = 'otc' | 'rx' | 'supplement';
+
+/** The i18n key for a tier's label. */
+export const tierKey = (tier: MedicineTier) =>
+  tier === 'otc' ? 'common.tier.otc' as const : tier === 'rx' ? 'common.tier.rx' as const : 'common.tier.supplement' as const;
 
 /** A medicine the Need form can ask for: an active ingredient (any brand) or a Ministry-listed brand, with its key and products. */
 export interface MedicineChoice {

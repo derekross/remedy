@@ -52,10 +52,11 @@ sealed. Confidence is about reading the label, not the contents.
 **What is allowed.** The model only reports the active ingredients printed on the
 package; code decides (`checker/allow.ts`), so the same box always gets the same
 answer. Allowed: an ingredient combination on the National OTC list (tier `otc`), or
-of any product on the Ministry lists, marketed or not (tier `rx`). Refused: Law 673
+of any product on the Ministry lists, marketed or not (tier `rx`); or, when it is on
+neither, a box whose every ingredient is a safe vitamin, mineral, omega-3 or probiotic
+(tier `supplement`, `checker/supplements.ts`). Refused: Law 673
 tables 1–3 plus Remedy's safety-net list (`src/lib/remedy/controlled.ts`), except an
-exact OTC-list combination and Ministry-listed codeine combinations; anything not on
-the lists.
+exact OTC-list combination and Ministry-listed codeine combinations; anything else.
 
 **Lebanon MoPH registry.** When the checker can read the Ministry of Public
 Health drug lists (from the partner pharmacist's Finite brain, `checker/finite.ts`)

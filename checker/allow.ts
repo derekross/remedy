@@ -28,6 +28,10 @@
  *     ingredients.ts) → allowed, tier "rx". Derek, 2026-12-04: "if the medication
  *     is not marketed and/or needs a prescription and/or is tier 1 and tier 2 it
  *     should be permitted". Marketed brands are still listed first.
+ *  3b. Supplements (Derek, 2026-12-04: "supplements are NOT on the ministry data, but
+ *     they should be accepted"): when every ingredient is a safe vitamin, mineral,
+ *     omega-3 or probiotic (supplements.ts), the box is allowed, tier "supplement".
+ *     Checked after the controlled check and the Ministry lists.
  *  4. Anything else → refused.
  *
  * Exact combination: a single-ingredient box needs a single-ingredient listed product;
@@ -42,9 +46,10 @@ import { brandLabel, innKey, innList, prettyMedicineKey } from '../src/lib/remed
 import { searchIngredients, type IngredientIndex } from './ingredients.ts';
 import { brandKey, brandProducts, matchBox, rowsForBrand, type Registry, type RegistryMatch, type RegistryProduct } from './registry.ts';
 import { controlledBy, precursorsIn, type Law673, type OtcList } from './rules.ts';
+import { isSupplement } from './supplements.ts';
 
-/** Marcel's tier 1 (over the counter) or tier 2 (normal prescription). */
-export type Tier = 'otc' | 'rx';
+/** Marcel's tier 1 (over the counter) or tier 2 (normal prescription), or a safe supplement (rule 3b). */
+export type Tier = 'otc' | 'rx' | 'supplement';
 
 /** Everything the rule reads, all from the brain. */
 export interface Lists {
@@ -190,6 +195,7 @@ export function allowedMedicine(read: MedicineRead, l: Lists): Allowed | Refused
     tier = 'rx';
   }
   if (!tier && otc) tier = 'otc';
+  if (!tier && isSupplement(inns)) tier = 'supplement';
   if (!tier) return { ok: false, reason: 'not_listed', name: prettyMedicineKey(key) };
 
   let registry: Extract<RegistryMatch, { status: 'registered' }> | undefined;
