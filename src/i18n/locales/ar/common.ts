@@ -24,6 +24,9 @@ const common: Translation<typeof en> = {
     auto: 'تلقائي (لغة الهاتف)',
   },
   install: {
+    notNow: 'ليس الآن',
+    iosStep1: 'اضغط',
+    iosStep2: 'ثم «إضافة إلى الشاشة الرئيسية».',
     button: 'ثبّت التطبيق',
     ios: 'على iPhone: اضغط مشاركة، ثم «إضافة إلى الشاشة الرئيسية».',
     title: 'ثبّت Remedy',

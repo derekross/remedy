@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { Camera, MessageCircle, Package, Search, Settings, Sparkles, type LucideIcon } from 'lucide-react';
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
+import { InstallPrompt } from '@/components/remedy/InstallPrompt';
 import { Logo } from '@/components/remedy/brand/Logo';
 import { useKeyBackup } from '@/hooks/useKeyBackup';
 import { LanguageSwitcher, useT, type Key } from '@/i18n';
@@ -107,6 +108,8 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
       <footer className="hidden hairline-t sm:block">
         <Disclaimer className="mx-auto max-w-3xl px-4 py-4" />
       </footer>
+
+      <InstallPrompt />
 
       {/* Phones: iOS tab bar. Translucent, icons with small labels, the active tab in the accent. */}
       <div className="fixed inset-x-0 bottom-0 z-20 bar-material hairline-t pb-[env(safe-area-inset-bottom)] sm:hidden">
