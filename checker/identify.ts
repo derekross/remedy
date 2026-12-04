@@ -51,7 +51,10 @@ export function identifyResult(raw: Record<string, unknown> | undefined, lists: 
   const ingredients = Array.isArray(raw.ingredients) ? raw.ingredients.map((x) => String(x)).slice(0, 10) : [];
   const read = { brand: str(raw.brand), ingredient: str(raw.ingredient), ingredients, strength: str(raw.strength), form: str(raw.form)?.toLowerCase() ?? null };
   const a = allowedMedicine(read, lists);
-  if (!a.ok) return a.reason === 'not_listed' || a.reason === 'no_ingredient' ? { found: false, reason: a.reason, name: a.name } : { found: false, reason: a.reason };
+  if (!a.ok) {
+    if (a.reason === 'label_mismatch') return { found: false, reason: 'unreadable' };
+    return a.reason === 'not_listed' || a.reason === 'no_ingredient' ? { found: false, reason: a.reason, name: a.name } : { found: false, reason: a.reason };
+  }
   const products = a.products;
   const strength = read.strength ? products.find((p) => compact(p.strength) === compact(read.strength!))?.strength ?? null : null;
   const form = read.form && products.some((p) => p.form === read.form) ? read.form : null;

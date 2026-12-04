@@ -118,16 +118,30 @@ function cardSource(c: MedicineCard): BrainSource {
   };
 }
 
+/** A listing's area as plain text for the model: letters, digits, spaces and basic punctuation, 40 chars. */
+export function safeArea(area: string | undefined): string {
+  const a = (area ?? '').normalize('NFKC').replace(/[^\p{L}\p{N} ,.'’()-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+  return a || 'unknown area';
+}
+
+/** A source clipped to what /ask accepts, so no single listing can make the request invalid. */
+const clipSource = (s: BrainSource): BrainSource => ({ ...s, title: s.title.slice(0, LIMITS.sourceTitle), text: s.text.slice(0, LIMITS.sourceText) });
+
 /** Counts per area only: no people, keys or exact places ever go to the model. */
 function stockSource(card: MedicineCard, offers: Listing[], needs: Listing[]): BrainSource | undefined {
   const mine = (ls: Listing[]) => ls.filter((l) => l.ingredient === card.ingredient);
   const o = mine(offers);
   const n = mine(needs);
   if (o.length === 0 && n.length === 0) return undefined;
+  // Area names come from anyone's listing (needs are anonymous): plain, short, and only the
+  // busiest few, so one listing can't overflow the source or slip instructions to the model.
   const byArea = (ls: Listing[]) => {
     const m = new Map<string, number>();
-    for (const l of ls) m.set(l.area || 'unknown area', (m.get(l.area || 'unknown area') ?? 0) + 1);
-    return [...m].map(([a, c]) => `${a} (${c})`).join(', ');
+    for (const l of ls) {
+      const a = safeArea(l.area);
+      m.set(a, (m.get(a) ?? 0) + 1);
+    }
+    return [...m].sort((x, y) => y[1] - x[1]).slice(0, 8).map(([a, c]) => `${a} (${c})`).join(', ');
   };
   return {
     id: stockSourceId(card.ingredient),
@@ -172,7 +186,7 @@ export function buildSources(input: {
     .map(({ l }) => ({ id: lessonSourceId(l), type: 'lesson' as const, title: l.title, text: l.text.slice(0, LIMITS.sourceText) }));
 
   const stock = cards.map((c) => stockSource(c, input.offers, input.needs)).filter((s): s is BrainSource => Boolean(s));
-  return [...lessons, ...cards.map(cardSource), ...stock].slice(0, LIMITS.sources);
+  return [...lessons, ...cards.map(cardSource), ...stock].slice(0, LIMITS.sources).map(clipSource);
 }
 
 // ---------- safety guard (deterministic, runs before any model call) ----------
