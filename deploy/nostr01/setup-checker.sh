@@ -86,6 +86,30 @@ else
   say "  nginx reloaded (backup: $VHOST.bak-$stamp)"
 fi
 
+say "=== nginx: allow the camera on this site only ==="
+# nostr01's shared headers set camera=(), which blocks "Use live camera" on Share.
+# This site gets its own copy with camera=(self); every other site keeps the shared one.
+SHARED_HDR=/etc/nginx/snippets/security-headers.conf
+SITE_HDR=/etc/nginx/snippets/security-headers-remedy.conf
+if grep -q "security-headers-remedy.conf" "$VHOST"; then
+  say "  already using $SITE_HDR"
+elif [ "$DRY_RUN" = 1 ]; then
+  say "  [dry-run] would write $SITE_HDR (shared headers with camera=(self)) and point $VHOST at it:"
+  sed 's/camera=()/camera=(self)/' "$SHARED_HDR" | grep -i permissions-policy | sed 's/^/    /'
+else
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  cp -a "$VHOST" "$VHOST.bak-cam-$stamp"
+  sed 's/camera=()/camera=(self)/' "$SHARED_HDR" > "$SITE_HDR"
+  camrollback() { say "  ROLLING BACK camera header change"; cp -a "$VHOST.bak-cam-$stamp" "$VHOST"; rm -f "$SITE_HDR"; nginx -t && systemctl reload nginx; exit 1; }
+  grep -q 'camera=(self)' "$SITE_HDR" || { say "  shared headers have no camera=() to change"; camrollback; }
+  sed -i "s#include $SHARED_HDR;#include $SITE_HDR;#g" "$VHOST"
+  nginx -t || camrollback
+  mark="$(wc -l < /var/log/nginx/error.log)"
+  systemctl reload nginx; sleep 2
+  if tail -n "+$((mark+1))" /var/log/nginx/error.log | grep -qi emerg; then say "  reload DID NOT APPLY"; camrollback; fi
+  say "  camera allowed for $DOMAIN (backup: $VHOST.bak-cam-$stamp)"
+fi
+
 say ""
 say "Next:"
 say "  1. sudoedit $ENV_DIR/checker.env   (AI endpoint, model, key)"
