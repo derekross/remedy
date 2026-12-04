@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Camera, MessageCircle, Package, Search, Settings, type LucideIcon, MessageCircleQuestion } from 'lucide-react';
+import { Camera, MessageCircle, Package, Search, Settings, Sparkles, type LucideIcon } from 'lucide-react';
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
@@ -50,14 +50,13 @@ function AssistantLink() {
       title={t('common.nav.brain')}
       className={({ isActive }) =>
         cn(
-          'inline-flex h-11 items-center justify-center gap-1.5 rounded-full px-3 text-[15px] font-semibold text-tint transition-colors hover:bg-tint-soft',
+          'inline-flex size-11 items-center justify-center rounded-full text-tint transition-colors hover:bg-tint-soft',
           focusRing,
           isActive && 'bg-tint-soft',
         )
       }
     >
-      <MessageCircleQuestion className="size-[22px]" aria-hidden />
-      <span className="hidden min-[380px]:inline">{t('common.nav.brain')}</span>
+      <Sparkles className="size-[22px]" aria-hidden />
     </NavLink>
   );
 }
