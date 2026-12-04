@@ -54,7 +54,10 @@ export default function AreaMap({ cells, label, onSelect, className }: AreaMapPr
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 10,
       attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      referrerPolicy: 'no-referrer',
+      // OpenStreetMap's tile usage policy requires a Referer from browser apps; tiles
+      // fetched without one come back as a "blocked" image. Send the origin only
+      // (https://rxemedy.net), never the page path.
+      referrerPolicy: 'strict-origin',
     }).addTo(m);
     // Plain text credit; Leaflet's default prefix adds a flag, out of place in a neutral aid app.
     m.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
