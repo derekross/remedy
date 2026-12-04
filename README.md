@@ -1,6 +1,6 @@
 # Remedy
 
-**Find medicine in a crisis.** Share full, unused medicine with people who need it,
+**Find medicine in a crisis.** Share unopened, unused medicine with people who need it,
 approved by an AI checker, trusted through pharmacists, and published on Nostr so no
 platform can delete it.
 
@@ -12,23 +12,64 @@ needs it" posts were deleted by the platform they used.
 
 ## How it works
 
-- **Share (offers):** take one front photo of a sealed package, with an optional
-  seal/opening-flap photo when that adds useful evidence. Photos are re-encoded on
-  the phone to strip location data. The **AI checker** reads
-  the box (ingredient, strength, form, expiry) and approves only full, unused, in-date,
-  non-controlled medicine that matches a medicine card. There is no manual posting.
-- **Need:** pick a medicine from the medicine cards. The request is signed by a
-  **one-time key**, so it can't be tied to anyone's account. Only the medicine and a
-  rough area (about 20 km) are public.
-- **Browse:** offers and needs matched by **active ingredient**, so brand names don't
-  matter (Panadol = Tylenol = paracetamol). Remedy only shows offers that carry a valid
-  approval from a trusted checker.
-- **Contact:** encrypted private messages (NIP-17); exact place and time are agreed
-  privately, with an optional handoff to WhatsApp, Signal or Telegram.
+Live at [rxemedy.net](https://rxemedy.net): the homepage explains Remedy, and
+**Open Remedy** goes to the app (`/browse`).
+
+- **Share (offers):** photograph the **front** of an unopened medicine (a box, a
+  bottle label or a blister pack: the side with the name and strength), plus an
+  optional **back or seal** photo. Photos are re-encoded on the phone to strip
+  location data. The **AI checker** reads the label (brand, active ingredients,
+  strength, form, expiry) and approves only unopened, unused medicine that its
+  rules allow (below). There is no manual posting.
+- **Need:** search the Ministry of Health lists by brand or active ingredient
+  ("acetaminophen" finds paracetamol, any brand), or photograph an empty box or
+  bottle and let the AI find the medicine. The request is signed by a **one-time
+  key**, so it can't be tied to anyone's account. Only the medicine and a rough
+  area are public.
+- **Area:** type your town (OpenStreetMap search, through the checker so
+  OpenStreetMap never sees you) or tap **Use my location** (the phone rounds the
+  position to about 5 km before asking for the town). Listings carry only the town
+  name and a 4-character geohash (a cell of roughly 20 km); never an address or pin.
+- **Browse:** a list and a map of offers and needs, matched by **active
+  ingredient**, so brand names don't matter (Panadol = Tylenol = CVS acetaminophen =
+  paracetamol). Remedy only shows offers that carry a valid approval from a trusted
+  checker.
+- **Contact:** encrypted private messages (NIP-17), with the medicine's photo at the
+  top. Exact place and time are agreed privately, with an optional handoff to
+  WhatsApp, Signal or Telegram.
+- **Assistant:** questions about medicines, answered only from cited sources
+  (medicine cards, pharmacists' lessons, the partner pharmacist's knowledge base, the
+  Ministry lists, live offer counts). It refuses dose and diagnosis questions.
+- **Trust and reports:** pharmacists vouch for each other and can mark a batch
+  checked. Anyone can report an offer; reports are signed by one-time keys and never
+  hide anything on their own.
+- **Settings:** every npub gets a generated identicon (optional photo avatar), log
+  in with a key or a NIP-07 extension, and **Advanced** lets you choose your own
+  relays and Blossom media servers.
 
 Anyone can publish anything to Nostr. Remedy enforces its rules in what it shows:
 only offers approved by the AI checker. Optional pharmacist batch checks add a
 separate trust badge; they are not a requirement for sharing.
+
+## What the checker accepts
+
+The rules follow the partner pharmacist's restriction tiers and Lebanon's Ministry of
+Public Health data, read from his knowledge base (`checker/finite.ts`, `checker/allow.ts`):
+
+| Medicine | Result |
+| --- | --- |
+| On the National **OTC list** (by active-ingredient combination) | Approved, "Over the counter" |
+| On the Ministry lists, **marketed or not** (by active-ingredient combination, any brand) | Approved, "Prescription medicine" |
+| **Controlled** under Law 673 tables 1–3, plus a safety-net list (tramadol, zolpidem, pregabalin…) | Refused |
+| Codeine **combined** with other active ingredients, when that combination is Ministry-listed (cold and flu tablets, codeine + paracetamol) | Approved |
+| Plain codeine, or codeine with another controlled substance | Refused |
+| Not on any Ministry list | Refused |
+| Visibly opened: torn flap, broken seal, pushed-through blister pockets | Refused |
+
+Brands are matched to active ingredients through an index the checker builds and
+caches (`checker/ingredients.ts`); a pharmacist can review it at
+`/api/medicines/ingredients.csv`. **Expiry and strength are informational:** shown
+when the AI reads them, never a reason to refuse. Approvals last 180 days.
 
 ## Nostr
 
@@ -54,8 +95,12 @@ Two env files, on purpose:
 - `checker/.env` (from `checker/.env.example`): the checker's **secrets**, the AI
   provider key and the checker's nsec. Only `npm run checker` reads it.
 
-The checker talks to any OpenAI-compatible vision endpoint (local Ollama by
-default) and prints its pubkey on start; put that in `VITE_REMEDY_CHECKER_PUBKEYS`.
+The checker talks to any OpenAI-compatible vision endpoint (`CHECKER_AI_BASE_URL`,
+`CHECKER_AI_MODEL`) and prints its pubkey on start; put that in
+`VITE_REMEDY_CHECKER_PUBKEYS`. The medicine lists come from the partner pharmacist's
+Finite knowledge base (`CHECKER_FINITE_*`); without them nothing is approved (fail
+closed). Its routes: `/check` and `/attest` (offers), `/identify`, `/medicines` and
+`/medicine` (needs), `/ask` (assistant), `/places` and `/locate` (areas), `/health`.
 Phones need HTTPS for the camera and to reach the checker (Tailscale Serve works
 well; set `CHECKER_PUBLIC_URL` to the HTTPS address).
 
@@ -69,8 +114,8 @@ The browser app holds **no AI keys**. Every AI call goes through the checker:
 2. **Signed requests.** The app signs each checker call with the user's Nostr key
    (NIP-98: method, exact URL, body hash, 60-second window, single use). The
    checker takes the account from the signature, not the request body.
-3. **Limits.** Per account and per IP (10 checks per 10 minutes by default), a
-   daily cap on AI calls, a 6 MB body cap and `max_tokens` on every model call,
+3. **Limits.** Per account (10 requests per 10 minutes by default) and per IP
+   (60), a daily cap on AI calls (500), a 6 MB body cap and `max_tokens` on every model call,
    so a leaked URL can't run up a bill.
 4. **No leaks back.** Provider errors are logged on the checker only; clients get
    a generic message. `/health` shows only the checker's pubkey.
