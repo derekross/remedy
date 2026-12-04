@@ -24,7 +24,7 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { useOfferTrust, useTrust } from '@/hooks/useTrust';
 import { useTrustActions } from '@/hooks/useTrustActions';
-import { AREAS } from '@/lib/remedy/areas';
+import { AREAS, findArea } from '@/lib/remedy/areas';
 import { CHECKER_PUBKEYS } from '@/lib/remedy/constants';
 import { isMuted } from '@/lib/remedy/inboxPrefs';
 import { areaCells, listingCell, type AreaCell } from '@/lib/remedy/geo';
@@ -191,8 +191,14 @@ const Index = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [view, ingredient, area, offers.data, openNeeds, inboxPrefs, showFlagged, trust.data, offerTrust.data],
   );
+  /** Presets first, then every searched town that loaded listings use (sorted). */
+  const otherAreas = useMemo(() => {
+    const names = new Set<string>();
+    for (const l of [...(offers.data ?? []), ...(needs.data ?? [])]) if (l.area && !findArea(l.area)) names.add(l.area);
+    return [...names].sort((a, b) => a.localeCompare(b));
+  }, [offers.data, needs.data]);
   const cellName = useCallback(
-    (c: AreaCell) => (c.area ? pick({ en: c.area.name, ar: c.area.nameAr, fr: c.area.nameFr }) : t('browse.map.unknownArea')),
+    (c: AreaCell) => (c.area ? pick({ en: c.area.name, ar: c.area.nameAr, fr: c.area.nameFr }) : c.name ?? t('browse.map.unknownArea')),
     [pick, t],
   );
   const cellLabel = useCallback(
@@ -273,6 +279,11 @@ const Index = () => {
             {AREAS.map((a) => (
               <SelectItem key={a.name} value={a.name}>
                 {pick({ en: a.name, ar: a.nameAr, fr: a.nameFr })}
+              </SelectItem>
+            ))}
+            {otherAreas.map((name) => (
+              <SelectItem key={`other:${name}`} value={name}>
+                <span dir="auto">{name}</span>
               </SelectItem>
             ))}
           </SelectContent>

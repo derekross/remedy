@@ -13,6 +13,8 @@ export interface Area {
   country: string;
   lat: number;
   lon: number;
+  /** Searched places only: "Achrafieh, Beirut, Lebanon", to tell same-named places apart. Shown, never published. */
+  label?: string;
 }
 
 export const AREAS: Area[] = [
@@ -56,6 +58,19 @@ export function areaGeohash(area: Area): string {
 
 export function findArea(name: string): Area | undefined {
   return AREAS.find((a) => a.name === name);
+}
+
+/**
+ * A searched place as an Area. A listing publishes only `name` and `areaGeohash(area)`
+ * (GEOHASH_PRECISION characters, ~20 km), exactly like a preset: never the coordinates.
+ */
+export function placeArea(p: { name: string; label?: string; country: string; lat: number; lon: number }): Area {
+  return { name: p.name.trim().slice(0, 80), label: p.label, country: p.country, lat: p.lat, lon: p.lon };
+}
+
+/** Same area (presets by name; searched places by name and ~20 km cell). */
+export function sameArea(a: Area | undefined, b: Area | undefined): boolean {
+  return Boolean(a && b && a.name === b.name && areaGeohash(a) === areaGeohash(b));
 }
 
 /** Nearest preset area to a position (haversine). */

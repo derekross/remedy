@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Check, EyeOff, LocateFixed, Loader2 } from 'lucide-react';
+import { Check, EyeOff, Loader2 } from 'lucide-react';
 
 import { NeedPhotoSearch } from '@/components/remedy/NeedPhotoSearch';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
@@ -13,7 +13,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMyNeeds } from '@/hooks/useMyNeeds';
 import { useToast } from '@/hooks/useToast';
-import { AREAS, areaGeohash, findArea, nearestArea } from '@/lib/remedy/areas';
+import { areaGeohash, findArea, nearestArea, type Area } from '@/lib/remedy/areas';
+import { AreaPicker } from '@/components/remedy/AreaPicker';
 import { locate } from '@/lib/remedy/location';
 import { findCard, SEED_CARDS } from '@/lib/remedy/medicineCards';
 import { useT, type Key } from '@/i18n';
@@ -42,11 +43,13 @@ const NeedPage = () => {
   const [ingredient, setIngredient] = useState('');
   const [strength, setStrength] = useState('');
   const [form, setForm] = useState('');
-  const [areaName, setAreaName] = useState('');
+  const [area, setArea] = useState<Area>();
+  /** Picks a preset by name ("use my location" snaps to the nearest preset). */
+  const setAreaName = (name: string) => setArea(findArea(name));
   const [locating, setLocating] = useState(false);
 
   const card = useMemo(() => (ingredient ? findCard(ingredient) : undefined), [ingredient]);
-  const ready = Boolean(card && strength && form && areaName) && !postNeed.isPending;
+  const ready = Boolean(card && strength && form && area) && !postNeed.isPending;
 
   const chooseMedicine = (value: string) => {
     const c = findCard(value);
@@ -71,7 +74,6 @@ const NeedPage = () => {
   };
 
   const submit = () => {
-    const area = findArea(areaName);
     if (!card || !area) return;
     postNeed.mutate(
       { ingredient: card.ingredient, nameEn: card.nameEn, strength, form, area: area.name, geohash: areaGeohash(area) },
@@ -141,23 +143,15 @@ const NeedPage = () => {
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="area">{t('need.areaLabel')}</Label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <Select value={areaName} onValueChange={setAreaName}>
-                <SelectTrigger id="area" className="w-full sm:flex-1"><SelectValue placeholder={t('need.areaPlaceholder')} /></SelectTrigger>
-                <SelectContent>
-                  {AREAS.map((a) => (
-                    <SelectItem key={a.name} value={a.name}>
-                      {pick({ en: a.name, ar: a.nameAr, fr: a.nameFr })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button type="button" variant="outline" onClick={useMyLocation} disabled={locating}>
-                {locating ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <LocateFixed className="size-4" aria-hidden />}
-                {t('need.useLocation')}
-              </Button>
-            </div>
+            <Label id="need-area">{t('need.areaLabel')}</Label>
+            <AreaPicker
+              value={area}
+              onChange={setArea}
+              labelledBy="need-area"
+              onUseLocation={useMyLocation}
+              locating={locating}
+              useLocationLabel={t('need.useLocation')}
+            />
           </div>
 
           <div className="rounded-md border-[1.5px] border-ink bg-blush p-4 text-sm text-blush-foreground flex gap-3">

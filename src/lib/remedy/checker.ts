@@ -66,3 +66,18 @@ export type IdentifyResult =
 export function identifyMedicine(signer: NostrSigner, photo: string): Promise<IdentifyResult> {
   return post<IdentifyResult>(signer, '/identify', { photo });
 }
+
+/** A town or neighbourhood from place search (OpenStreetMap, via the checker so OSM never sees the user). */
+export interface PlaceResult {
+  name: string;
+  label: string;
+  country: string;
+  lat: number;
+  lon: number;
+}
+
+/** Search towns and neighbourhoods by name. Needs a login (NIP-98), like every checker call. */
+export async function searchPlaces(signer: NostrSigner, q: string, lang: string): Promise<PlaceResult[]> {
+  const { places } = await post<{ places: PlaceResult[] }>(signer, '/places', { q, lang });
+  return places;
+}

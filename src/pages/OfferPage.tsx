@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { useNostr } from '@nostrify/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Camera, CheckCircle2, Loader2, LocateFixed, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Camera, CheckCircle2, Loader2, RotateCcw, ShieldCheck } from 'lucide-react';
 
 import { LoginArea } from '@/components/auth/LoginArea';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
@@ -17,7 +17,8 @@ import { Label } from '@/components/ui/label';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { useUploadFile } from '@/hooks/useUploadFile';
-import { AREAS, areaGeohash, findArea, nearestArea } from '@/lib/remedy/areas';
+import { areaGeohash, findArea, nearestArea, type Area } from '@/lib/remedy/areas';
+import { AreaPicker } from '@/components/remedy/AreaPicker';
 import { locate } from '@/lib/remedy/location';
 import { useT, type Key } from '@/i18n';
 import { checkPackage, requestApproval, type CheckResult } from '@/lib/remedy/checker';
@@ -160,7 +161,9 @@ const OfferPage = () => {
   const [photos, setPhotos] = useState<Partial<Record<Slot, PreparedPhoto>>>({});
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(null);
-  const [areaName, setAreaName] = useState('');
+  const [area, setArea] = useState<Area>();
+  /** Picks a preset by name ("use my location" snaps to the nearest preset). */
+  const setAreaName = (name: string) => setArea(findArea(name));
   const [publishing, setPublishing] = useState(false);
 
   const pick = async (slot: Slot, file: File) => {
@@ -214,7 +217,6 @@ const OfferPage = () => {
   };
 
   const publish = async () => {
-    const area = findArea(areaName);
     if (!user || !result?.approved || !area || !photos.front) return;
     setPublishing(true);
     try {
@@ -351,33 +353,18 @@ const OfferPage = () => {
 
                 <div className="space-y-2">
                   <Label id="offer-area">{t('offer.area.label')}</Label>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <div className="flex flex-1 flex-wrap gap-2" role="radiogroup" aria-labelledby="offer-area">
-                      {AREAS.map((a) => (
-                        <button
-                          key={a.name}
-                          type="button"
-                          role="radio"
-                          aria-checked={areaName === a.name}
-                          onClick={() => setAreaName(a.name)}
-                          className={cn(
-                            'rounded-full px-3.5 py-2 text-[14px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                            areaName === a.name ? 'bg-foreground text-background' : 'bg-card shadow-sm ring-1 ring-black/[0.06]',
-                          )}
-                        >
-                          {pickLang({ en: a.name, ar: a.nameAr, fr: a.nameFr })}
-                        </button>
-                      ))}
-                    </div>
-                    <Button type="button" variant="outline" onClick={useMyLocation}>
-                      <LocateFixed className="size-4" aria-hidden /> {t('offer.area.useLocation')}
-                    </Button>
-                  </div>
+                  <AreaPicker
+                    value={area}
+                    onChange={setArea}
+                    labelledBy="offer-area"
+                    onUseLocation={useMyLocation}
+                    useLocationLabel={t('offer.area.useLocation')}
+                  />
                   <p className="text-sm text-muted-foreground">{t('offer.area.help')}</p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row gap-2">
-                  <Button onClick={publish} disabled={!areaName || publishing} className="sm:flex-1" size="lg">
+                  <Button onClick={publish} disabled={!area || publishing} className="sm:flex-1" size="lg">
                     {publishing && <Loader2 className="size-4 animate-spin" aria-hidden />}
                     {t('offer.list')}
                   </Button>

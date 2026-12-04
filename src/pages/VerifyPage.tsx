@@ -12,7 +12,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuthor } from '@/hooks/useAuthor';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useSendMessage } from '@/hooks/useMessages';
@@ -22,7 +21,8 @@ import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { useSaveProfile } from '@/hooks/useSaveProfile';
 import { useToast } from '@/hooks/useToast';
 import { useT, type Key } from '@/i18n';
-import { AREAS } from '@/lib/remedy/areas';
+import { findArea, type Area } from '@/lib/remedy/areas';
+import { AreaPicker } from '@/components/remedy/AreaPicker';
 import { claimAddress, claimTemplate, LICENSE_SUBJECT, licenseMessage, type VerificationRole } from '@/lib/remedy/verification';
 
 type Step = 'role' | 'warning' | 'backup' | 'details' | 'done';
@@ -45,7 +45,7 @@ function StepHeader({ n, title }: { n: number; title: string }) {
 }
 
 const VerifyPage = () => {
-  const { t, pick } = useT();
+  const { t } = useT();
   useSeoMeta({
     title: t('verify.seo.title'),
     description: t('verify.seo.description'),
@@ -71,6 +71,8 @@ const VerifyPage = () => {
   const [stillHaveBackup, setStillHaveBackup] = useState(false);
   const [name, setName] = useState<string | undefined>(undefined);
   const [area, setArea] = useState('');
+  /** A searched place (the claim publishes only its name). */
+  const [custom, setCustom] = useState<Area>();
   const [pharmacy, setPharmacy] = useState('');
   const [license, setLicense] = useState('');
   const [sending, setSending] = useState(false);
@@ -234,17 +236,8 @@ const VerifyPage = () => {
                 <Input id="verify-name" dir="auto" value={shownName} onChange={(e) => setName(e.target.value)} maxLength={60} />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="verify-area">{t('verify.details.area')}</Label>
-                <Select value={area} onValueChange={setArea}>
-                  <SelectTrigger id="verify-area" className="w-full"><SelectValue placeholder={t('verify.details.areaPlaceholder')} /></SelectTrigger>
-                  <SelectContent>
-                    {AREAS.map((a) => (
-                      <SelectItem key={a.name} value={a.name}>
-                        {pick({ en: a.name, ar: a.nameAr })}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label id="verify-area">{t('verify.details.area')}</Label>
+                <AreaPicker value={findArea(area) ?? custom} onChange={(a) => { setArea(a.name); setCustom(a); }} labelledBy="verify-area" />
               </div>
               {role === 'pharmacist' && (
                 <>
