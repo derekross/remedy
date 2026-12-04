@@ -51,6 +51,10 @@
   .tile svg { width: 100%; height: 100%; }
   .word { position: absolute; font-size: 140px; font-weight: 700; letter-spacing: -0.04em; color: var(--ink); }
 
+  /* Wordmark: R, a small black subscript x under its leg (the Rx sign), emedy. */
+  .word, .wm { color: var(--blue); }
+  .rx { display: inline-block; font-size: 0.62em; font-weight: 800; color: #000; transform: translateY(0.22em); margin-left: -0.08em; margin-right: 0.02em; }
+
   /* phone */
   .phone { position: absolute; width: 560px; height: 960px; top: 60px; border-radius: 76px; background: #000; padding: 16px; box-shadow: 0 50px 120px -40px rgba(0,60,140,.45); }
   .screen { position: relative; width: 100%; height: 100%; border-radius: 62px; overflow: hidden; background: var(--bg); }
@@ -121,7 +125,7 @@
     <div class="tile" id="tile" style="left:560px;top:380px">
       <svg viewBox="0 0 32 32"><path fill="#fff" d="M13.25 7.5h5.5a1 1 0 0 1 1 1v4.75h4.75a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-4.75v4.75a1 1 0 0 1-1 1h-5.5a1 1 0 0 1-1-1v-4.75H7.5a1 1 0 0 1-1-1v-5.5a1 1 0 0 1 1-1h4.75V8.5a1 1 0 0 1 1-1z"/></svg>
     </div>
-    <div class="word" id="word" style="left:800px;top:395px">Remedy</div>
+    <div class="word" id="word" style="left:800px;top:395px">R<span class="rx">x</span>emedy</div>
     <div class="sub center" style="top:640px" id="c5">Medicine, shared in a crisis.</div>
   </section>
 
@@ -155,7 +159,7 @@
   <section class="scene light" id="s7">
     <div class="phone" style="left:1160px" id="p7">
       <div class="screen">
-        <div class="bar"><span class="mini"></span>Remedy</div>
+        <div class="bar"><span class="mini"></span><span class="wm">R<span class="rx">x</span>emedy</span></div>
         <div id="list7">
           <div class="card"><div class="thumb"></div><div><div class="ttl">Paracetamol 500 mg</div><div class="meta">Beirut · exp 2028-06</div><span class="pill ai">AI approved</span></div></div>
           <div class="card"><div class="thumb"></div><div><div class="ttl">Amoxicillin 500 mg</div><div class="meta">Tripoli · exp 2027-11</div><span class="pill ai">AI approved</span></div></div>
@@ -179,7 +183,7 @@
   <section class="scene light" id="s8">
     <div class="phone" style="left:260px" id="p8">
       <div class="screen">
-        <div class="bar"><span class="mini"></span>Remedy</div>
+        <div class="bar"><span class="mini"></span><span class="wm">R<span class="rx">x</span>emedy</span></div>
         <div class="card" style="flex-direction:column;align-items:flex-start;margin-top:40px">
           <div style="display:flex;gap:18px;align-items:center"><div class="thumb"></div><div><div class="ttl">Paracetamol 500 mg</div><div class="meta">Beirut · exp 2028-06</div></div></div>
           <div style="margin-top:8px">
@@ -208,7 +212,7 @@
   <!-- 10. End card -->
   <section class="scene light" id="s10">
     <div class="tile" style="left:860px;top:250px"><svg viewBox="0 0 32 32"><path fill="#fff" d="M13.25 7.5h5.5a1 1 0 0 1 1 1v4.75h4.75a1 1 0 0 1 1 1v5.5a1 1 0 0 1-1 1h-4.75v4.75a1 1 0 0 1-1 1h-5.5a1 1 0 0 1-1-1v-4.75H7.5a1 1 0 0 1-1-1v-5.5a1 1 0 0 1 1-1h4.75V8.5a1 1 0 0 1 1-1z"/></svg></div>
-    <div class="cap xl center" style="top:500px" id="c10a">Remedy</div>
+    <div class="cap xl center wm" style="top:500px" id="c10a">R<span class="rx">x</span>emedy</div>
     <div class="sub center" style="top:640px" id="c10b">Connecting people with medicine in a crisis.</div>
     <div id="cta" style="position:absolute;left:0;right:0;top:740px;text-align:center"><span style="display:inline-block;padding:24px 56px;border-radius:999px;background:var(--blue);color:#fff;font-size:40px;font-weight:700">Open Remedy</span></div>
   </section>

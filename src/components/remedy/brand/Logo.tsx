@@ -18,7 +18,7 @@ export function CartonMark({ className }: { className?: string }) {
 
 /**
  * The wordmark: "R" with a small black subscript "x" tucked under its leg, like the
- * pharmacy ℞ sign, then "emedy". It still reads "Remedy" (the domain is rxemedy.com).
+ * pharmacy ℞ sign, then "emedy". It still reads "Remedy" (the domain is rxemedy.net).
  * Screen readers hear "Remedy".
  */
 export function Wordmark({ className }: { className?: string }) {
