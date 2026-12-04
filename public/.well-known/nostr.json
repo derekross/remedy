@@ -1,0 +1,14 @@
+{
+  "names": {
+    "_": "270bab46a2bbc64acf98b85d54ada4fd8145acda30f0900cd35456068dcb7388",
+    "remedy": "270bab46a2bbc64acf98b85d54ada4fd8145acda30f0900cd35456068dcb7388"
+  },
+  "relays": {
+    "270bab46a2bbc64acf98b85d54ada4fd8145acda30f0900cd35456068dcb7388": [
+      "wss://relay.ditto.pub",
+      "wss://relay.dreamith.to",
+      "wss://relay.primal.net",
+      "wss://nos.lol"
+    ]
+  }
+}
