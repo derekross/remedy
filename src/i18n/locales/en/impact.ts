@@ -60,15 +60,6 @@ const impact = {
     lead: 'Scan, ask for a medicine, and watch it appear on the map.',
     label: 'QR code for {url}',
   },
-  verify: {
-    title: 'Don’t trust this page. Check it.',
-    lead: 'Remedy has no database. These numbers come from public Nostr events: run this query on any of our relays and count them yourself.',
-    filter: 'Filter',
-    command: 'With nak',
-    copy: 'Copy',
-    copied: 'Copied',
-    relays: 'Relays',
-  },
   error: 'Couldn’t reach the relays. Check your connection; the page retries by itself.',
   devMode: 'Dev mode: no AI checker is configured, so every offer counts.',
 };

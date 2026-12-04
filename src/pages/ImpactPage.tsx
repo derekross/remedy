@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import { Check, Copy, HandHeart, Maximize, MapPin, Minimize, PackageCheck, Search, ShieldCheck } from 'lucide-react';
+import { HandHeart, Maximize, MapPin, Minimize, PackageCheck, Search, ShieldCheck } from 'lucide-react';
 
 import { Logo } from '@/components/remedy/brand/Logo';
 import { Button } from '@/components/ui/button';
@@ -10,10 +10,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { QRCodeCanvas } from '@/components/ui/qrcode';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useImpact, impactFilters } from '@/hooks/useImpact';
+import { useImpact } from '@/hooks/useImpact';
 import { LANGUAGES, LanguageSwitcher, useT } from '@/i18n';
 import { findArea } from '@/lib/remedy/areas';
-import { REMEDY_RELAYS } from '@/lib/remedy/feed';
 import type { AreaCell } from '@/lib/remedy/geo';
 import type { ImpactItem, ImpactStats } from '@/lib/remedy/impact';
 import { medicineNames } from '@/lib/remedy/medicineName';
@@ -225,59 +224,6 @@ function Medicines({ items }: { items: ImpactStats['medicines'] }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-function CopyBlock({ label, text }: { label: string; text: string }) {
-  const { t } = useT();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard blocked: the text is on screen to select by hand.
-    }
-  };
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-[14px] font-semibold text-white/70">{label}</p>
-        <Button size="sm" variant="ghost" onClick={copy} className="h-8 rounded-full text-white hover:bg-white/10 hover:text-white">
-          {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-          {copied ? t('impact.verify.copied') : t('impact.verify.copy')}
-        </Button>
-      </div>
-      <pre dir="ltr" className="overflow-x-auto whitespace-pre-wrap break-all rounded-2xl bg-white/10 p-4 text-start font-mono text-[13px] leading-relaxed text-white">{text}</pre>
-    </div>
-  );
-}
-
-function Verify() {
-  const { t } = useT();
-  const filters = impactFilters().map((f) => JSON.stringify(f)).join('\n');
-  const command = `nak req -k 30402 -t t=medex-have -t t=medex-need -l 2000 ${REMEDY_RELAYS[0].replace(/\/$/, '')}`;
-  return (
-    <section className="rounded-[32px] bg-[#1d1d1f] p-6 text-white sm:p-10">
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start">
-        <div>
-          <ShieldCheck className="size-10 text-[#64d2ff]" aria-hidden />
-          <h2 className="mt-4 text-[32px] font-bold leading-tight tracking-[-0.02em] sm:text-[40px]">{t('impact.verify.title')}</h2>
-          <p className="mt-4 text-[18px] leading-relaxed text-white/70">{t('impact.verify.lead')}</p>
-          <p className="mt-6 text-[14px] font-semibold text-white/70">{t('impact.verify.relays')}</p>
-          <ul dir="ltr" className="mt-2 flex flex-wrap gap-2">
-            {REMEDY_RELAYS.map((r) => (
-              <li key={r} className="rounded-full bg-white/10 px-3 py-1 font-mono text-[13px]">{r.replace(/^wss:\/\//, '').replace(/\/$/, '')}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="min-w-0 space-y-5">
-          <CopyBlock label={t('impact.verify.filter')} text={filters} />
-          <CopyBlock label={t('impact.verify.command')} text={command} />
-        </div>
-      </div>
-    </section>
   );
 }
 
@@ -496,10 +442,6 @@ export default function ImpactPage() {
                     </CardContent>
                   </Card>
                 </div>
-              </div>
-
-              <div className="pt-4">
-                <Verify />
               </div>
             </div>
           )}

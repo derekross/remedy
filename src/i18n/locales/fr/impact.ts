@@ -60,15 +60,6 @@ const impact = {
     lead: 'Scannez, demandez un médicament et regardez-le apparaître sur la carte.',
     label: 'Code QR pour {url}',
   },
-  verify: {
-    title: 'Ne faites pas confiance à cette page. Vérifiez-la.',
-    lead: 'Remedy n’a pas de base de données. Ces chiffres viennent d’événements Nostr publics : lancez cette requête sur l’un de nos relais et comptez vous-même.',
-    filter: 'Filtre',
-    command: 'Avec nak',
-    copy: 'Copier',
-    copied: 'Copié',
-    relays: 'Relais',
-  },
   error: 'Impossible de joindre les relais. Vérifiez votre connexion ; la page réessaie toute seule.',
   devMode: 'Mode dev : aucun vérificateur IA n’est configuré, donc chaque offre compte.',
 };
