@@ -136,7 +136,8 @@ export interface OfferInput {
   nameEn: string;
   strength: string;
   form: string;
-  expiry: string;
+  /** Only when the AI checker read it off the box. */
+  expiry?: string | null;
   area: string;
   geohash: string;
   /** NIP-92 imeta entries from the Blossom upload, e.g. ["url https://…", "x …"]. */
@@ -157,7 +158,7 @@ export function offerTags(input: OfferInput): string[][] {
     ['name', input.nameEn],
     ['strength', input.strength],
     ['form', input.form],
-    ['expiry', input.expiry],
+    ...(input.expiry ? [['expiry', input.expiry]] : []),
     ['location', input.area],
     ['g', input.geohash.slice(0, GEOHASH_PRECISION)],
     ['status', 'active'],
