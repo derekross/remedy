@@ -18,6 +18,7 @@ const common: Translation<typeof en> = {
     home: 'Remedy, parcourir les médicaments',
   },
   disclaimer: 'Ceci n’est pas un avis médical.',
+  liveLink: 'Voir Remedy en direct',
   language: {
     label: 'Langue',
     choose: 'Choisir la langue',

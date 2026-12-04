@@ -16,6 +16,7 @@ const common = {
     home: 'Remedy, browse medicine',
   },
   disclaimer: 'Not medical advice.',
+  liveLink: 'See Remedy live',
   language: {
     label: 'Language',
     choose: 'Choose language',
