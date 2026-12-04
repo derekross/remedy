@@ -12,6 +12,7 @@ const messages = {
   you: 'You: ',
   contactShared: '{app} shared',
   thread: {
+    photo: 'Photo of {name}',
     back: 'All messages',
     broken: 'This conversation link is broken.',
     ownListing: 'This is your own listing. Replies from others show up under Messages.',
