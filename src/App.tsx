@@ -45,6 +45,7 @@ const defaultConfig: AppConfig = {
     updatedAt: 0,
   },
   useAppBlossomServers: true,
+  useAppRelays: true,
 };
 
 export function App() {
