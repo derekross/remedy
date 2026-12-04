@@ -1,0 +1,20 @@
+{
+  "$schema": "https://nsyte.run/schemas/config.schema.json",
+  "fallback": "/index.html",
+  "publishProfile": false,
+  "publishRelayList": true,
+  "publishServerList": true,
+  "publishAppHandler": false,
+  "relays": [
+    "wss://relay.ditto.pub",
+    "wss://relay.dreamith.to",
+    "wss://relay.primal.net",
+    "wss://nos.lol",
+    "wss://relay.damus.io"
+  ],
+  "servers": [
+    "https://blossom.ditto.pub",
+    "https://blossom.dreamith.to",
+    "https://blossom.primal.net"
+  ]
+}
