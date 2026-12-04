@@ -50,9 +50,18 @@ const REASSURING = /\b(intact|unopened|un-opened|undamaged|sealed|still (glued|c
 /** "Opening flap" is the flap's name, not evidence it was opened. */
 const FLAP_NAME = /\bopening (flap|end|tab|side|edge|strip)\b/gi;
 
+/**
+ * Damage to the carton's body (corners, edges, sides, surface), with no word about the
+ * closing flap, seal, tape or the medicine itself: boxes carried in a bag get torn or
+ * crushed corners without ever being opened. That is wear, not opening.
+ */
+const BODY = /\b(corners?|edges?|sides?|surface|panel|back|front|bottom|top of the box|cardboard|outer box|packaging)\b/i;
+const OPENING_PART = /\b(flap|seal|tab|tape|lid|cap|blister|pocket|foil|bottle|pills?|tablets?|capsules?|contents|tuck|closure|perforat\w*|glue\w*|re-?glued)\b/i;
+const isBodyWear = (s: string) => BODY.test(s) && !OPENING_PART.test(s);
+
 /** Signs that still claim real damage once reassurances ("not opened", "seal intact") are removed. */
 export function realOpeningSigns(signs: string[]): string[] {
-  return tamperSigns(signs).filter((s) => {
+  return tamperSigns(signs).filter((s) => !isBodyWear(s)).filter((s) => {
     const rest = s.replace(FLAP_NAME, 'flap').replace(NEGATED_ALL, ' ');
     if (TAMPER.test(rest)) return true;
     return !REASSURING.test(s) && rest.trim() !== '' && !NEGATED.test(s);
