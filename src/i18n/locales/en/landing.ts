@@ -4,6 +4,7 @@ const landing = {
     description: 'Share sealed, unused medicine with people who need it. AI checks every pack, pharmacists vouch, and no company can take it down.',
   },
   open: 'Open Remedy',
+  live: 'See it live',
   hero: {
     title: 'Medicine, shared. Nobody can delete it.',
     lead: 'Sealed medicine, from people who have it to people who need it.',

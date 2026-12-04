@@ -270,6 +270,16 @@ const LandingPage = () => {
             <OpenButton />
             <InstallButton />
           </div>
+          <Link
+            to="/impact"
+            className="mt-5 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[17px] font-semibold text-tint hover:bg-tint-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="relative flex size-2.5" aria-hidden>
+              <span className="absolute inline-flex size-full rounded-full bg-verified-ink opacity-75 motion-safe:animate-ping" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-verified-ink" />
+            </span>
+            {t('landing.live')}
+          </Link>
           <Film />
         </section>
 

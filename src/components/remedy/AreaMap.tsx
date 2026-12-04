@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import type { AreaCell } from '@/lib/remedy/geo';
+import { cn } from '@/lib/utils';
 
 interface AreaMapProps {
   cells: AreaCell[];
@@ -10,6 +11,13 @@ interface AreaMapProps {
   label: (cell: AreaCell) => string;
   onSelect: (cell: AreaCell) => void;
   className?: string;
+  /** Cells to draw with a pulse (new activity). */
+  pulse?: ReadonlySet<string>;
+  /**
+   * Show this box instead of fitting the cells, and keep the view when cells change
+   * (a live map shouldn't jump on each new listing). Changing it moves the map.
+   */
+  focus?: [[number, number], [number, number]];
 }
 
 /** Lebanon, shown when nothing is on the map yet. */
@@ -33,7 +41,7 @@ const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
  * whole cell, with a count bubble at the cell's centre: never a pin, and zoom
  * stops at city level so an area can't be read as a point.
  */
-export default function AreaMap({ cells, label, onSelect, className }: AreaMapProps) {
+export default function AreaMap({ cells, label, onSelect, className, pulse, focus }: AreaMapProps) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -81,7 +89,11 @@ export default function AreaMap({ cells, label, onSelect, className }: AreaMapPr
         radius: metres(centre, [north, east]),
         stroke: false,
         fillOpacity: 1,
-        className: cell.offers > 0 ? 'remedy-area remedy-area--offers' : 'remedy-area remedy-area--needs',
+        className: cn(
+          'remedy-area',
+          cell.offers > 0 ? 'remedy-area--offers' : 'remedy-area--needs',
+          pulse?.has(cell.geohash) && 'remedy-area--pulse',
+        ),
         interactive: true,
       });
       disc.on('click', () => onSelect(cell));
@@ -106,11 +118,20 @@ export default function AreaMap({ cells, label, onSelect, className }: AreaMapPr
       });
       bubble.addTo(g);
     }
-    if (cells.length > 0) {
+    if (!focus && cells.length > 0) {
       const b = L.latLngBounds(cells.flatMap((c) => [[c.bounds.south, c.bounds.west], [c.bounds.north, c.bounds.east]] as [number, number][]));
       m.fitBounds(b, { padding: [32, 32], maxZoom: 9, animate: !reduceMotion });
     }
-  }, [cells, label, onSelect, reduceMotion]);
+  }, [cells, label, onSelect, reduceMotion, pulse, focus]);
+
+  // A focus box: move there when it changes, not when cells do.
+  const focusKey = focus ? focus.flat().join(',') : '';
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !focusKey) return;
+    const [s, w, n, e] = focusKey.split(',').map(Number);
+    m.fitBounds([[s, w], [n, e]], { padding: [16, 16], animate: !reduceMotion });
+  }, [focusKey, reduceMotion]);
 
   return <div ref={el} dir="ltr" className={className} />;
 }

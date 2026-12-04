@@ -77,14 +77,19 @@ export function parseListing(event: NostrEvent): Listing | undefined {
   };
 }
 
-/** Keep only the newest version of each addressable listing, and drop closed ones. */
-export function latestActive(listings: Listing[]): Listing[] {
+/** Keep only the newest version of each addressable listing, closed ones included. */
+export function latestByCoordinate(listings: Listing[]): Listing[] {
   const byCoord = new Map<string, Listing>();
   for (const l of listings) {
     const prev = byCoord.get(l.coordinate);
     if (!prev || l.createdAt > prev.createdAt) byCoord.set(l.coordinate, l);
   }
-  return [...byCoord.values()]
+  return [...byCoord.values()];
+}
+
+/** Keep only the newest version of each addressable listing, and drop closed ones. */
+export function latestActive(listings: Listing[]): Listing[] {
+  return latestByCoordinate(listings)
     .filter((l) => l.status === 'active')
     .sort((a, b) => b.createdAt - a.createdAt);
 }
