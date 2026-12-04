@@ -7,7 +7,13 @@
  * INGREDIENT, not brand ("CVS or Walgreens isn't approved, but the Ministry
  * supports those active ingredients"):
  *
- *  1. Controlled → refused, always: Law 673 tables 1–3 from the brain (by substance),
+ *  0. Marcel's tiers check the OTC list FIRST ("brand name on the OTC list → OTC"):
+ *     an ingredient combination that is exactly an OTC-list product is OTC even when
+ *     one ingredient is under Law 673. Today that is only SOLPADEINE (paracetamol
+ *     500 mg + caffeine 30 mg + codeine 8 mg), which Lebanon sells without a
+ *     prescription. Any other combination with codeine (co-codamol, plain codeine)
+ *     stays controlled.
+ *  1. Controlled → refused: Law 673 tables 1–3 from the brain (by substance),
  *     plus Remedy's own hard-coded list as a safety net. Table 4 precursors
  *     (pseudoephedrine) are not Marcel's controlled tier and pass.
  *  2. OTC: the ingredient combination is on the National OTC list → allowed, tier "otc".
@@ -110,13 +116,21 @@ function productsFor(l: Lists, combo: string, brandRows: ReturnType<typeof rowsF
 
 const controlledNames = (l: Lists, texts: readonly (string | null | undefined)[]) => controlledBy(l.law673!, texts).map((c) => c.substance);
 
+/** Exactly the ingredient combination of an OTC-list product (rule 0 above). */
+export const isOtcCombo = (l: Lists, inns: readonly string[]): boolean => inns.length > 0 && Boolean(l.otc?.combos.has(innKey(inns)));
+
+/** Controlled substances in a box, unless its combination is an OTC-list product (Marcel: OTC list first). */
+const controlledUnlessOtc = (l: Lists, inns: readonly string[], texts: readonly (string | null | undefined)[]) =>
+  isOtcCombo(l, inns) ? [] : controlledNames(l, texts);
+
 export function allowedMedicine(read: MedicineRead, l: Lists): Allowed | Refused {
   const brand = read.brand?.trim() || null;
   let inns = innList(read.ingredient, read.ingredients);
   if (!brand && inns.length === 0) return { ok: false, reason: 'unreadable' };
   if (!l.reg || !l.law673) return { ok: false, reason: 'unavailable' };
-  // Controlled first, always: by what was read, and by brand words ("… CODEINE").
-  const controlled = controlledNames(l, [...inns, read.ingredient, ...read.ingredients, brand]);
+  // Controlled first: by what was read, and by brand words ("… CODEINE"), unless the
+  // combination is exactly an OTC-list product (Marcel's tiers check the OTC list first).
+  const controlled = controlledUnlessOtc(l, inns, [...inns, read.ingredient, ...read.ingredients, brand]);
   if (controlled.length > 0) return { ok: false, reason: 'controlled', controlled };
 
   const rows = brand ? rowsForBrand(l.reg, brand) : [];
@@ -126,7 +140,7 @@ export function allowedMedicine(read: MedicineRead, l: Lists): Allowed | Refused
     const known = otc?.inns ?? (rows.length ? l.index?.brands.get(brandKey(rows[0].brand)) ?? undefined : undefined);
     if (!known?.length) return { ok: false, reason: 'no_ingredient', name: brand };
     inns = [...known];
-    const c2 = controlledNames(l, inns);
+    const c2 = controlledUnlessOtc(l, inns, inns);
     if (c2.length > 0) return { ok: false, reason: 'controlled', controlled: c2 };
   }
 
@@ -184,7 +198,7 @@ export function brandChoice(l: Lists, brand: string, modelInns: readonly string[
   const k = brandKey(rows[0].brand);
   const otc = l.otc?.byBrand.get(k);
   const inns = innList(otc?.inns ?? l.index?.brands.get(k) ?? modelInns ?? []);
-  const controlled = controlledNames(l, [...inns, brand]);
+  const controlled = controlledUnlessOtc(l, inns, [...inns, brand]);
   if (controlled.length > 0) return { ok: false, reason: 'controlled', controlled };
   const card = SEED_CARDS.find((c) => c.brands.some((b) => brandLabel(b) === brandLabel(rows[0].brand)));
   const key = inns.length ? innKey(inns) : card ? card.ingredient : `brand:${brandLabel(rows[0].brand)}`;
@@ -211,7 +225,7 @@ export function genericChoices(l: Lists, query: string, limit = 4): MedicineOpti
   for (const combo of sorted) {
     if (out.length >= limit) break;
     const tier = tierOf(l, combo);
-    if (!tier || controlledNames(l, combo.split(' + ')).length > 0) continue;
+    if (!tier || controlledUnlessOtc(l, combo.split(' + '), combo.split(' + ')).length > 0) continue;
     const names = namesFor(combo, combo.includes(' + ') ? undefined : findCard(combo));
     out.push({ ingredient: combo, ...names, brand: names.nameEn, brandKey: '', products: productsFor(l, combo, []), tier, generic: true });
   }

@@ -11,13 +11,13 @@ describe('ingredient index', () => {
     const ix = buildIndex(REG_INN, INNS);
     expect(ix.combos.get('paracetamol')).toEqual(['PANADOL', 'ADOL']);
     expect(ix.combos.get('hydrochlorothiazide + nebivolol')).toEqual(['NEBILET PLUS']);
-    expect(ix.indexed).toBe(8);
+    expect(ix.indexed).toBe(9);
     expect(indexComplete(ix)).toBe(false);
   });
   it('searches by ingredient, single-ingredient medicines first', () => {
     const ix = buildIndex(REG_INN, INNS);
     expect(searchIngredients(ix, 'nebi')).toEqual(['nebivolol', 'hydrochlorothiazide + nebivolol']);
-    expect(searchIngredients(ix, 'acetaminophen')).toEqual(['paracetamol', 'caffeine + codeine + paracetamol']);
+    expect(searchIngredients(ix, 'acetaminophen')).toEqual(['paracetamol', 'codeine + paracetamol', 'caffeine + codeine + paracetamol']);
   });
   it('parses numbered batch answers, normalising names and leaving bad entries unanswered', () => {
     expect(parseBatch({ 1: ['Acetaminophen'], 2: null, 3: 'oops', 4: ['Nebivolol HCl', 'hydrochlorothiazide'] }, 4))
