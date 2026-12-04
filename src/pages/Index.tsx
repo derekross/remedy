@@ -321,13 +321,32 @@ const Index = () => {
 
       {view === 'map' ? (
         <section className="space-y-3" aria-label={t('browse.view.map')}>
-          <Suspense fallback={<Skeleton className="h-[60vh] min-h-80 w-full rounded-xl" />}>
-            <AreaMap cells={cells} label={cellLabel} onSelect={selectCell} className="h-[60vh] min-h-80 w-full overflow-hidden rounded-xl border border-separator" />
-          </Suspense>
-          <p className="type-footnote text-muted-foreground">
-            {cells.length === 0 && !offers.isLoading && !needs.isLoading ? `${t('browse.map.empty')} ` : ''}
-            {t('browse.map.note')}
-          </p>
+          <div className="overflow-hidden rounded-[22px] bg-card shadow-sm ring-1 ring-black/[0.04]">
+            <div className="relative">
+              <Suspense fallback={<Skeleton className="h-[min(58vh,560px)] min-h-72 w-full rounded-none" />}>
+                <AreaMap cells={cells} label={cellLabel} onSelect={selectCell} className="remedy-map h-[min(58vh,560px)] min-h-72 w-full" />
+              </Suspense>
+              {cells.length === 0 && !offers.isLoading && !needs.isLoading && (
+                <div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center p-6">
+                  <div className="max-w-xs rounded-2xl bg-card/90 px-5 py-4 text-center shadow-sm ring-1 ring-black/[0.04] backdrop-blur">
+                    <p className="font-semibold">{t('browse.map.empty')}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{t('browse.map.emptyBody')}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-separator px-4 py-3 text-sm">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="remedy-count remedy-count--offers" aria-hidden>3</span>
+                {t('browse.map.legendOffers')}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="remedy-count remedy-count--needs" aria-hidden>2</span>
+                {t('browse.map.legendNeeds')}
+              </span>
+              <span className="type-footnote text-muted-foreground sm:ms-auto">{t('browse.map.note')}</span>
+            </div>
+          </div>
         </section>
       ) : (
       <Tabs defaultValue="offers">

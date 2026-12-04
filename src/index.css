@@ -432,3 +432,78 @@
     to { transform: scale(1); opacity: 1; }
   }
 }
+
+/*
+ * Browse map (AreaMap). A calm, greyed basemap so the areas carry the colour;
+ * soft blurred discs instead of hard squares; count bubbles in the app's own
+ * language: blue fill for available, white with ink for needed (one accent).
+ */
+.remedy-map.leaflet-container {
+  background: var(--muted);
+  font: inherit;
+}
+.remedy-map .leaflet-tile-pane {
+  /* No opacity here: on fractional zoom it shows hairline seams between tiles. */
+  filter: grayscale(1) contrast(0.8) brightness(1.1);
+}
+.dark .remedy-map .leaflet-tile-pane {
+  filter: grayscale(1) invert(1) contrast(0.8) brightness(0.85);
+}
+
+.remedy-area {
+  filter: blur(10px);
+  cursor: pointer;
+}
+.remedy-area--offers { fill: var(--band); fill-opacity: 0.28; }
+.remedy-area--needs { fill: var(--foreground); fill-opacity: 0.14; }
+.remedy-bubble-anchor { background: none; border: 0; }
+.remedy-bubble {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.remedy-bubble:focus-visible {
+  outline: 3px solid var(--ring, var(--tint));
+  outline-offset: 2px;
+}
+.remedy-count {
+  min-width: 1.75rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.remedy-count--offers { background: var(--band); color: var(--band-foreground); }
+.remedy-count--needs { background: var(--card); color: var(--foreground); box-shadow: inset 0 0 0 1.5px var(--foreground); }
+@media (prefers-reduced-motion: no-preference) {
+  .remedy-bubble { transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .remedy-bubble:hover { transform: translate(-50%, -50%) scale(1.06); }
+}
+.remedy-map .leaflet-control-zoom {
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+.remedy-map .leaflet-control-zoom a {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--separator);
+}
+.remedy-map .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  color: var(--muted-foreground);
+  border-start-start-radius: 8px;
+}
+.remedy-map .leaflet-control-attribution a { color: var(--tint); }

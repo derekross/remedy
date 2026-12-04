@@ -58,7 +58,10 @@ const browse: Translation<typeof en> = {
     showing: 'المنطقة: {area}',
     clear: 'عرض كل المناطق',
     empty: 'لا شيء على الخريطة بعد.',
-    note: 'مناطق تقريبية فقط (~30–40 كم). الخريطة: OpenStreetMap.',
+    emptyBody: 'تظهر هنا الأدوية المعروضة والمطلوبة حسب المنطقة التقريبية.',
+    legendOffers: 'متوفر',
+    legendNeeds: 'مطلوب',
+    note: 'المناطق تقريبية (~30–40 كم)، وليست عنواناً أبداً.',
   },
   home: {
     eyebrow: 'عندما تفرغ الرفوف',
