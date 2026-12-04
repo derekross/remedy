@@ -92,7 +92,7 @@ jobs:
             --title "Remedy ${{ steps.ver.outputs.name }}" --generate-notes
 
   zapstore-check:
-    # Dry check only: zsp fetches the release and reads the APK. Nothing is signed or published.
+    # Dry check only (zsp 2.x `check`): fetches the release and reads the APK. Nothing is signed or published.
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -101,10 +101,10 @@ jobs:
         run: |
           curl -fsSL -o zsp "https://github.com/zapstore/zsp/releases/download/v${ZSP_VERSION}/zsp-${ZSP_VERSION}-linux-amd64"
           chmod +x zsp && ./zsp --version
-      - name: zsp publish --check
+      - name: zsp check
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: ./zsp publish --check --no-color zapstore.yaml
+        run: ./zsp check --no-color zapstore.yaml
 
   zapstore-publish:
     # Manual only: Actions > Android release > Run workflow, tick publish_to_zapstore.
