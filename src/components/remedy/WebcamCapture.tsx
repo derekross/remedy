@@ -4,6 +4,7 @@ import { Camera, Loader2, SwitchCamera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useT } from '@/i18n';
+import { nextCameraId, openCamera } from '@/lib/remedy/webcam';
 
 export function WebcamCapture({ open, onOpenChange, title, onCapture }: {
   open: boolean;
@@ -32,21 +33,20 @@ function CameraView({ onCapture }: { onCapture: (file: File) => void }) {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
-  const [deviceIndex, setDeviceIndex] = useState(0);
+  // The camera to open: undefined = the rear camera; set by "Switch camera".
+  const [chosenId, setChosenId] = useState<string | undefined>();
+  // The camera actually streaming, so Switch always moves to a different one.
+  const [currentId, setCurrentId] = useState<string | undefined>();
 
   useEffect(() => {
     let cancelled = false;
     let current: MediaStream | null = null;
-    const deviceId = devices[deviceIndex]?.deviceId;
-    navigator.mediaDevices
-      .getUserMedia({
-        video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } : { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false,
-      })
+    openCamera(chosenId)
       .then(async (s) => {
         if (cancelled) { s.getTracks().forEach((tr) => tr.stop()); return; }
         current = s;
         setStream(s);
+        setCurrentId(s.getVideoTracks()[0]?.getSettings().deviceId);
         // Labels and the full list are only available after permission is granted.
         const all = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
         if (!cancelled && all.length !== devices.length) setDevices(all);
@@ -59,7 +59,7 @@ function CameraView({ onCapture }: { onCapture: (file: File) => void }) {
       current?.getTracks().forEach((tr) => tr.stop());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deviceIndex]);
+  }, [chosenId]);
 
   useEffect(() => {
     if (video.current) video.current.srcObject = stream;
@@ -92,7 +92,7 @@ function CameraView({ onCapture }: { onCapture: (file: File) => void }) {
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           {devices.length > 1 ? (
-            <Button type="button" variant="outline" onClick={() => setDeviceIndex((i) => (i + 1) % devices.length)}>
+            <Button type="button" variant="outline" onClick={() => setChosenId(nextCameraId(devices, currentId))}>
               <SwitchCamera className="size-4" aria-hidden /> {t('offer.camera.switch')}
             </Button>
           ) : <span />}

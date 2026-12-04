@@ -25,3 +25,33 @@ export function canUseWebcam(): boolean {
     && window.isSecureContext
     && !isMobileDevice();
 }
+
+const HD = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+
+/**
+ * Opens the camera for a box photo. A chosen device opens exactly that one. Otherwise the
+ * rear camera is REQUIRED (facingMode exact), because a plain 'environment' is only a
+ * preference and some phones and browsers then open the selfie camera. Only if no rear
+ * camera exists (laptops, desktops) does it fall back to whatever camera there is.
+ * A denied permission is never retried.
+ */
+export async function openCamera(
+  deviceId?: string,
+  getUserMedia: (c: MediaStreamConstraints) => Promise<MediaStream> = (c) => navigator.mediaDevices.getUserMedia(c),
+): Promise<MediaStream> {
+  if (deviceId) return getUserMedia({ video: { deviceId: { exact: deviceId }, ...HD }, audio: false });
+  try {
+    return await getUserMedia({ video: { facingMode: { exact: 'environment' }, ...HD }, audio: false });
+  } catch (e) {
+    const name = (e as { name?: string })?.name;
+    if (name !== 'OverconstrainedError' && name !== 'NotFoundError' && name !== 'ConstraintNotSatisfiedError') throw e;
+    return getUserMedia({ video: { facingMode: 'environment', ...HD }, audio: false });
+  }
+}
+
+/** The camera after `currentId` in the list (wrapping), so "Switch camera" always changes camera. */
+export function nextCameraId(devices: { deviceId: string }[], currentId: string | undefined): string | undefined {
+  if (devices.length < 2) return undefined;
+  const i = devices.findIndex((d) => d.deviceId === currentId);
+  return devices[(i + 1) % devices.length].deviceId;
+}
