@@ -122,3 +122,23 @@ describe('OTC list first (Marcel: Solpadeine is sold without prescription in Leb
     expect(allowedMedicine(read({ brand: 'X', ingredients: ['codeine', 'diazepam'] }), L)).toMatchObject({ ok: false, reason: 'controlled', controlled: ['diazepam'] });
   });
 });
+
+describe('label vs brand (security review H2, M4)', () => {
+  it('refuses a listed brand whose label shares no ingredient with it (relabelled box)', () => {
+    expect(allowedMedicine(read({ brand: 'Nebilet', ingredients: ['paracetamol'] }), L)).toMatchObject({ ok: false, reason: 'label_mismatch' });
+  });
+  it('keeps a real box whose label only partly matches an imperfect index entry', () => {
+    expect(allowedMedicine(read({ brand: 'Nebilet Plus', ingredients: ['nebivolol', 'hydrochlorothiazide'] }), L)).toMatchObject({ ok: true });
+    expect(allowedMedicine(read({ brand: 'Nebilet Plus', ingredients: ['nebivolol'] }), L)).toMatchObject({ ok: true });
+  });
+  it('refuses a controlled brand whatever its label claims', () => {
+    expect(allowedMedicine(read({ brand: 'Codeinum', ingredients: ['paracetamol'] }), LC)).toMatchObject({ ok: false, reason: 'controlled' });
+  });
+  it('on a brand with unknown ingredients, needs 3+ actives for the codeine exemption', () => {
+    expect(allowedMedicine(read({ brand: '123 Cold and Flu', ingredients: ['codeine', 'guaifenesin'] }), LC)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(allowedMedicine(read({ brand: '123 Cold and Flu', ingredients: ['paracetamol', 'pseudoephedrine', 'chlorphenamine', 'codeine'] }), LC)).toMatchObject({ ok: true, tier: 'rx' });
+  });
+  it('foreign store brands (not on the lists) are still judged by ingredient alone', () => {
+    expect(allowedMedicine(read({ brand: 'CVS Health', ingredients: ['acetaminophen'] }), L)).toMatchObject({ ok: true, tier: 'otc' });
+  });
+});

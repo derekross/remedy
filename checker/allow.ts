@@ -84,7 +84,9 @@ export type Refused =
   | { ok: false; reason: 'no_ingredient'; name: string | null }
   | { ok: false; reason: 'controlled'; controlled: string[] }
   | { ok: false; reason: 'unavailable' }
-  | { ok: false; reason: 'not_listed'; name: string | null };
+  | { ok: false; reason: 'not_listed'; name: string | null }
+  /** The label's ingredients have nothing in common with the brand's known ones (a relabelled box). */
+  | { ok: false; reason: 'label_mismatch'; name: string | null };
 
 /** Display names: a seed card's translations when the ingredients are exactly that card's, else English everywhere. */
 export function namesFor(key: string, card: MedicineCard | undefined): { nameEn: string; nameAr: string; nameFr?: string } {
@@ -154,6 +156,18 @@ export function allowedMedicine(read: MedicineRead, l: Lists): Allowed | Refused
 
   const rows = brand ? rowsForBrand(l.reg, brand) : [];
   const otc = otcBrand(l, brand);
+  // The brand's own known ingredients (the OTC list's are authoritative, else the index).
+  const brandInns = otc?.inns ?? (rows.length ? l.index?.brands.get(brandKey(rows[0].brand)) ?? undefined : undefined);
+  if (inns.length > 0 && brandInns?.length) {
+    // A controlled brand stays controlled whatever its label claims (a "paracetamol" sticker
+    // on a controlled brand's box).
+    const cb = controlledUnlessOtc(l, innList(brandInns), [...brandInns, brand]);
+    if (cb.length > 0) return { ok: false, reason: 'controlled', controlled: cb };
+    // Label and brand must share at least one ingredient. Not an exact match: the index
+    // misses ingredients of some combinations, and a partial miss must not refuse a real box.
+    const known = new Set(innList(brandInns));
+    if (!inns.some((i) => known.has(i))) return { ok: false, reason: 'label_mismatch', name: brand };
+  }
   // No ingredient read: a listed brand's known ingredients stand in (the OTC list's are authoritative).
   if (inns.length === 0) {
     const known = otc?.inns ?? (rows.length ? l.index?.brands.get(brandKey(rows[0].brand)) ?? undefined : undefined);
@@ -168,7 +182,13 @@ export function allowedMedicine(read: MedicineRead, l: Lists): Allowed | Refused
   // A box whose own brand is a Ministry brand with no known ingredients (not indexed yet, or
   // the model didn't know it, e.g. 123 COLD AND FLU) passes as prescription: its combination
   // is, by definition, the listed one.
-  if (!tier && rows.length && !l.index?.brands.get(brandKey(rows[0].brand))?.length) tier = 'rx';
+  if (!tier && rows.length && !l.index?.brands.get(brandKey(rows[0].brand))?.length) {
+    // On this path nothing confirms the label against the brand, so the codeine exemption
+    // needs a multi-ingredient product (cold and flu style, 3+ actives): a codeine +
+    // one-other "label" on an unknown brand stays controlled.
+    if (inns.includes('codeine') && inns.length < 3) return { ok: false, reason: 'controlled', controlled: ['codeine'] };
+    tier = 'rx';
+  }
   if (!tier && otc) tier = 'otc';
   if (!tier) return { ok: false, reason: 'not_listed', name: prettyMedicineKey(key) };
 

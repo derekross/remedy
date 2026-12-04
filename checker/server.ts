@@ -28,7 +28,8 @@ import { dirname, join } from 'node:path';
 import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 
 import { IDENTIFY_PROMPT, identifyResult } from './identify.ts';
-import { clientIp } from './net.ts';
+import { clientIp, netKey } from './net.ts';
+import { offerMismatch } from './offer.ts';
 import { answerQuestion } from './brain.ts';
 import { PlacesBusy, searchPlaces, validatePlaces, locatePlace, validateLocate } from './places.ts';
 import { isDoseOrDiagnosisQuestion, validateAsk, type BrainSource } from '../src/lib/remedy/brain.ts';
@@ -58,7 +59,14 @@ const PUBLIC_URLS = (process.env.CHECKER_PUBLIC_URL ?? `http://localhost:${PORT}
 const RATE_LIMIT = Number(process.env.CHECKER_RATE_LIMIT ?? 10);
 const RATE_LIMIT_IP = Number(process.env.CHECKER_RATE_LIMIT_IP ?? 60);
 const RATE_WINDOW_MS = Number(process.env.CHECKER_RATE_WINDOW_MIN ?? 10) * 60 * 1000;
-const DAILY_LIMIT = Number(process.env.CHECKER_DAILY_LIMIT ?? 500);
+const DAILY_LIMIT = Number(process.env.CHECKER_DAILY_LIMIT ?? 5000);
+/**
+ * AI calls per client network, shared by every AI route (/check, /identify, /ask, /medicine):
+ * fresh Nostr keys are free, so per-key limits alone don't stop one client from spending the
+ * daily cap for everyone. Venue-safe: a whole hackathon can sit behind one address.
+ */
+const AI_LIMIT_IP = Number(process.env.CHECKER_AI_LIMIT_IP ?? 120);
+const DAILY_LIMIT_IP = Number(process.env.CHECKER_DAILY_LIMIT_IP ?? 400);
 const PLACES_LIMIT = Number(process.env.CHECKER_PLACES_LIMIT ?? 60);
 const MAX_TOKENS = Number(process.env.CHECKER_MAX_TOKENS ?? 600);
 /**
@@ -76,7 +84,6 @@ const PENDING_TTL_MS = 15 * 60 * 1000;
 
 const KIND_LISTING = 30402;
 const KIND_ATTESTATION = 31871;
-const INGREDIENT_NAMESPACE = 'medex/ingredient';
 
 // ---------- checker key ----------
 
@@ -318,6 +325,7 @@ function refusalReason(r: Refused): string {
     case 'unavailable': return 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.';
     case 'unreadable': return 'Can’t read the medicine’s name. Retake the photo with the brand name visible.';
     case 'no_ingredient': return 'Can’t read the active ingredient. Photograph the side panel or label where the ingredients are listed.';
+    case 'label_mismatch': return `The ingredients on this label don’t match ${r.name ? `the brand ${r.name}` : 'its brand'}. Retake the front photo, with the ingredients visible.`;
     case 'not_listed': return `No medicine with ${r.name ? `this active ingredient (${r.name})` : 'this active ingredient'} is on Lebanon’s Ministry of Health medicine lists, so Remedy can’t accept it yet.`;
   }
 }
@@ -344,10 +352,14 @@ interface Pending {
   strength: string;
   form: string;
   expiry: string | null;
+  /** The display name and Ministry brand label the app puts on the card: bound too. */
+  nameEn: string;
+  brandKey: string;
   summary: string;
   registry: RegistryMatch;
   expires: number;
 }
+
 
 const pending = new Map<string, Pending>();
 setInterval(() => {
@@ -425,9 +437,20 @@ function verifyAuth(req: IncomingMessage, path: string, raw: Buffer): string {
 const hits = new Map<string, number[]>();
 let day = new Date().toISOString().slice(0, 10);
 let aiCallsToday = 0;
+/** AI calls today per client network (see netKey). */
+const aiToday = new Map<string, number>();
 
-function rateLimit(keys: [key: string, limit: number][], countsAsAi = true) {
+/** Old rate-limit entries are dropped so random keys can't grow memory forever. */
+setInterval(() => {
+  const cutoff = Date.now() - RATE_WINDOW_MS;
+  for (const [k, ts] of hits) if (!ts.some((t) => t > cutoff)) hits.delete(k);
+}, 60_000).unref();
+
+function rateLimit(keys: [key: string, limit: number][], countsAsAi = true, ip?: string) {
   const now = Date.now();
+  const net = ip ? netKey(ip) : undefined;
+  // Every AI route also shares one per-network bucket.
+  if (countsAsAi && net) keys = [...keys, [`ai-net:${net}`, AI_LIMIT_IP]];
   for (const [key, limit] of keys) {
     const recent = (hits.get(key) ?? []).filter((t) => t > now - RATE_WINDOW_MS);
     if (recent.length >= limit) throw new HttpError(429, 'Too many checks. Wait a few minutes and try again.');
@@ -438,9 +461,14 @@ function rateLimit(keys: [key: string, limit: number][], countsAsAi = true) {
     day = today;
     aiCallsToday = 0;
   }
+  if (today !== day) aiToday.clear();
+  if (countsAsAi && net && (aiToday.get(net) ?? 0) >= DAILY_LIMIT_IP) throw new HttpError(429, 'Too many checks from this network today. Try again tomorrow.');
   if (countsAsAi && aiCallsToday >= DAILY_LIMIT) throw new HttpError(429, 'The checker is at its daily limit. Try again tomorrow.');
   for (const [key] of keys) hits.get(key)!.push(now);
-  if (countsAsAi) aiCallsToday++;
+  if (countsAsAi) {
+    aiCallsToday++;
+    if (net) aiToday.set(net, (aiToday.get(net) ?? 0) + 1);
+  }
 }
 
 function send(res: ServerResponse, status: number, body: unknown) {
@@ -462,7 +490,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
     return [400, { error: 'Send one front photo and an optional back or seal photo as image data URLs' }] as const;
   }
   // Per account: strict. Per network: generous, since a venue's Wi-Fi puts everyone on one IP.
-  rateLimit([[`pk:${pubkey}`, RATE_LIMIT], [`ip:${ip}`, RATE_LIMIT_IP]]);
+  rateLimit([[`pk:${pubkey}`, RATE_LIMIT], [`ip:${netKey(ip)}`, RATE_LIMIT_IP]], true, ip);
 
   const vision = await askVisionModel(photos);
   const decision = decide(vision);
@@ -493,6 +521,8 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
     strength,
     form,
     expiry: vision.expiry,
+    nameEn: med.nameEn,
+    brandKey: med.brand,
     summary,
     registry,
     expires: Date.now() + PENDING_TTL_MS,
@@ -518,7 +548,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
 async function handleIdentify(pubkey: string, ip: string, body: Record<string, unknown>) {
   const photo = typeof body.photo === 'string' ? body.photo : '';
   if (!photo.startsWith('data:image/')) return [400, { error: 'Send one photo as an image data URL' }] as const;
-  rateLimit([[`id-pk:${pubkey}`, RATE_LIMIT], [`id-ip:${ip}`, RATE_LIMIT_IP]]);
+  rateLimit([[`id-pk:${pubkey}`, RATE_LIMIT], [`id-ip:${netKey(ip)}`, RATE_LIMIT_IP]], true, ip);
   const result = identifyResult(await askVisionJson(IDENTIFY_PROMPT, [photo]), lists());
   console.log(`[identify] ${pubkey.slice(0, 8)} ${result.found ? `${result.ingredient} ${result.strength ?? '?'} ${result.form ?? '?'}` : result.reason}`);
   return [200, result] as const;
@@ -534,14 +564,11 @@ async function handleAttest(pubkey: string, body: Record<string, unknown>) {
   if (event.pubkey !== p.pubkey || event.kind !== KIND_LISTING) return [403, { error: 'Event does not belong to this check' }] as const;
 
   // The listing must say exactly what the checker approved.
-  const ingredient = event.tags.find(([n, , ns]) => n === 'l' && ns === INGREDIENT_NAMESPACE)?.[1];
-  const mismatch =
-    ingredient !== p.ingredient ||
-    (tagValue(event, 'strength') ?? '') !== p.strength ||
-    tagValue(event, 'form') !== p.form ||
-    (tagValue(event, 'expiry') ?? null) !== p.expiry ||
-    !event.tags.some(([n, v]) => n === 't' && v === 'medex-have');
-  if (mismatch) return [403, { error: 'Listing does not match what the checker approved' }] as const;
+  const mismatch = offerMismatch(event, p);
+  if (mismatch) {
+    console.log(`[attest] ${pubkey.slice(0, 8)} refused: ${mismatch}`);
+    return [403, { error: 'Listing does not match what the checker approved' }] as const;
+  }
 
   // Not tied to the printed expiry (informational only): every approval lasts 180 days.
   const validTo = Math.floor(Date.now() / 1000) + APPROVAL_VALID_S;
@@ -605,7 +632,7 @@ async function handleAsk(pubkey: string, ip: string, body: Record<string, unknow
   const ask = validateAsk(body);
   if (typeof ask === 'string') return [400, { error: ask }] as const;
   // Separate buckets from photo checks, same limits and the same daily AI cap.
-  rateLimit([[`ask-pk:${pubkey}`, RATE_LIMIT], [`ask-ip:${ip}`, RATE_LIMIT_IP]]);
+  rateLimit([[`ask-pk:${pubkey}`, RATE_LIMIT], [`ask-ip:${netKey(ip)}`, RATE_LIMIT_IP]], true, ip);
   // Server-side sources: Marcel's brain and the MoPH registry. Skipped for dose/diagnosis
   // questions, which are refused before anything is sent anywhere.
   const extra = isDoseOrDiagnosisQuestion(ask.question) ? [] : await serverSources(ask.question);
@@ -620,7 +647,7 @@ async function handleAsk(pubkey: string, ip: string, body: Record<string, unknow
 async function handleMedicines(pubkey: string, ip: string, body: Record<string, unknown>) {
   const q = typeof body.q === 'string' ? body.q.trim() : '';
   if (q.length < 2 || q.length > 60) return [400, { error: 'Type 2 to 60 characters' }] as const;
-  rateLimit([[`med-pk:${pubkey}`, PLACES_LIMIT], [`med-ip:${ip}`, PLACES_LIMIT * 4]], false);
+  rateLimit([[`med-pk:${pubkey}`, PLACES_LIMIT], [`med-ip:${netKey(ip)}`, PLACES_LIMIT * 4]], false);
   const l = lists();
   if (!l.reg || !l.law673) return [503, { error: 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.' }] as const;
   // Generic first: "paracetamol" or "acetaminophen" means any brand of it.
@@ -657,7 +684,7 @@ async function handleMedicine(pubkey: string, ip: string, body: Record<string, u
   let inns: string[] | null = null;
   const known = rows?.length ? (l.otc?.byBrand.get(brandKey(rows[0].brand))?.inns ?? brandInns.get(brandKey(rows[0].brand))) : undefined;
   if (rows?.length && known === undefined && l.law673 && brandChoice(l, brand, null).ok) {
-    rateLimit([[`med1-pk:${pubkey}`, RATE_LIMIT], [`med1-ip:${ip}`, RATE_LIMIT_IP]]);
+    rateLimit([[`med1-pk:${pubkey}`, RATE_LIMIT], [`med1-ip:${netKey(ip)}`, RATE_LIMIT_IP]], true, ip);
     inns = await ingredientsOfBrand(rows);
   }
   const r = brandChoice(lists(), brand, inns);
@@ -670,7 +697,7 @@ async function handlePlaces(pubkey: string, ip: string, body: Record<string, unk
   const v = validatePlaces(body);
   if (typeof v === 'string') return [400, { error: v }] as const;
   // Typing fires a search per pause, so these buckets are wider than the AI ones.
-  rateLimit([[`places-pk:${pubkey}`, PLACES_LIMIT], [`places-ip:${ip}`, PLACES_LIMIT * 4]], false);
+  rateLimit([[`places-pk:${pubkey}`, PLACES_LIMIT], [`places-ip:${netKey(ip)}`, PLACES_LIMIT * 4]], false);
   try {
     const places = await searchPlaces(v.q, v.lang);
     // Never the query text: only that a search happened and how many places came back.
@@ -687,7 +714,7 @@ async function handlePlaces(pubkey: string, ip: string, body: Record<string, unk
 async function handleLocate(pubkey: string, ip: string, body: Record<string, unknown>) {
   const v = validateLocate(body);
   if (typeof v === 'string') return [400, { error: v }] as const;
-  rateLimit([[`places-pk:${pubkey}`, PLACES_LIMIT], [`places-ip:${ip}`, PLACES_LIMIT * 4]], false);
+  rateLimit([[`places-pk:${pubkey}`, PLACES_LIMIT], [`places-ip:${netKey(ip)}`, PLACES_LIMIT * 4]], false);
   try {
     const place = await locatePlace(v.lat, v.lon, v.lang);
     console.log(`[locate] ${pubkey.slice(0, 8)} ${place ? 'found' : 'none'}`);
