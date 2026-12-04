@@ -38,6 +38,7 @@ const need: Translation<typeof en> = {
     change: 'Changer',
   },
   photo: {
+    fromLibrary: 'Choisir une photo existante',
     button: 'Rechercher avec une photo',
     help: 'Photographiez un flacon vide, une plaquette ou une étiquette : l’IA remplit le médicament. La photo n’est ni conservée ni publiée.',
     checking: 'Lecture de la photo…',
