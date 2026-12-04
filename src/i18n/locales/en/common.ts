@@ -21,6 +21,12 @@ const common = {
     choose: 'Choose language',
     auto: 'Automatic (phone language)',
   },
+  install: {
+    button: 'Install app',
+    ios: 'On iPhone: tap Share, then “Add to Home Screen”.',
+    title: 'Install Remedy',
+    description: 'Add Remedy to your home screen. It opens like an app and works with a weak connection.',
+  },
 };
 
 export default common;

@@ -6,6 +6,7 @@ import './lib/polyfills.ts';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import App from './App.tsx';
 import { setupNativeApp } from '@/lib/remedy/native';
+import { setupPwa } from '@/lib/remedy/pwa';
 import './index.css';
 
 // Readex Pro: the Arabic face (bundled locally; CSP allows self-hosted fonts only).
@@ -13,6 +14,7 @@ import './index.css';
 import '@fontsource-variable/readex-pro';
 
 setupNativeApp();
+setupPwa();
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
