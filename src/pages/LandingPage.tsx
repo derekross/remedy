@@ -63,7 +63,9 @@ function Film() {
     <figure className="relative mx-auto mt-12 w-full max-w-5xl overflow-hidden rounded-[28px] bg-black shadow-[0_30px_80px_-30px_rgba(0,64,140,0.45)]">
       <video
         ref={ref}
-        className="block aspect-video w-full"
+        // opacity-[0.999]: keeps Chromium from promoting the playing video to a hardware
+        // overlay, which on Wayland (Hyprland, tiled windows) can make it vanish on play.
+        className="block aspect-video w-full opacity-[0.999]"
         poster={VIDEO_POSTER}
         playsInline
         preload="metadata"
