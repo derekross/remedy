@@ -5,19 +5,22 @@ const offer = {
     description: 'Share a sealed, unused medicine.',
   },
   title: 'Share medicine',
-  intro: 'Sealed, unused packages only. Two photos; AI checks them.',
+  intro: 'Sealed, unused packages only. Start with one front photo; add a seal photo if helpful.',
   signIn: 'Log in to share. No email or ID needed.',
   slots: {
     front: { label: 'Front of the box', hint: 'Name, strength and expiry visible' },
     seal: { label: 'Seal or opening flap', hint: 'Show that it has never been opened' },
   },
+  optional: 'Optional',
+  removeOptional: 'Remove optional photo',
+  sealOptionalHelp: 'The seal photo is optional. Add it if the front does not clearly show that the package is unopened.',
   photoPrivacy: 'Location data is removed. Only the front photo is published.',
   check: 'Check package',
   checking: 'Checking the package…',
   rejected: {
     title: 'Not approved',
     reasonHeading: 'Reason from the AI checker',
-    help: 'Sealed packs only. If it is sealed, retake in good light with the seal visible.',
+    help: 'Sealed packs only. Retake the front in good light, or add the optional seal photo.',
     retake: 'Retake photos',
   },
   approved: {
@@ -77,6 +80,7 @@ const offer = {
     registeredNotMarketed: 'Registered, not marketed',
     notRegistered: 'Not on the list',
     watermarkNote: 'Pick a city, never your address. The photo is watermarked with your npub.',
+    optionalBatchCheck: 'Optional: a verified pharmacist can batch check it later to add a trust badge.',
   },
 };
 

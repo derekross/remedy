@@ -40,8 +40,8 @@ async function post<T>(signer: NostrSigner, path: string, body: unknown): Promis
   return data;
 }
 
-/** Send the front and seal photos to the AI checker. */
-export function checkPackage(signer: NostrSigner, photos: [string, string]): Promise<CheckResult> {
+/** Send one required front photo and an optional seal photo to the AI checker. */
+export function checkPackage(signer: NostrSigner, photos: [string] | [string, string]): Promise<CheckResult> {
   return post<CheckResult>(signer, '/check', { photos });
 }
 

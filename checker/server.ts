@@ -1,8 +1,8 @@
 /**
  * Remedy AI checker service.
  *
- * Receives two photos of a medicine package (front + seal), asks a vision model
- * (any OpenAI-compatible endpoint; local Ollama by default) what it sees, applies
+ * Receives one front photo and an optional seal photo of a medicine package,
+ * asks a vision model (any OpenAI-compatible endpoint; local Ollama by default) what it sees, applies
  * Remedy's approval rule, and on approval signs an Attestation (kind 31871) with
  * the checker's own key. The key never leaves this service, so approvals can't
  * be forged. Photos are processed in memory and never stored.
@@ -115,7 +115,8 @@ interface VisionResult {
 }
 
 const PROMPT = `You check photos of medicine packages for a medicine-sharing app.
-Photo 1 is the front of the package. Photo 2 shows the seal or opening flap.
+Photo 1 is the front of the package. A second photo, when supplied, shows the seal or opening flap.
+The second photo is optional: its absence is not damage or opening evidence. Use only the supplied views. If they do not show enough to conclude that the package is sealed or unused, set "sealed" or "unused" to false and use low confidence instead of guessing.
 Packaging may be in Arabic, French or English.
 
 Return ONLY a JSON object with these keys:
@@ -242,7 +243,7 @@ function decide(v: VisionResult): Decision {
   if (!v.expiry) return { approved: false, reason: 'Can’t see the expiry date. Include it in the photo.' };
   if (v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
   if (!v.strength) return { approved: false, reason: 'Can’t read the strength. Retake the photo.' };
-  if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Not sure enough about this package. Retake both photos.' };
+  if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Not sure enough about this package. Retake the front photo or add the optional seal view.' };
   return { approved: true, reason: null, card };
 }
 
@@ -371,8 +372,8 @@ function cors(req: IncomingMessage, res: ServerResponse) {
 
 async function handleCheck(pubkey: string, ip: string, body: Record<string, unknown>) {
   const photos = Array.isArray(body.photos) ? body.photos.map(String) : [];
-  if (photos.length !== 2 || !photos.every((p) => p.startsWith('data:image/'))) {
-    return [400, { error: 'Send exactly two photos (front and seal) as image data URLs' }] as const;
+  if (photos.length < 1 || photos.length > 2 || !photos.every((p) => p.startsWith('data:image/'))) {
+    return [400, { error: 'Send one front photo and an optional seal photo as image data URLs' }] as const;
   }
   rateLimit([`pk:${pubkey}`, `ip:${ip}`]);
 

@@ -12,8 +12,9 @@ needs it" posts were deleted by the platform they used.
 
 ## How it works
 
-- **Share (offers):** take two photos of a sealed package, the front and the seal.
-  Photos are re-encoded on the phone to strip location data. The **AI checker** reads
+- **Share (offers):** take one front photo of a sealed package, with an optional
+  seal/opening-flap photo when that adds useful evidence. Photos are re-encoded on
+  the phone to strip location data. The **AI checker** reads
   the box (ingredient, strength, form, expiry) and approves only full, unused, in-date,
   non-controlled medicine that matches a medicine card. There is no manual posting.
 - **Need:** pick a medicine from the medicine cards. The request is signed by a
@@ -26,7 +27,8 @@ needs it" posts were deleted by the platform they used.
   privately, with an optional handoff to WhatsApp, Signal or Telegram.
 
 Anyone can publish anything to Nostr. Remedy enforces its rules in what it shows:
-only offers approved by the AI checker (and, next, trusted by pharmacists).
+only offers approved by the AI checker. Optional pharmacist batch checks add a
+separate trust badge; they are not a requirement for sharing.
 
 ## Nostr
 

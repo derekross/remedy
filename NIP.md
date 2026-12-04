@@ -38,6 +38,11 @@ exact event id, so re-publishing the listing with different details drops the
 approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
+The check requires a front photo and accepts an optional seal/opening-flap photo.
+A missing optional view is not opening evidence, but any visible opening or tamper
+evidence still rejects the offer; unclear photos cannot establish that a package is
+sealed, unused and in date.
+
 **Controlled medicines.** The model only reports the active ingredients printed on
 the box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines
 and Z-drugs, stimulants, barbiturates, pregabalin) decides, so the same box always
@@ -200,6 +205,7 @@ statement, using the Attestations NIP's own kind.)
 `d` = `<pharmacist>:medex-batch:<offer id>`, `["e",<offer id>]`, `["p",<poster>]`,
 `["k","30402"]`, `s` = `valid` (batch checked) or `invalid` (flagged). Verified
 pharmacists weigh 1; verifiers weigh by hop (they can flag, not batch check); the
-poster's own attestations are ignored. Browse ranks batch-checked offers first,
+poster's own attestations are ignored. Batch checks are optional trust signals, not
+a publication or transfer requirement. Browse ranks batch-checked offers first,
 then verified pharmacists, then verified members; flagged offers are hidden behind
 a "Show anyway" notice.
