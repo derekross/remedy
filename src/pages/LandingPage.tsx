@@ -235,7 +235,7 @@ const LandingPage = () => {
     description: t('landing.seo.description'),
     ogTitle: t('landing.seo.title'),
     ogDescription: t('landing.seo.description'),
-    ogImage: VIDEO_POSTER,
+    ogImage: 'https://rxemedy.net/og.png',
   });
 
   // Old links like /?view=map belong to Browse.
