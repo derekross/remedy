@@ -15,10 +15,10 @@ Offers (`["t", "medex-have"]`) and needs (`["t", "medex-need"]`) share one shape
 | `L` / `l` | `["L","medex/ingredient"]`, `["l","paracetamol","medex/ingredient"]` | NIP-32 label: the medicine key. Active ingredients as lowercase INNs, salts dropped, sorted and joined ` + ` (`"hydrochlorothiazide + nebivolol"`); or `brand:<brand>` when only the Ministry brand is known. Relay-filterable with `#l` |
 | `L` / `l` | `["L","medex/brand"]`, `["l","nebilet plus","medex/brand"]` | Optional NIP-32 label: the Lebanon Ministry of Health brand (lowercase). A need and an offer match when their medicine keys are equal, or when both carry the same brand |
 | `name` | `["name","Hydrochlorothiazide + Nebivolol"]` | Optional English display name, for medicines without a translated card |
-| `strength` | `500 mg` | |
+| `strength` | `500 mg` | optional; combinations as `500 mg / 30 mg` |
 | `form` | `tablet` | |
-| `expiry` | `2027-06` | offers only |
-| `location` | `Beirut` | preset area name |
+| `expiry` | `2027-06` | offers only, optional: present only when the checker read a date |
+| `location` | `Beirut` | town name (a preset, OpenStreetMap search, or Use my location) |
 | `g` | `sv8w` | geohash, **4 characters maximum** (privacy) |
 | `status` | `active` / `sold` | NIP-99 values; `sold` = closed |
 | `published_at` | unix seconds | |
@@ -34,34 +34,40 @@ listing, never the user's main key. Content is empty: no free text.
 
 Attestations NIP (Nathan Day). The checker service (`checker/server.ts`) signs,
 with its own key: `["e","<offer event id>"]`, `["p","<offerer>"]`, `["s","valid"]`,
-`valid_to` and `expiration` = end of the medicine's expiry month, content = what it
-saw ("Sealed, unused, Paracetamol 500 mg tablet, exp 2027-06"). It points at the
+`valid_to` and `expiration` = 180 days after approval (not tied to the printed expiry,
+which is informational), content = what it saw ("Sealed, unused, Paracetamol 500 mg
+tablet, exp 2027-06, over the counter"). It points at the
 exact event id, so re-publishing the listing with different details drops the
 approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
-The check requires a front photo and accepts an optional seal/opening-flap photo.
+The check requires a front photo (box, bottle label or blister pack) and accepts an
+optional back or seal photo.
 The model reports what it sees (`seal`: intact / opened / cannot_tell; `contents`: untouched /
 used / cannot_tell), and the checker decides: only visible opening evidence rejects an offer. A
-closed carton's unseen contents are fine; a seal it can't see asks for a (better) seal photo instead
-of calling the box opened. Confidence is about reading the label, not the contents.
+closed carton's unseen contents are fine; a seal it can't see is approved as "No sign of opening
+(back or seal not photographed)" rather than "Sealed". A blister pack with every pocket full is
+sealed. Confidence is about reading the label, not the contents.
 
-**Controlled medicines.** The model only reports the active ingredients printed on
-the box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines
-and Z-drugs, stimulants, barbiturates, pregabalin) decides, so the same box always
-gets the same answer.
+**What is allowed.** The model only reports the active ingredients printed on the
+package; code decides (`checker/allow.ts`), so the same box always gets the same
+answer. Allowed: an ingredient combination on the National OTC list (tier `otc`), or
+of any product on the Ministry lists, marketed or not (tier `rx`). Refused: Law 673
+tables 1–3 plus Remedy's safety-net list (`src/lib/remedy/controlled.ts`), except an
+exact OTC-list combination and Ministry-listed codeine combinations; anything not on
+the lists.
 
 **Lebanon MoPH registry.** When the checker can read the Ministry of Public
 Health drug lists (from the partner pharmacist's Finite brain, `checker/finite.ts`)
-and the box's brand and strength are on them, the approval carries:
+and the box's own brand is on them, the approval carries:
 
 ```json
 ["registry", "lb-moph", "<MoPH registration number>", "<list date YYYY-MM-DD>", "marketed" | "not-marketed"]
 ```
 
 and its content says so. Clients show "MoPH registered" only for this tag on an
-approval from a trusted checker key. A box that is not on the lists is still
-approved (medicine also comes from abroad); it just carries no tag.
+approval from a trusted checker key. A box whose brand is not on the lists (a CVS
+or Walgreens box) is approved by its active ingredient and just carries no tag.
 
 ## Private messages: NIP-17 (kind 14, sealed and gift-wrapped)
 
@@ -105,7 +111,7 @@ request is a public, replaceable claim signed by their own account key:
 | `t` | `medex` | |
 | `role` | `member` / `pharmacist` | |
 | `name` | `Rania Haddad` | also saved as the kind 0 `name` |
-| `location` | `Beirut` | preset area name |
+| `location` | `Beirut` | town name (a preset, OpenStreetMap search, or Use my location) |
 | `pharmacy` | `Haddad Pharmacy` | pharmacists only |
 | `alt` | human-readable | NIP-31 |
 
@@ -141,7 +147,7 @@ Short notes from pharmacists ("how to spot fake Panadol"). Replaceable; empty `c
 
 Clients query `{"kinds":[30078],"authors":[<verified pharmacists>],"#t":["medex-lesson"]}` and use lessons only from pharmacists verified in the reader's own web of trust. The ingredient label is optional.
 
-**Ask the assistant** is not an event: the app sends the question with its sources (medicine cards, trusted lessons, per-area offer counts with no pubkeys) to the checker's NIP-98-authenticated `/ask`. The checker refuses dose and diagnosis questions without calling a model, and returns an answer only if it cites the given sources as `[card:…]`, `[lesson:…]` or `[stock:…]`.
+**Ask the assistant** is not an event: the app sends the question with its sources (medicine cards, trusted lessons, per-area offer counts with no pubkeys) to the checker's NIP-98-authenticated `/ask`, which adds the partner pharmacist's knowledge base and the Ministry lists as further sources. The checker refuses dose and diagnosis questions without calling a model, and returns an answer only if it cites the given sources as `[card:…]`, `[lesson:…]` or `[stock:…]`.
 
 ## Accounts and key backups (client only, nothing published)
 
