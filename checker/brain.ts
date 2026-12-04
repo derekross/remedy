@@ -10,9 +10,9 @@ export type { BrainAnswer };
 const LANGUAGE: Record<BrainLang, string> = { en: 'English', ar: 'Modern Standard Arabic', fr: 'French' };
 
 export const REFUSAL: Record<BrainLang, string> = {
-  en: 'Remedy can’t give doses or diagnoses. Please ask a pharmacist or doctor; verified pharmacists are listed on the Trust tab.',
-  ar: 'لا يقدّم Remedy جرعات أو تشخيصات. اسأل صيدلياً أو طبيباً؛ الصيادلة الموثّقون موجودون في تبويب الثقة.',
-  fr: 'Remedy ne donne ni doses ni diagnostics. Demandez à un pharmacien ou à un médecin ; les pharmaciens vérifiés sont dans l’onglet Confiance.',
+  en: 'Remedy can’t give doses or diagnoses. Please ask a pharmacist or doctor; verified pharmacists are listed under Settings → Trust.',
+  ar: 'لا يقدّم Remedy جرعات أو تشخيصات. اسأل صيدلياً أو طبيباً؛ الصيادلة الموثّقون موجودون في الإعدادات ← الثقة.',
+  fr: 'Remedy ne donne ni doses ni diagnostics. Demandez à un pharmacien ou à un médecin ; les pharmaciens vérifiés sont dans Réglages → Confiance.',
 };
 
 export const NOT_FOUND: Record<BrainLang, string> = {

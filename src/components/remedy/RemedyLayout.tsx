@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Camera, MessageCircle, Package, Search, Settings, ShieldCheck, type LucideIcon, MessageCircleQuestion } from 'lucide-react';
+import { Camera, MessageCircle, Package, Search, Settings, type LucideIcon, MessageCircleQuestion } from 'lucide-react';
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
@@ -13,7 +13,6 @@ const navItems: { to: string; labelKey: Key; icon: LucideIcon; primary?: boolean
   { to: '/need', labelKey: 'common.nav.need', icon: Search },
   { to: '/offer', labelKey: 'common.nav.share', icon: Camera, primary: true },
   { to: '/messages', labelKey: 'common.nav.messages', icon: MessageCircle },
-  { to: '/trust', labelKey: 'common.nav.trust', icon: ShieldCheck },
 ];
 
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -112,7 +111,7 @@ export function RemedyLayout({ children }: { children: ReactNode }) {
 
       {/* Phones: iOS tab bar. Translucent, icons with small labels, the active tab in the accent. */}
       <div className="fixed inset-x-0 bottom-0 z-20 bar-material hairline-t pb-[env(safe-area-inset-bottom)] sm:hidden">
-        <nav className="grid grid-cols-5" aria-label={t('common.nav.main')}>
+        <nav className="grid grid-cols-4" aria-label={t('common.nav.main')}>
           {navItems.map(({ to, labelKey, icon: Icon }) => (
             <NavLink
               key={to}

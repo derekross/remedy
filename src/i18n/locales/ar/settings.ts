@@ -30,6 +30,11 @@ const settings: Translation<typeof en> = {
     description: 'الأعضاء والصيادلة الموثّقون يحصلون على شارة يثق بها الناس.',
     start: 'ابدأ التوثيق',
   },
+  trust: {
+    title: 'الثقة والتحقق',
+    description: 'من تثق به، وفحوصات الصيادلة، والإبلاغ عن الأدوية المزيفة.',
+    open: 'فتح الثقة',
+  },
   language: {
     title: 'اللغة',
     current: 'اللغة الحالية: {language}',

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { useNostrLogin } from '@nostrify/react/login';
 import { getPublicKey, nip19 } from 'nostr-tools';
-import { BadgeCheck, Copy, Globe, KeyRound, Loader2, LogOut, Upload } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Copy, Globe, KeyRound, Loader2, LogOut, ShieldCheck, Upload } from 'lucide-react';
 
 import AuthDialog from '@/components/auth/AuthDialog';
 import { KeyBackupCard } from '@/components/remedy/KeyBackupCard';
@@ -255,6 +255,23 @@ const SettingsPage = () => {
           <CardContent>
             <Button asChild variant="outline">
               <Link to="/verify">{t('settings.verify.start')}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldCheck className="size-5" />
+              {t('settings.trust.title')}
+            </CardTitle>
+            <CardDescription>{t('settings.trust.description')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline">
+              <Link to="/trust">
+                {t('settings.trust.open')} <ChevronRight className="size-4 rtl:rotate-180" aria-hidden />
+              </Link>
             </Button>
           </CardContent>
         </Card>

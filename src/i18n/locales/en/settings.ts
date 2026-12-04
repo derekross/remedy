@@ -28,6 +28,11 @@ const settings = {
     description: 'Verified members and pharmacists get a badge people can trust.',
     start: 'Start verification',
   },
+  trust: {
+    title: 'Trust and verification',
+    description: 'Who you trust, pharmacist checks, and reports of fake medicine.',
+    open: 'Open Trust',
+  },
   language: {
     title: 'Language',
     current: 'Now showing: {language}',

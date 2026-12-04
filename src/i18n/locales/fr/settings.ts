@@ -30,6 +30,11 @@ const settings: Translation<typeof en> = {
     description: 'Les membres et pharmaciens vérifiés reçoivent un badge digne de confiance.',
     start: 'Commencer la vérification',
   },
+  trust: {
+    title: 'Confiance et vérification',
+    description: 'Les personnes de confiance, vérifications des pharmaciens et signalements de faux médicaments.',
+    open: 'Ouvrir Confiance',
+  },
   language: {
     title: 'Langue',
     current: 'Langue actuelle : {language}',
