@@ -29,6 +29,7 @@ import { type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
 import { cardFor, IDENTIFY_PROMPT, identifyResult } from './identify.ts';
 import { clientIp } from './net.ts';
 import { answerQuestion } from './brain.ts';
+import { PlacesBusy, searchPlaces, validatePlaces } from './places.ts';
 import { isDoseOrDiagnosisQuestion, validateAsk, type BrainSource } from '../src/lib/remedy/brain.ts';
 
 // Secrets come from checker/.env only (not the app's root .env).
@@ -57,6 +58,7 @@ const RATE_LIMIT = Number(process.env.CHECKER_RATE_LIMIT ?? 10);
 const RATE_LIMIT_IP = Number(process.env.CHECKER_RATE_LIMIT_IP ?? 60);
 const RATE_WINDOW_MS = Number(process.env.CHECKER_RATE_WINDOW_MIN ?? 10) * 60 * 1000;
 const DAILY_LIMIT = Number(process.env.CHECKER_DAILY_LIMIT ?? 500);
+const PLACES_LIMIT = Number(process.env.CHECKER_PLACES_LIMIT ?? 60);
 const MAX_TOKENS = Number(process.env.CHECKER_MAX_TOKENS ?? 600);
 /**
  * Reasoning ("thinking") models such as GLM can spend the whole token budget
@@ -344,7 +346,7 @@ const hits = new Map<string, number[]>();
 let day = new Date().toISOString().slice(0, 10);
 let aiCallsToday = 0;
 
-function rateLimit(keys: [key: string, limit: number][]) {
+function rateLimit(keys: [key: string, limit: number][], countsAsAi = true) {
   const now = Date.now();
   for (const [key, limit] of keys) {
     const recent = (hits.get(key) ?? []).filter((t) => t > now - RATE_WINDOW_MS);
@@ -356,9 +358,9 @@ function rateLimit(keys: [key: string, limit: number][]) {
     day = today;
     aiCallsToday = 0;
   }
-  if (aiCallsToday >= DAILY_LIMIT) throw new HttpError(429, 'The checker is at its daily limit. Try again tomorrow.');
+  if (countsAsAi && aiCallsToday >= DAILY_LIMIT) throw new HttpError(429, 'The checker is at its daily limit. Try again tomorrow.');
   for (const [key] of keys) hits.get(key)!.push(now);
-  aiCallsToday++;
+  if (countsAsAi) aiCallsToday++;
 }
 
 function send(res: ServerResponse, status: number, body: unknown) {
@@ -522,6 +524,24 @@ async function handleAsk(pubkey: string, ip: string, body: Record<string, unknow
   return [200, cited.length ? { ...out, sources: cited } : out] as const;
 }
 
+/** Town/neighbourhood search for "Choose your area". No AI, so it doesn't count toward the daily AI cap. */
+async function handlePlaces(pubkey: string, ip: string, body: Record<string, unknown>) {
+  const v = validatePlaces(body);
+  if (typeof v === 'string') return [400, { error: v }] as const;
+  // Typing fires a search per pause, so these buckets are wider than the AI ones.
+  rateLimit([[`places-pk:${pubkey}`, PLACES_LIMIT], [`places-ip:${ip}`, PLACES_LIMIT * 4]], false);
+  try {
+    const places = await searchPlaces(v.q, v.lang);
+    // Never the query text: only that a search happened and how many places came back.
+    console.log(`[places] ${pubkey.slice(0, 8)} ${places.length} results`);
+    return [200, { places }] as const;
+  } catch (e) {
+    if (e instanceof PlacesBusy) throw new HttpError(429, e.message);
+    console.warn(`[places] lookup failed: ${(e as Error).message}`);
+    return [502, { error: 'Place search is unavailable. Pick an area from the list.' }] as const;
+  }
+}
+
 const server = createServer(async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') return void res.writeHead(204).end();
@@ -529,7 +549,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/health') {
       return send(res, 200, { ok: true, checker: CHECKER_PUBKEY });
     }
-    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask' || req.url === '/identify')) {
+    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask' || req.url === '/identify' || req.url === '/places')) {
       const raw = await readBody(req);
       const pubkey = verifyAuth(req, req.url, raw);
       const body = parseJson(raw);
@@ -537,6 +557,7 @@ const server = createServer(async (req, res) => {
       const [status, out] = req.url === '/check' ? await handleCheck(pubkey, ip, body)
         : req.url === '/ask' ? await handleAsk(pubkey, ip, body)
         : req.url === '/identify' ? await handleIdentify(pubkey, ip, body)
+        : req.url === '/places' ? await handlePlaces(pubkey, ip, body)
         : await handleAttest(pubkey, body);
       return send(res, status, out);
     }

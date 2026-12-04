@@ -32,6 +32,8 @@ export interface AreaCell {
   bounds: Bounds;
   /** A preset area inside the cell, for its label. */
   area?: Area;
+  /** Otherwise the first listing's area name (a searched town), for its label. */
+  name?: string;
   offers: number;
   needs: number;
 }
@@ -55,6 +57,7 @@ export function areaCells(offers: Listing[], needs: Listing[]): AreaCell[] {
       cell = { geohash, bounds: geohashBounds(geohash)!, area: AREAS.find((a) => areaGeohash(a) === geohash), offers: 0, needs: 0 };
       cells.set(geohash, cell);
     }
+    if (!cell.area && !cell.name && l.area) cell.name = l.area;
     cell[key]++;
   };
   offers.forEach((l) => add(l, 'offers'));

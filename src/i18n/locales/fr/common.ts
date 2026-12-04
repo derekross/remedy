@@ -24,6 +24,7 @@ const common: Translation<typeof en> = {
     auto: 'Automatique (langue du téléphone)',
   },
   location: { denied: 'La localisation est bloquée pour ce site', deniedHelp: 'Autorisez la localisation dans les réglages du site, ou choisissez votre zone.' },
+  areaSearch: { placeholder: 'Rechercher une ville ou un quartier', searching: 'Recherche…', empty: 'Aucune ville ni quartier trouvé.', failed: 'Recherche de lieux indisponible. Choisissez une zone ci-dessus.', signIn: 'Connectez-vous pour chercher n’importe quelle ville, ou choisissez-en une ci-dessus.', privacy: 'Seuls le nom de la ville et une zone d’environ 20 km sont publics.' },
   install: {
     notNow: 'Plus tard',
     iosStep1: 'Touchez',
