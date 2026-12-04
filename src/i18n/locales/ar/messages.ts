@@ -57,6 +57,22 @@ const messages: Translation<typeof en> = {
     youShared: 'شاركت حسابك على {app}:',
     continueOn: 'تابع على {app}',
   },
+  manage: {
+    menu: 'خيارات المحادثة',
+    archive: 'أرشفة',
+    unarchive: 'إعادة إلى الرسائل',
+    archived: 'تمت الأرشفة. تعود المحادثة إذا كتب لك مجدداً.',
+    mute: 'كتم هذا الشخص',
+    unmute: 'إلغاء الكتم',
+    muteTitle: 'كتم هذا الشخص؟',
+    muteBody: 'تُخفى رسائله وعروضه على هذا الهاتف، حتى لو كتب مجدداً. لن يتم إعلامه. إذا كان احتيالاً أو دواءً مزيفاً، أبلغ عن العرض أيضاً.',
+    mutedToast: 'تم الكتم. تجده تحت «مكتوم» للتراجع.',
+    mutedBanner: 'لقد كتمت هذا الشخص. لن ترى رسائله أو عروضه.',
+    cancel: 'إلغاء',
+    archivedSection: 'مؤرشفة',
+    mutedSection: 'مكتوم',
+    allHidden: 'لا توجد محادثات نشطة.',
+  },
 };
 
 export default messages;

@@ -57,6 +57,22 @@ const messages: Translation<typeof en> = {
     youShared: 'Vous avez partagé votre {app} :',
     continueOn: 'Continuer sur {app}',
   },
+  manage: {
+    menu: 'Options de la conversation',
+    archive: 'Archiver',
+    unarchive: 'Remettre dans les messages',
+    archived: 'Archivée. Elle revient si la personne écrit à nouveau.',
+    mute: 'Masquer cette personne',
+    unmute: 'Ne plus masquer',
+    muteTitle: 'Masquer cette personne ?',
+    muteBody: 'Ses messages et annonces sont masqués sur ce téléphone, même si elle écrit à nouveau. Elle n’est pas prévenue. En cas d’arnaque ou de faux médicament, signalez aussi l’offre.',
+    mutedToast: 'Masquée. Retrouvez-la sous « Masqués » pour annuler.',
+    mutedBanner: 'Vous avez masqué cette personne. Vous ne verrez plus ses messages ni ses annonces.',
+    cancel: 'Annuler',
+    archivedSection: 'Archivées',
+    mutedSection: 'Masqués',
+    allHidden: 'Aucune conversation active.',
+  },
 };
 
 export default messages;

@@ -55,6 +55,22 @@ const messages = {
     youShared: 'You shared your {app}:',
     continueOn: 'Continue on {app}',
   },
+  manage: {
+    menu: 'Conversation options',
+    archive: 'Archive',
+    unarchive: 'Move back to inbox',
+    archived: 'Archived. It comes back if they write again.',
+    mute: 'Mute this person',
+    unmute: 'Unmute',
+    muteTitle: 'Mute this person?',
+    muteBody: 'Their messages and listings are hidden on this phone, even if they write again. They are not told. If it’s a scam or fake medicine, also report the offer.',
+    mutedToast: 'Muted. Find them under Muted to undo.',
+    mutedBanner: 'You muted this person. You won’t see their messages or listings.',
+    cancel: 'Cancel',
+    archivedSection: 'Archived',
+    mutedSection: 'Muted',
+    allHidden: 'No active conversations.',
+  },
 };
 
 export default messages;
