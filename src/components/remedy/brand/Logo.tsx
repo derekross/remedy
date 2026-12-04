@@ -17,16 +17,18 @@ export function CartonMark({ className }: { className?: string }) {
 }
 
 /**
- * The wordmark: "R" with a small black subscript "x" tucked under its leg, like the
- * pharmacy ℞ sign, then "emedy". It still reads "Remedy" (the domain is rxemedy.net).
+ * The wordmark: one word, "Remedy", with a large black "x" hung from the R's leg so
+ * the two join like the pharmacy ℞ sign (the domain is rxemedy.net).
  * Screen readers hear "Remedy".
  */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span dir="ltr" role="img" aria-label="Remedy" className={cn('inline-flex items-baseline font-bold tracking-[-0.02em] text-primary', className)}>
-      <span aria-hidden>R</span>
-      <span aria-hidden className="-ms-[0.08em] me-[0.02em] translate-y-[0.22em] text-[0.62em] font-extrabold text-foreground">x</span>
-      <span aria-hidden>emedy</span>
+    <span dir="ltr" role="img" aria-label="Remedy" className={cn('inline-flex font-bold tracking-[-0.02em] text-primary', className)}>
+      <span aria-hidden className="relative leading-none">
+        R
+        <span className="pointer-events-none absolute start-[0.37em] top-[0.44em] text-[0.85em] font-extrabold leading-none text-foreground">x</span>
+      </span>
+      <span aria-hidden className="leading-none">emedy</span>
     </span>
   );
 }
