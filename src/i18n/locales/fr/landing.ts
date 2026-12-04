@@ -52,7 +52,7 @@ const landing: Translation<typeof en> = {
       city: 'Votre ville, jamais votre adresse',
       private: 'Messages privés et chiffrés',
       free: 'Rien à vendre, aucun prix',
-      advice: 'Pas un avis médical : demandez à un pharmacien',
+      advice: 'Pas un avis médical',
     },
   },
   why: {

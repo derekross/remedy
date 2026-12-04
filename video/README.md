@@ -8,7 +8,7 @@ no stock footage, no licensed music, no external services.
 | `scenes.html` | The ten scenes at 1920×1080: layout and styles |
 | `scenes.js` | `render(t)`: every style as a pure function of time (no CSS animation, no timers), so any frame renders the same way twice. Open `scenes.html?t=34.5` for one frame, `?play` to preview in real time |
 | `render.mjs` | Steps `render(t)` at 30 fps for 60 s in headless Chromium (playwright-core) and writes PNG frames to `FRAMES_DIR` |
-| `music.sh` | An original ambient score synthesised with ffmpeg only: detuned sine pads, brighter from the logo at 25 s, a soft pulse, loudness-normalised to about −16 LUFS |
+| `music.py`, `music.sh` | An original synthwave score (120 BPM, A minor): `music.py` writes drum, bass and synth stems in standard-library Python, `music.sh` adds a stereo delay, mixes, limits and normalises to about −14 LUFS. Full sound from 0 s, a build at 21 s and the drop at the Remedy logo (25 s) |
 | `encode.sh` | Frames + music → H.264/AAC MP4 (`+faststart`), VP9/Opus WebM, and the poster (the AI-approved moment, 34.5 s) |
 | `assets/` | The app icon and a real Browse screen |
 

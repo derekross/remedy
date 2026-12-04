@@ -49,7 +49,7 @@ const landing = {
       city: 'Your city, never your address',
       private: 'Private, encrypted messages',
       free: 'Nothing for sale, no prices',
-      advice: 'Not medical advice: ask a pharmacist',
+      advice: 'Not medical advice',
     },
   },
   why: {

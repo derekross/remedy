@@ -15,7 +15,7 @@ const common = {
     backUpKey: 'Back up your key',
     home: 'Remedy, browse medicine',
   },
-  disclaimer: 'Not medical advice. Ask a pharmacist.',
+  disclaimer: 'Not medical advice.',
   language: {
     label: 'Language',
     choose: 'Choose language',

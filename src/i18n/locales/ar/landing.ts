@@ -52,7 +52,7 @@ const landing: Translation<typeof en> = {
       city: 'مدينتك، لا عنوانك أبداً',
       private: 'رسائل خاصة ومشفّرة',
       free: 'لا شيء للبيع، ولا أسعار',
-      advice: 'ليست نصيحة طبية: اسأل الصيدلي',
+      advice: 'ليست نصيحة طبية',
     },
   },
   why: {

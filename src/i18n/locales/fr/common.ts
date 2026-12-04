@@ -17,7 +17,7 @@ const common: Translation<typeof en> = {
     backUpKey: 'Sauvegardez votre clé',
     home: 'Remedy, parcourir les médicaments',
   },
-  disclaimer: 'Ceci n’est pas un avis médical. Demandez à un pharmacien.',
+  disclaimer: 'Ceci n’est pas un avis médical.',
   language: {
     label: 'Langue',
     choose: 'Choisir la langue',

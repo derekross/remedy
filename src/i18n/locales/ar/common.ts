@@ -17,7 +17,7 @@ const common: Translation<typeof en> = {
     backUpKey: 'احفظ نسخة من مفتاحك',
     home: 'Remedy، تصفح الأدوية',
   },
-  disclaimer: 'ليست نصيحة طبية. اسأل الصيدلي.',
+  disclaimer: 'ليست نصيحة طبية.',
   language: {
     label: 'اللغة',
     choose: 'اختر اللغة',
