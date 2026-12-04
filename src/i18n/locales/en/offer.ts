@@ -8,7 +8,7 @@ const offer = {
   intro: 'Sealed, unused packages only. Start with one front photo; add a seal photo if helpful.',
   signIn: 'Log in to share. No email or ID needed.',
   slots: {
-    front: { label: 'Front of the box', hint: 'Name, strength and expiry visible' },
+    front: { label: 'Front of the box', hint: 'Name and strength visible (expiry too, if printed)' },
     seal: { label: 'Seal or opening flap', hint: 'Show that it has never been opened' },
   },
   optional: 'Optional',

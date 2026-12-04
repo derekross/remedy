@@ -10,7 +10,7 @@ const offer: Translation<typeof en> = {
   intro: 'Boîtes scellées et inutilisées uniquement. Commencez avec une photo de face ; ajoutez une photo du scellé si utile.',
   signIn: 'Connectez-vous pour partager. Ni e-mail ni pièce d’identité.',
   slots: {
-    front: { label: 'Face de la boîte', hint: 'Nom, dosage et date d’expiration visibles' },
+    front: { label: 'Face de la boîte', hint: 'Nom et dosage visibles (et la date d’expiration si elle figure)' },
     seal: { label: 'Scellé ou rabat d’ouverture', hint: 'Montrez qu’elle n’a jamais été ouverte' },
   },
   optional: 'Facultatif',

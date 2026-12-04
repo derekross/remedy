@@ -326,7 +326,7 @@ const OfferPage = () => {
                     ...(result.listing.brand ? [[t('offer.confirm.brand'), result.listing.brand]] : []),
                     [t('offer.confirm.strength'), `\u2066${result.listing.strength}\u2069`],
                     [t('offer.confirm.form'), formLabel(result.listing.form)],
-                    [t('offer.confirm.expiry'), `\u2066${result.listing.expiry}\u2069`],
+                    ...(result.listing.expiry ? [[t('offer.confirm.expiry'), `\u2066${result.listing.expiry}\u2069`]] : []),
                     [t('offer.confirm.package'), result.sealSeen === false ? t('offer.confirm.sealNotShown') : t('offer.confirm.sealed')],
                     ...(result.tier ? [[t('common.tier.label'), t(result.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')]] : []),
                     ...(result.registry?.status === 'registered'

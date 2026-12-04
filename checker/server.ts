@@ -317,7 +317,7 @@ function refusalReason(r: Refused): string {
     case 'unavailable': return 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.';
     case 'unreadable': return 'Can’t read the medicine’s name. Retake the photo with the brand name visible.';
     case 'no_ingredient': return 'Can’t read the active ingredient. Photograph the side panel or label where the ingredients are listed.';
-    case 'not_listed': return `No medicine with ${r.name ? `this active ingredient (${r.name})` : 'this active ingredient'} is on Lebanon’s Ministry of Health lists of medicines on the market, so Remedy can’t accept it yet.`;
+    case 'not_listed': return `No medicine with ${r.name ? `this active ingredient (${r.name})` : 'this active ingredient'} is on Lebanon’s Ministry of Health medicine lists, so Remedy can’t accept it yet.`;
   }
 }
 
@@ -330,8 +330,8 @@ function decide(v: VisionResult): Decision {
   // Reject on evidence of opening only; "can't see the seal" asks for a seal photo instead.
   const packaging = packagingProblem({ seal: v.seal, contents: v.contents, openingSigns: v.opening_signs });
   if (packaging) return { approved: false, reason: packaging };
-  if (!v.expiry) return { approved: false, reason: 'Can’t see the expiry date. Include it in the photo.' };
-  if (v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
+  // Expiry is optional (Derek, demo): listed when the AI reads it; a date that is read and past is still refused.
+  if (v.expiry && v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
   if (!v.strength) return { approved: false, reason: 'Can’t read the strength. Retake the photo.' };
   if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Couldn’t read the label clearly. Retake the front photo in good light, close up.' };
   return { approved: true, reason: null, allowed };
@@ -344,7 +344,7 @@ interface Pending {
   ingredient: string;
   strength: string;
   form: string;
-  expiry: string;
+  expiry: string | null;
   summary: string;
   registry: RegistryMatch;
   expires: number;
@@ -357,6 +357,9 @@ setInterval(() => {
 }, 60_000).unref();
 
 const tagValue = (e: Event, name: string) => e.tags.find(([n]) => n === name)?.[1];
+
+/** How long an approval stays valid when the box shows no expiry date. */
+const NO_EXPIRY_VALID_S = 180 * 24 * 3600;
 
 /** End of the expiry month, unix seconds. */
 function endOfMonth(ym: string): number {
@@ -483,7 +486,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   const form = vision.form ?? (med.registry ? appForm(med.registry.form) : med.products[0]?.form ?? 'tablet');
   const checkId = randomUUID();
   const seen = sealSeen(vision.seal);
-  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${med.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}, ${TIER_TEXT[med.tier]}`;
+  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${med.nameEn} ${vision.strength} ${form}${vision.expiry ? `, exp ${vision.expiry}` : ''}, ${TIER_TEXT[med.tier]}`;
   // The allow list is by active ingredient (allow.ts); the box's own brand on the Ministry lists is a label only.
   const registry: RegistryMatch = med.registry ?? { status: 'not_found', release: currentRegistry()?.release ?? '' };
   console.log(`[allow] ${med.key}: ${med.tier}${med.registry ? `; brand ${med.registry.brand} ${med.registry.marketed ? 'marketed' : 'registered, not marketed'} ${med.registry.regNo}` : '; brand not on the Ministry lists'}`);
@@ -493,7 +496,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
     ingredient: med.key,
     strength: vision.strength!,
     form,
-    expiry: vision.expiry!,
+    expiry: vision.expiry,
     summary,
     registry,
     expires: Date.now() + PENDING_TTL_MS,
@@ -540,11 +543,11 @@ async function handleAttest(pubkey: string, body: Record<string, unknown>) {
     ingredient !== p.ingredient ||
     tagValue(event, 'strength') !== p.strength ||
     tagValue(event, 'form') !== p.form ||
-    tagValue(event, 'expiry') !== p.expiry ||
+    (tagValue(event, 'expiry') ?? null) !== p.expiry ||
     !event.tags.some(([n, v]) => n === 't' && v === 'medex-have');
   if (mismatch) return [403, { error: 'Listing does not match what the checker approved' }] as const;
 
-  const validTo = endOfMonth(p.expiry);
+  const validTo = p.expiry ? endOfMonth(p.expiry) : Math.floor(Date.now() / 1000) + NO_EXPIRY_VALID_S;
   const attestation = finalizeEvent(
     {
       kind: KIND_ATTESTATION,

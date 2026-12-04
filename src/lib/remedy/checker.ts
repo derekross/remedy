@@ -11,7 +11,8 @@ export interface ApprovedListing {
   nameFr?: string;
   strength: string;
   form: string;
-  expiry: string;
+  /** null when the box shows no readable expiry date (optional). */
+  expiry: string | null;
   /** The brand as read off the box. */
   brand: string | null;
   /** The Ministry brand label the box matched ("nebilet plus"). */
