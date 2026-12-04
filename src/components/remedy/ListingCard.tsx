@@ -7,7 +7,7 @@ import { Pill } from '@/components/remedy/brand/PageHeader';
 import { SealIcon } from '@/components/remedy/brand/SealBadge';
 import { Button } from '@/components/ui/button';
 import type { Listing } from '@/lib/remedy/listings';
-import { findCard } from '@/lib/remedy/medicineCards';
+import { medicineNames } from '@/lib/remedy/medicineName';
 import { findArea } from '@/lib/remedy/areas';
 import { cn } from '@/lib/utils';
 import { useT, type Key } from '@/i18n';
@@ -73,10 +73,9 @@ function Thumb({ src, name }: { src?: string; name: string }) {
 }
 
 export function ListingCard({ listing, approved, registry, isMatch, contactHref, posterBadge, batchCheckedBy, flagged, onBatchCheck, batchCheckPending, extraActions }: ListingCardProps) {
-  const card = findCard(listing.ingredient);
   const area = listing.area ? findArea(listing.area) : undefined;
   const { t, pick } = useT();
-  const name = card ? pick({ en: card.nameEn, ar: card.nameAr, fr: card.nameFr }) : listing.ingredient;
+  const name = pick(medicineNames(listing));
   const areaName = area ? pick({ en: area.name, ar: area.nameAr, fr: area.nameFr }) : listing.area;
   const batchChecked = Boolean(batchCheckedBy && batchCheckedBy.length > 0);
   const details = [listing.strength && ltr(listing.strength), listing.form && formLabel(listing.form, t)].filter(Boolean).join(' · ');

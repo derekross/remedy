@@ -11,3 +11,6 @@ export const APP_TAG = 'medex';
 
 /** NIP-32 label namespace for the active ingredient (relay-filterable via `#l`). */
 export const INGREDIENT_NAMESPACE = 'medex/ingredient';
+
+/** NIP-32 label namespace for the Ministry-registered brand (lowercase), so needs and offers can match by brand. */
+export const BRAND_NAMESPACE = 'medex/brand';

@@ -12,7 +12,9 @@ Offers (`["t", "medex-have"]`) and needs (`["t", "medex-need"]`) share one shape
 | `d` | `<uuid>` | |
 | `title` | `Need: Paracetamol 500 mg tablet` | |
 | `t` | `medex`, `medex-have` or `medex-need` | relay-filterable |
-| `L` / `l` | `["L","medex/ingredient"]`, `["l","paracetamol","medex/ingredient"]` | NIP-32 label: active ingredient (lowercase INN), relay-filterable with `#l` |
+| `L` / `l` | `["L","medex/ingredient"]`, `["l","paracetamol","medex/ingredient"]` | NIP-32 label: the medicine key. Active ingredients as lowercase INNs, salts dropped, sorted and joined ` + ` (`"hydrochlorothiazide + nebivolol"`); or `brand:<brand>` when only the Ministry brand is known. Relay-filterable with `#l` |
+| `L` / `l` | `["L","medex/brand"]`, `["l","nebilet plus","medex/brand"]` | Optional NIP-32 label: the Lebanon Ministry of Health brand (lowercase). A need and an offer match when their medicine keys are equal, or when both carry the same brand |
+| `name` | `["name","Hydrochlorothiazide + Nebivolol"]` | Optional English display name, for medicines without a translated card |
 | `strength` | `500 mg` | |
 | `form` | `tablet` | |
 | `expiry` | `2027-06` | offers only |

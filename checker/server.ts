@@ -15,7 +15,9 @@
  * Env:  see checker/.env.example
  */
 import { jsonObjectIn, packagingProblem, readCondition, realOpeningSigns, sealSeen, type ContentsState, type SealState } from './reply.ts';
-import { brandsInQuestion, brandSummary, matchBox, type RegistryMatch } from './registry.ts';
+import { appForm, brandKey, brandsInQuestion, brandSummary, searchRegistry, type RegistryEntry, type RegistryMatch } from './registry.ts';
+import { allowedMedicine, brandChoice, brandIngredientsPrompt, keyForBrand, namesFor, type Allowed, type Refused } from './allow.ts';
+import { brandLabel } from '../src/lib/remedy/medicineKey.ts';
 import { currentRegistry, initFinite, searchBrain, startRegistry } from './finite.ts';
 import { controlledIngredients } from '../src/lib/remedy/controlled.ts';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -25,8 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, type Event } from 'nostr-tools';
 
-import { type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
-import { cardFor, IDENTIFY_PROMPT, identifyResult } from './identify.ts';
+import { IDENTIFY_PROMPT, identifyResult } from './identify.ts';
 import { clientIp } from './net.ts';
 import { answerQuestion } from './brain.ts';
 import { PlacesBusy, searchPlaces, validatePlaces } from './places.ts';
@@ -230,19 +231,25 @@ async function askTextModel(system: string, user: string): Promise<string> {
 interface Decision {
   approved: boolean;
   reason: string | null;
-  card?: MedicineCard;
+  allowed?: Allowed;
+}
+
+/** Why allow.ts refused, as the reason the person sees. */
+function refusalReason(r: Refused): string {
+  switch (r.reason) {
+    case 'controlled': return `Controlled medicines can’t be shared on Remedy (${r.controlled.join(', ')}).`;
+    case 'unavailable': return 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.';
+    case 'unreadable': return 'Can’t read the medicine’s name. Retake the photo with the brand name visible.';
+    case 'not_listed': return `${r.name ? `${r.name} isn’t` : 'This medicine isn’t'} on Lebanon’s Ministry of Health lists, so Remedy can’t accept it yet.`;
+  }
 }
 
 function decide(v: VisionResult): Decision {
-  const card = cardFor(v.ingredient, v.brand);
   const nowYm = new Date().toISOString().slice(0, 7);
   if (!v.readable) return { approved: false, reason: 'Can’t read the box clearly. Retake the photo in good light.' };
-  // The list decides, not the model's opinion: same box, same answer.
-  const controlled = controlledIngredients([v.ingredient, ...v.ingredients]);
-  if (controlled.length > 0 || card?.controlled) {
-    return { approved: false, reason: `Controlled medicines can’t be shared on Remedy${controlled.length ? ` (${controlled.join(', ')})` : ''}.` };
-  }
-  if (!card) return { approved: false, reason: 'This medicine isn’t in Remedy’s pharmacist-approved list yet.' };
+  // The Ministry list decides (allow.ts), not the model's opinion: same box, same answer.
+  const allowed = allowedMedicine(v, currentRegistry());
+  if (!allowed.ok) return { approved: false, reason: refusalReason(allowed) };
   // Reject on evidence of opening only; "can't see the seal" asks for a seal photo instead.
   const packaging = packagingProblem({ seal: v.seal, contents: v.contents, openingSigns: v.opening_signs });
   if (packaging) return { approved: false, reason: packaging };
@@ -250,7 +257,7 @@ function decide(v: VisionResult): Decision {
   if (v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
   if (!v.strength) return { approved: false, reason: 'Can’t read the strength. Retake the photo.' };
   if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Couldn’t read the label clearly. Retake the front photo in good light, close up.' };
-  return { approved: true, reason: null, card };
+  return { approved: true, reason: null, allowed };
 }
 
 // ---------- pending approvals ----------
@@ -390,21 +397,22 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   // What the model saw, for diagnosing wrong rejections. No photos, no keys.
   console.log(`[seen] photos=${photos.length} seal=${vision.seal} contents=${vision.contents} confidence=${vision.confidence} expiry=${vision.expiry ?? '-'} signs=${JSON.stringify(vision.opening_signs)} wear=${JSON.stringify(vision.wear)}`);
 
-  if (!decision.approved || !decision.card) {
+  if (!decision.approved || !decision.allowed) {
     return [200, { approved: false, reason: decision.reason, seen: vision }] as const;
   }
 
-  const card = decision.card;
-  const form = vision.form && card.forms.includes(vision.form) ? vision.form : card.forms[0];
+  const med = decision.allowed;
+  // The form the box shows, else the registered product's form.
+  const form = vision.form ?? appForm(med.registry.form);
   const checkId = randomUUID();
   const seen = sealSeen(vision.seal);
-  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${card.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
-  // Lebanon's MoPH lists, from Marcel's brain: a label, never a reason to reject (boxes come from abroad too).
-  const registry = matchBox(currentRegistry(), vision.brand, vision.strength, vision.form);
-  if (registry.status !== 'unavailable') console.log(`[registry] ${vision.brand ?? '?'} ${vision.strength ?? ''}: ${registry.status === 'registered' ? `${registry.marketed ? 'marketed' : 'registered, not marketed'} ${registry.regNo}` : 'not on the MoPH lists'}`);
+  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${med.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
+  // Lebanon's MoPH lists, from Marcel's brain: the allow list (allow.ts), and the label on the approval.
+  const registry: RegistryMatch = med.registry;
+  console.log(`[registry] ${registry.brand} ${registry.strength}: ${registry.marketed ? 'marketed' : 'registered, not marketed'} ${registry.regNo}`);
   pending.set(checkId, {
     pubkey,
-    ingredient: card.ingredient,
+    ingredient: med.key,
     strength: vision.strength!,
     form,
     expiry: vision.expiry!,
@@ -416,7 +424,10 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   return [200, {
     approved: true,
     checkId,
-    listing: { ingredient: card.ingredient, nameEn: card.nameEn, nameAr: card.nameAr, strength: vision.strength, form, expiry: vision.expiry, brand: vision.brand },
+    listing: {
+      ingredient: med.key, nameEn: med.nameEn, nameAr: med.nameAr, ...(med.nameFr ? { nameFr: med.nameFr } : {}),
+      strength: vision.strength, form, expiry: vision.expiry, brand: vision.brand, brandKey: med.brand,
+    },
     summary,
     sealSeen: seen,
     registry,
@@ -429,7 +440,7 @@ async function handleIdentify(pubkey: string, ip: string, body: Record<string, u
   const photo = typeof body.photo === 'string' ? body.photo : '';
   if (!photo.startsWith('data:image/')) return [400, { error: 'Send one photo as an image data URL' }] as const;
   rateLimit([[`id-pk:${pubkey}`, RATE_LIMIT], [`id-ip:${ip}`, RATE_LIMIT_IP]]);
-  const result = identifyResult(await askVisionJson(IDENTIFY_PROMPT, [photo]));
+  const result = identifyResult(await askVisionJson(IDENTIFY_PROMPT, [photo]), currentRegistry());
   console.log(`[identify] ${pubkey.slice(0, 8)} ${result.found ? `${result.ingredient} ${result.strength ?? '?'} ${result.form ?? '?'}` : result.reason}`);
   return [200, result] as const;
 }
@@ -525,6 +536,53 @@ async function handleAsk(pubkey: string, ip: string, body: Record<string, unknow
 }
 
 /** Town/neighbourhood search for "Choose your area". No AI, so it doesn't count toward the daily AI cap. */
+/** "I need medicine" typed search over the Ministry list. Never logs the query text. */
+async function handleMedicines(pubkey: string, ip: string, body: Record<string, unknown>) {
+  const q = typeof body.q === 'string' ? body.q.trim() : '';
+  if (q.length < 2 || q.length > 60) return [400, { error: 'Type 2 to 60 characters' }] as const;
+  rateLimit([[`med-pk:${pubkey}`, PLACES_LIMIT], [`med-ip:${ip}`, PLACES_LIMIT * 4]], false);
+  const reg = currentRegistry();
+  if (!reg) return [503, { error: 'Remedy’s medicine list is unavailable right now. Try again in a few minutes.' }] as const;
+  // A brand whose name names a controlled ingredient is never offered. (The lists carry no ingredients,
+  // so a controlled medicine under a plain brand name can still be picked as a NEED; offers are always
+  // checked by the AI, which reads the ingredients.)
+  const brands = searchRegistry(reg, q, 12, (b) => controlledIngredients([b]).length > 0).map((b) => {
+    const { key, card } = keyForBrand(b.brand);
+    return { ...b, brandKey: brandLabel(b.brand), ingredient: key, ...namesFor(key, card) };
+  });
+  console.log(`[medicines] ${pubkey.slice(0, 8)} ${brands.length} results`);
+  return [200, { medicines: brands }] as const;
+}
+
+/** A brand's active ingredients, from the model's knowledge (null: it doesn't know the brand). Cached: brands don't change. */
+const brandInns = new Map<string, string[] | null>();
+async function ingredientsOfBrand(rows: RegistryEntry[]): Promise<string[] | null> {
+  const key = brandKey(rows[0].brand);
+  if (brandInns.has(key)) return brandInns.get(key)!;
+  const raw = await askVisionJson(brandIngredientsPrompt(rows), []);
+  const inns = raw.known === true && Array.isArray(raw.ingredients) ? raw.ingredients.map(String).filter(Boolean).slice(0, 10) : null;
+  if (brandInns.size > 5000) brandInns.clear();
+  brandInns.set(key, inns && inns.length > 0 ? inns : null);
+  return brandInns.get(key)!;
+}
+
+/** The Need form picked a brand from the Ministry list: resolve its ingredients, refuse controlled ones. */
+async function handleMedicine(pubkey: string, ip: string, body: Record<string, unknown>) {
+  const brand = typeof body.brand === 'string' ? body.brand.trim() : '';
+  if (brand.length < 2 || brand.length > 120) return [400, { error: 'Send a brand from the medicine search' }] as const;
+  const reg = currentRegistry();
+  const rows = reg?.byBrand.get(brandKey(brand));
+  let inns: string[] | null = null;
+  if (rows?.length && controlledIngredients([brand]).length === 0) {
+    if (!brandInns.has(brandKey(brand))) rateLimit([[`med1-pk:${pubkey}`, RATE_LIMIT], [`med1-ip:${ip}`, RATE_LIMIT_IP]]);
+    inns = await ingredientsOfBrand(rows);
+  }
+  const r = brandChoice(reg, brand, inns);
+  console.log(`[medicine] ${pubkey.slice(0, 8)} ${r.ok ? `${r.choice.ingredient}` : r.reason}`);
+  if (!r.ok) return [200, r.reason === 'not_listed' ? { found: false, reason: 'not_listed', name: r.name } : { found: false, reason: r.reason }] as const;
+  return [200, { found: true, ...r.choice }] as const;
+}
+
 async function handlePlaces(pubkey: string, ip: string, body: Record<string, unknown>) {
   const v = validatePlaces(body);
   if (typeof v === 'string') return [400, { error: v }] as const;
@@ -549,7 +607,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url === '/health') {
       return send(res, 200, { ok: true, checker: CHECKER_PUBKEY });
     }
-    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask' || req.url === '/identify' || req.url === '/places')) {
+    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask' || req.url === '/identify' || req.url === '/places' || req.url === '/medicines' || req.url === '/medicine')) {
       const raw = await readBody(req);
       const pubkey = verifyAuth(req, req.url, raw);
       const body = parseJson(raw);
@@ -558,6 +616,8 @@ const server = createServer(async (req, res) => {
         : req.url === '/ask' ? await handleAsk(pubkey, ip, body)
         : req.url === '/identify' ? await handleIdentify(pubkey, ip, body)
         : req.url === '/places' ? await handlePlaces(pubkey, ip, body)
+        : req.url === '/medicines' ? await handleMedicines(pubkey, ip, body)
+        : req.url === '/medicine' ? await handleMedicine(pubkey, ip, body)
         : await handleAttest(pubkey, body);
       return send(res, status, out);
     }

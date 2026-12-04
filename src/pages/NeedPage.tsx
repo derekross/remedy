@@ -16,7 +16,9 @@ import { useToast } from '@/hooks/useToast';
 import { areaGeohash, findArea, nearestArea, type Area } from '@/lib/remedy/areas';
 import { AreaPicker } from '@/components/remedy/AreaPicker';
 import { locate } from '@/lib/remedy/location';
-import { findCard, SEED_CARDS } from '@/lib/remedy/medicineCards';
+import { medicineNames } from '@/lib/remedy/medicineName';
+import { MedicinePicker } from '@/components/remedy/MedicinePicker';
+import type { MedicineChoice } from '@/lib/remedy/checker';
 import { useT, type Key } from '@/i18n';
 
 /** A medicine form in the current language; forms we don't know are shown as published. */
@@ -40,7 +42,7 @@ const NeedPage = () => {
   const { toast } = useToast();
   const { needs, postNeed, closeNeed } = useMyNeeds();
 
-  const [ingredient, setIngredient] = useState('');
+  const [medicine, setMedicine] = useState<MedicineChoice>();
   const [strength, setStrength] = useState('');
   const [form, setForm] = useState('');
   const [area, setArea] = useState<Area>();
@@ -48,14 +50,25 @@ const NeedPage = () => {
   const setAreaName = (name: string) => setArea(findArea(name));
   const [locating, setLocating] = useState(false);
 
-  const card = useMemo(() => (ingredient ? findCard(ingredient) : undefined), [ingredient]);
-  const ready = Boolean(card && strength && form && area) && !postNeed.isPending;
+  /** The brand's registered strengths, and the forms registered at the chosen strength. */
+  const strengths = useMemo(() => [...new Set((medicine?.products ?? []).map((p) => p.strength).filter(Boolean))], [medicine]);
+  const forms = useMemo(
+    () => [...new Set((medicine?.products ?? []).filter((p) => !strength || p.strength === strength).map((p) => p.form))],
+    [medicine, strength],
+  );
+  const ready = Boolean(medicine && (strength || strengths.length === 0) && form && area) && !postNeed.isPending;
 
-  const chooseMedicine = (value: string) => {
-    const c = findCard(value);
-    setIngredient(value);
-    setStrength(c?.strengths[0] ?? '');
-    setForm(c?.forms[0] ?? '');
+  const chooseMedicine = (m: MedicineChoice | undefined, picked?: { strength: string | null; form: string | null }) => {
+    setMedicine(m);
+    const s = picked?.strength ?? m?.products.find((p) => p.strength)?.strength ?? '';
+    setStrength(s);
+    setForm(picked?.form ?? m?.products.find((p) => !s || p.strength === s)?.form ?? '');
+  };
+  const chooseStrength = (s: string) => {
+    setStrength(s);
+    if (medicine && !medicine.products.some((p) => p.strength === s && p.form === form)) {
+      setForm(medicine.products.find((p) => p.strength === s)?.form ?? '');
+    }
   };
 
   const useMyLocation = async () => {
@@ -74,9 +87,9 @@ const NeedPage = () => {
   };
 
   const submit = () => {
-    if (!card || !area) return;
+    if (!medicine || !area) return;
     postNeed.mutate(
-      { ingredient: card.ingredient, nameEn: card.nameEn, strength, form, area: area.name, geohash: areaGeohash(area) },
+      { ingredient: medicine.ingredient, brand: medicine.brandKey, nameEn: medicine.nameEn, strength, form, area: area.name, geohash: areaGeohash(area) },
       {
         onSuccess: () => toast({ title: t('need.toast.posted'), description: t('need.toast.postedDescription') }),
         onError: () => toast({ title: t('need.toast.relaysFailed'), description: t('need.toast.relaysFailedDescription'), variant: 'destructive' }),
@@ -92,41 +105,22 @@ const NeedPage = () => {
 
       <Card className="mb-8 border-ink">
         <CardContent className="p-4 sm:p-6 space-y-6">
-          <NeedPhotoSearch
-            onFound={(r) => {
-              const c = findCard(r.ingredient);
-              setIngredient(r.ingredient);
-              setStrength(r.strength ?? c?.strengths[0] ?? '');
-              setForm(r.form ?? c?.forms[0] ?? '');
-            }}
-          />
+          <NeedPhotoSearch onFound={(r) => chooseMedicine(r, { strength: r.strength, form: r.form })} />
 
           <div className="space-y-2">
-            <Label htmlFor="medicine">{t('need.medicineLabel')}</Label>
-            <Select value={ingredient} onValueChange={chooseMedicine}>
-              <SelectTrigger className="w-full" id="medicine">
-                <SelectValue placeholder={t('need.medicinePlaceholder')} />
-              </SelectTrigger>
-              <SelectContent>
-                {SEED_CARDS.map((c) => (
-                  <SelectItem key={c.ingredient} value={c.ingredient} disabled={c.controlled}>
-                    {pick({ en: c.nameEn, ar: c.nameAr, fr: c.nameFr })}
-                    {c.brands.length > 0 && <span className="text-muted-foreground"> ({c.brands.join(', ')})</span>}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label id="need-medicine">{t('need.medicineLabel')}</Label>
+            <MedicinePicker value={medicine} onChange={(m) => chooseMedicine(m)} labelledBy="need-medicine" />
             <p className="text-sm text-muted-foreground">{t('need.brandHint')}</p>
           </div>
 
-          {card && (
+          {medicine && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="strength">{t('need.strength')}</Label>
-                <Select value={strength} onValueChange={setStrength}>
-                  <SelectTrigger className="w-full" id="strength"><SelectValue /></SelectTrigger>
+                <Select value={strength} onValueChange={chooseStrength} disabled={strengths.length === 0}>
+                  <SelectTrigger className="w-full" id="strength" dir="ltr"><SelectValue placeholder="—" /></SelectTrigger>
                   <SelectContent>
-                    {card.strengths.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                    {strengths.map((s) => <SelectItem key={s} value={s} dir="ltr">{s}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -135,7 +129,7 @@ const NeedPage = () => {
                 <Select value={form} onValueChange={setForm}>
                   <SelectTrigger id="form" className="w-full capitalize"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {card.forms.map((f) => <SelectItem key={f} value={f} className="capitalize">{formLabel(f, t)}</SelectItem>)}
+                    {forms.map((f) => <SelectItem key={f} value={f} className="capitalize">{formLabel(f, t)}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
@@ -177,12 +171,11 @@ const NeedPage = () => {
             <p className="text-muted-foreground">{t('need.none')}</p>
           ) : (
             needs.map((n) => {
-              const c = findCard(n.ingredient);
               return (
                 <div key={n.d} className="flex items-center justify-between gap-3 rounded-md border-[1.5px] border-ink p-3">
                   <div className="min-w-0">
                     <p className="font-medium">
-                      {c ? pick({ en: c.nameEn, ar: c.nameAr, fr: c.nameFr }) : n.ingredient} {n.strength} <span className="text-muted-foreground capitalize">· {formLabel(n.form, t)}</span>
+                      {pick(medicineNames({ ingredient: n.ingredient, name: n.nameEn }))} {n.strength} <span className="text-muted-foreground capitalize">· {formLabel(n.form, t)}</span>
                     </p>
                     <p className="text-sm text-muted-foreground">{areaLabel(n.area)}</p>
                   </div>

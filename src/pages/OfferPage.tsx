@@ -233,6 +233,7 @@ const OfferPage = () => {
         tags: offerTags({
           d: crypto.randomUUID(),
           ingredient: listing.ingredient,
+          brand: listing.brandKey,
           nameEn: listing.nameEn,
           strength: listing.strength,
           form: listing.form,
@@ -320,17 +321,17 @@ const OfferPage = () => {
                     <div className="min-w-0">
                       <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{t('offer.approved.title')}</p>
                       <p className="text-[24px] font-semibold leading-tight tracking-tight">
-                        {result.listing.brand ?? pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: findCard(result.listing.ingredient)?.nameFr })}
+                        {result.listing.brand ?? pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: result.listing.nameFr ?? findCard(result.listing.ingredient)?.nameFr })}
                       </p>
                       <p className="type-subhead text-muted-foreground">
-                        {pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: findCard(result.listing.ingredient)?.nameFr })} · <span dir="ltr">{result.listing.strength}</span> · {formLabel(result.listing.form)}
+                        {pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: result.listing.nameFr ?? findCard(result.listing.ingredient)?.nameFr })} · <span dir="ltr">{result.listing.strength}</span> · {formLabel(result.listing.form)}
                       </p>
                     </div>
                   </div>
                 </div>
                 <dl className="ios-group">
                   {([
-                    [t('offer.confirm.medicine'), pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: findCard(result.listing.ingredient)?.nameFr })],
+                    [t('offer.confirm.medicine'), pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: result.listing.nameFr ?? findCard(result.listing.ingredient)?.nameFr })],
                     ...(result.listing.brand ? [[t('offer.confirm.brand'), result.listing.brand]] : []),
                     [t('offer.confirm.strength'), `\u2066${result.listing.strength}\u2069`],
                     [t('offer.confirm.form'), formLabel(result.listing.form)],

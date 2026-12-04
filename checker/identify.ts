@@ -4,8 +4,8 @@
  * Identification only: no seal, expiry or condition check, no attestation, and
  * the photo is neither stored nor logged.
  */
-import { controlledIngredients } from '../src/lib/remedy/controlled.ts';
-import { SEED_CARDS, type MedicineCard } from '../src/lib/remedy/medicineCards.ts';
+import { allowedMedicine } from './allow.ts';
+import { brandProducts, rowsForBrand, type Registry, type RegistryProduct } from './registry.ts';
 
 export const IDENTIFY_PROMPT = `You identify a medicine from one photo for a medicine-sharing app.
 The photo may show an empty or used bottle, a blister strip, a box, a tube, an inhaler, a prescription label or a pharmacy label. Being empty, used, opened or damaged does not matter: only identify what medicine it is.
@@ -20,48 +20,49 @@ Return ONLY a JSON object with these keys:
 - "form": one of "tablet", "capsule", "syrup", "suspension", "inhaler", "pen", "vial", "cream", or null`;
 
 export type IdentifyResult =
-  | { found: true; ingredient: string; nameEn: string; nameAr: string; nameFr?: string; strength: string | null; form: string | null; brand: string | null }
-  | { found: false; reason: 'unreadable' | 'controlled' }
+  | {
+      found: true;
+      /** The medicine key for the need's ingredient label (see medicineKey.ts). */
+      ingredient: string;
+      nameEn: string;
+      nameAr: string;
+      nameFr?: string;
+      /** The Ministry brand as printed in the lists, e.g. "NEBILET PLUS". */
+      brand: string;
+      /** The brand as a label value, e.g. "nebilet plus". */
+      brandKey: string;
+      /** Strengths and forms this brand is registered in, for the Need form's choices. */
+      products: RegistryProduct[];
+      /** The read strength when it is one of the brand's products, else null. */
+      strength: string | null;
+      form: string | null;
+    }
+  | { found: false; reason: 'unreadable' | 'controlled' | 'unavailable' }
   | { found: false; reason: 'not_listed'; name: string | null };
 
-/** The medicine card for what the model read: the ingredient wins, then an exact brand match. */
-export function cardFor(ingredient: string | null, brand: string | null, cards: MedicineCard[] = SEED_CARDS): MedicineCard | undefined {
-  const byIngredient = cards.find((c) => c.ingredient === ingredient);
-  if (byIngredient) return byIngredient;
-  const b = brand?.toLowerCase();
-  return b ? cards.find((c) => c.brands.some((x) => x.toLowerCase() === b)) : undefined;
-}
-
 const compact = (s: string) => s.toLowerCase().replace(/\s+/g, '').replace(/,/g, '.');
-
-/** The card's own spelling of a strength the model read ("500mg" → "500 mg"), or null if the card has no such strength. */
-export function matchStrength(strength: unknown, card: MedicineCard): string | null {
-  if (typeof strength !== 'string' || !strength.trim()) return null;
-  const s = compact(strength);
-  return card.strengths.find((x) => compact(x) === s) ?? null;
-}
-
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
-/** Turn the model's raw JSON into what the Need form can use. The medicine list decides, not the model. */
-export function identifyResult(raw: Record<string, unknown> | undefined, cards: MedicineCard[] = SEED_CARDS): IdentifyResult {
+/** Turn the model's raw JSON into what the Need form can use. The Ministry list decides (allow.ts), not the model. */
+export function identifyResult(raw: Record<string, unknown> | undefined, reg: Registry | undefined): IdentifyResult {
   if (!raw || raw.readable !== true) return { found: false, reason: 'unreadable' };
-  const ingredient = str(raw.ingredient)?.toLowerCase() ?? null;
-  const ingredients = Array.isArray(raw.ingredients) ? raw.ingredients.map((x) => String(x).trim().toLowerCase()).filter(Boolean).slice(0, 10) : [];
-  const brand = str(raw.brand);
-  if (!ingredient && !brand && ingredients.length === 0) return { found: false, reason: 'unreadable' };
-  const card = cardFor(ingredient, brand, cards);
-  if (controlledIngredients([ingredient, ...ingredients]).length > 0 || card?.controlled) return { found: false, reason: 'controlled' };
-  if (!card) return { found: false, reason: 'not_listed', name: brand ?? ingredient };
-  const formRead = str(raw.form)?.toLowerCase();
+  const ingredients = Array.isArray(raw.ingredients) ? raw.ingredients.map((x) => String(x)).slice(0, 10) : [];
+  const read = { brand: str(raw.brand), ingredient: str(raw.ingredient), ingredients, strength: str(raw.strength), form: str(raw.form)?.toLowerCase() ?? null };
+  const a = allowedMedicine(read, reg);
+  if (!a.ok) return a.reason === 'not_listed' ? { found: false, reason: 'not_listed', name: a.name } : { found: false, reason: a.reason };
+  const products = reg ? brandProducts(rowsForBrand(reg, a.registry.brand)) : [];
+  const strength = read.strength ? products.find((p) => compact(p.strength) === compact(read.strength!))?.strength ?? null : null;
+  const form = read.form && products.some((p) => p.form === read.form) ? read.form : null;
   return {
     found: true,
-    ingredient: card.ingredient,
-    nameEn: card.nameEn,
-    nameAr: card.nameAr,
-    ...(card.nameFr ? { nameFr: card.nameFr } : {}),
-    strength: matchStrength(raw.strength, card),
-    form: formRead && card.forms.includes(formRead) ? formRead : null,
-    brand,
+    ingredient: a.key,
+    nameEn: a.nameEn,
+    nameAr: a.nameAr,
+    ...(a.nameFr ? { nameFr: a.nameFr } : {}),
+    brand: a.registry.brand,
+    brandKey: a.brand,
+    products,
+    strength,
+    form,
   };
 }

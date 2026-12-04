@@ -1,5 +1,5 @@
 // Pure protocol values live in protocol.ts so the checker (plain Node) can import them.
-export { APP_TAG, INGREDIENT_NAMESPACE, KIND_APP_DATA } from './protocol.ts';
+export { APP_TAG, BRAND_NAMESPACE, INGREDIENT_NAMESPACE, KIND_APP_DATA } from './protocol.ts';
 /** Shared Remedy protocol constants. See NIP.md at the repo root. */
 
 /** NIP-99 classified listing (used for both offers and needs). */

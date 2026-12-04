@@ -36,7 +36,8 @@ import {
 } from '@/lib/remedy/contactLinks';
 import { findArea } from '@/lib/remedy/areas';
 import type { Listing } from '@/lib/remedy/listings';
-import { findCard } from '@/lib/remedy/medicineCards';
+import { medicineNames } from '@/lib/remedy/medicineName';
+import { sameMedicine } from '@/lib/remedy/medicineKey';
 import { archive, isArchived, isMuted, mute, sortInbox, unarchive, unmute } from '@/lib/remedy/inboxPrefs';
 import { parseCoordinate, type Conversation, type Message } from '@/lib/remedy/messages';
 
@@ -55,10 +56,7 @@ function threadHref(coordinate: string, peer: string) {
 function useListingName() {
   const { t, pick } = useT();
   return (listing: Listing): string => {
-    const card = findCard(listing.ingredient);
-    const medicine = card
-      ? pick({ en: card.nameEn, ar: card.nameAr, fr: (card as { nameFr?: string }).nameFr })
-      : listing.ingredient;
+    const medicine = pick(medicineNames(listing));
     const formKey = listing.form && (`offer.forms.${listing.form.toLowerCase()}` as Key);
     const form = formKey && t(formKey) !== formKey ? t(formKey) : listing.form;
     return [medicine, listing.strength, form].filter(Boolean).join(' ');
@@ -232,7 +230,7 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
 
   // Seeker side: an active request on this device for the same medicine can be closed from here.
   const myMatchingNeed = l?.type === 'offer' && !iOwnListing
-    ? needs.find((n) => n.status === 'active' && n.ingredient === l.ingredient)
+    ? needs.find((n) => n.status === 'active' && sameMedicine(n, l))
     : undefined;
   const ownNeed = iOwnListing && l?.type === 'need' ? needs.find((n) => n.pubkey === coord.pubkey && n.d === coord.d) : undefined;
   const closed = l?.status === 'sold';

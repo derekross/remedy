@@ -103,7 +103,7 @@ export function buildRegistry(release: string, entries: RegistryEntry[]): Regist
 }
 
 /** Registry rows for a brand as printed on a box: exact first, then the box brand plus words ("PANADOL" ↔ "PANADOL EXTRA"). */
-function rowsForBrand(reg: Registry, brand: string): RegistryEntry[] {
+export function rowsForBrand(reg: Registry, brand: string): RegistryEntry[] {
   const k = brandKey(brand);
   if (k.length < 3) return [];
   const exact = reg.byBrand.get(k);
@@ -164,4 +164,54 @@ export function brandSummary(reg: Registry, key: string, maxRows = 8): string {
     `${key} is ${marketed.length ? 'registered and marketed' : 'registered but NOT marketed (not sold)'} in Lebanon per the MoPH lists of ${reg.release}.`,
     `Products: ${listed.join('; ')}${rows.length > maxRows ? `; and ${rows.length - maxRows} more` : ''}.`,
   ].join(' ');
+}
+
+/** A MoPH form as one of the app's forms when it maps ("Tablet, film coated" → tablet), else its short form ("suppository"). */
+export function appForm(registryForm: string): string {
+  const f = registryForm.toLowerCase();
+  // Inhalers first ("suspension for inhalation" is an inhaler); vials before pens for "injectable".
+  for (const app of ['inhaler', 'tablet', 'capsule', 'syrup', 'suspension', 'cream', 'vial', 'pen']) {
+    if (FORM_WORDS[app].some((w) => f.includes(w))) return app;
+  }
+  return f.split(',')[0].trim() || 'other';
+}
+
+export interface RegistryProduct { strength: string; form: string }
+export interface RegistryBrand { brand: string; products: RegistryProduct[]; marketed: boolean }
+
+/** One brand's products (strength + app form), de-duplicated, marketed rows first. */
+export function brandProducts(rows: RegistryEntry[]): RegistryProduct[] {
+  const seen = new Set<string>();
+  const out: RegistryProduct[] = [];
+  for (const r of [...rows].sort((a, b) => Number(b.marketed) - Number(a.marketed))) {
+    const p = { strength: r.strength, form: appForm(r.form) };
+    const k = `${p.strength.toLowerCase().replace(/\s+/g, '')}|${p.form}`;
+    if (!seen.has(k)) { seen.add(k); out.push(p); }
+  }
+  return out;
+}
+
+/**
+ * Type-to-search over the MoPH brands: brands starting with the query first,
+ * then brands with a word starting with it. `skip` drops brands that must not be
+ * offered (controlled). At most `limit` brands.
+ */
+export function searchRegistry(reg: Registry, query: string, limit = 12, skip: (brand: string) => boolean = () => false): RegistryBrand[] {
+  const q = brandKey(query);
+  if (q.length < 2) return [];
+  const starts: string[] = [];
+  const words: string[] = [];
+  for (const key of reg.byBrand.keys()) {
+    if (key.startsWith(q)) starts.push(key);
+    else if (key.includes(` ${q}`)) words.push(key);
+  }
+  const keys = [...starts.sort((a, b) => a.length - b.length || a.localeCompare(b)), ...words.sort()];
+  const out: RegistryBrand[] = [];
+  for (const key of keys) {
+    if (out.length >= limit) break;
+    const rows = reg.byBrand.get(key)!;
+    if (skip(rows[0].brand)) continue;
+    out.push({ brand: rows[0].brand, products: brandProducts(rows), marketed: rows.some((r) => r.marketed) });
+  }
+  return out;
 }
