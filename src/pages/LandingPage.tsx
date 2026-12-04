@@ -9,6 +9,7 @@ import { ScanIcon, SealBadge, SealIcon } from '@/components/remedy/brand/SealBad
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher } from '@/i18n/LanguageSwitcher';
 import { useT, type Key } from '@/i18n';
+import { isNativeApp } from '@/lib/remedy/native';
 import { cn } from '@/lib/utils';
 
 const VIDEO_MP4 = '/video/remedy-60s.mp4';
@@ -241,7 +242,8 @@ const LandingPage = () => {
   });
 
   // Old links like /?view=map belong to Browse.
-  if (location.search) return <Navigate to={`/browse${location.search}`} replace />;
+  // The Android app opens straight into the app; the marketing page is for the web.
+  if (location.search || isNativeApp) return <Navigate to={`/browse${location.search}`} replace />;
 
   return (
     <div className="min-h-screen bg-background text-foreground">

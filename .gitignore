@@ -9,6 +9,7 @@ dist
 # Secrets
 .env
 .env.*
+!.env.android
 !.env.example
 
 # Remedy checker private key

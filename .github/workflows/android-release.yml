@@ -1,0 +1,126 @@
+name: Android release
+
+# Push a v* tag (git tag v0.1.0 && git push github v0.1.0) to build a signed APK and attach
+# it to a GitHub release. Zapstore is only CHECKED here (zsp --check: can it find and read
+# the APK?); publishing is a separate, manual run with publish_to_zapstore ticked, and
+# needs the ZAPSTORE_SIGN_WITH secret, which is deliberately not set yet.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish_to_zapstore:
+        description: 'Publish the latest release to Zapstore (only after full end-to-end testing)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+env:
+  # The release key's certificate (keytool SHA-256). A build signed by anything else fails.
+  EXPECTED_CERT_SHA256: 32cc5f61d748a0cdc73fe5a5b2bd79553261e732da27b0f1efdf0ad1527000b9
+  ZSP_VERSION: 2.1.0
+
+jobs:
+  build:
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm test
+
+      - name: Version from tag
+        id: ver
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          [[ "$v" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "Tag must look like v1.2.3, got $GITHUB_REF_NAME"; exit 1; }
+          code=$(( BASH_REMATCH[1]*10000 + BASH_REMATCH[2]*100 + BASH_REMATCH[3] ))
+          echo "name=$v" >> "$GITHUB_OUTPUT"; echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Release key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/remedy.jks"
+
+      - name: Build signed APK
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/remedy.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          npm run android:sync
+          cd android && ./gradlew --no-daemon assembleRelease \
+            -PversionName=${{ steps.ver.outputs.name }} -PversionCode=${{ steps.ver.outputs.code }}
+
+      - name: Verify signature and contents
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cert=$("$bt/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          [ "$cert" = "$EXPECTED_CERT_SHA256" ] || { echo "APK signed with the wrong key: $cert"; exit 1; }
+          "$bt/aapt2" dump badging "$apk" | grep -E "^package|uses-permission"
+          ! unzip -l "$apk" | grep -q 'assets/public/video/' || { echo "film should not be in the APK"; exit 1; }
+          cp "$apk" "remedy-${{ steps.ver.outputs.name }}.apk"
+          rm -f "$RUNNER_TEMP/remedy.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remedy-${{ steps.ver.outputs.name }}-apk
+          path: remedy-${{ steps.ver.outputs.name }}.apk
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "remedy-${{ steps.ver.outputs.name }}.apk" \
+            --title "Remedy ${{ steps.ver.outputs.name }}" --generate-notes
+
+  zapstore-check:
+    # Dry check only: zsp fetches the release and reads the APK. Nothing is signed or published.
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install zsp
+        run: |
+          curl -fsSL -o zsp "https://github.com/zapstore/zsp/releases/download/v${ZSP_VERSION}/zsp-${ZSP_VERSION}-linux-amd64"
+          chmod +x zsp && ./zsp --version
+      - name: zsp publish --check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./zsp publish zapstore.yaml --check --no-color
+
+  zapstore-publish:
+    # Manual only: Actions > Android release > Run workflow, tick publish_to_zapstore.
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_to_zapstore }}
+    runs-on: ubuntu-latest
+    environment: zapstore
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install zsp
+        run: |
+          curl -fsSL -o zsp "https://github.com/zapstore/zsp/releases/download/v${ZSP_VERSION}/zsp-${ZSP_VERSION}-linux-amd64"
+          chmod +x zsp
+      - name: Publish to Zapstore
+        env:
+          SIGN_WITH: ${{ secrets.ZAPSTORE_SIGN_WITH }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$SIGN_WITH" ] || { echo "ZAPSTORE_SIGN_WITH is not set: Zapstore publishing is not enabled yet."; exit 1; }
+          ./zsp publish zapstore.yaml -q --no-color
