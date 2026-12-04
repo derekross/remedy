@@ -111,7 +111,7 @@ export function needTags(input: NeedInput): string[][] {
   const now = Math.floor(Date.now() / 1000);
   return [
     ['d', input.d],
-    ['title', `Need: ${input.nameEn} ${input.strength} ${input.form}`],
+    ['title', `Need: ${[input.nameEn, input.strength, input.form].filter(Boolean).join(' ')}`],
     ['t', APP_TAG],
     ['t', NEED_TAG],
     ['L', INGREDIENT_NAMESPACE],
@@ -124,7 +124,7 @@ export function needTags(input: NeedInput): string[][] {
     ['g', input.geohash.slice(0, GEOHASH_PRECISION)],
     ['status', input.status],
     ['published_at', String(now)],
-    ['alt', `Remedy medicine request: ${input.nameEn} ${input.strength}`],
+    ['alt', `Remedy medicine request: ${[input.nameEn, input.strength].filter(Boolean).join(' ')}`],
   ];
 }
 
@@ -149,14 +149,14 @@ export function offerTags(input: OfferInput): string[][] {
   const now = Math.floor(Date.now() / 1000);
   return [
     ['d', input.d],
-    ['title', `${input.nameEn} ${input.strength} ${input.form}`],
+    ['title', [input.nameEn, input.strength, input.form].filter(Boolean).join(' ')],
     ['t', APP_TAG],
     ['t', OFFER_TAG],
     ['L', INGREDIENT_NAMESPACE],
     ['l', input.ingredient, INGREDIENT_NAMESPACE],
     ...brandTags(input.brand),
     ['name', input.nameEn],
-    ['strength', input.strength],
+    ...(input.strength ? [['strength', input.strength]] : []),
     ['form', input.form],
     ...(input.expiry ? [['expiry', input.expiry]] : []),
     ['location', input.area],

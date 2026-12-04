@@ -324,7 +324,7 @@ const OfferPage = () => {
                   {([
                     [t('offer.confirm.medicine'), pickLang({ en: result.listing.nameEn, ar: result.listing.nameAr, fr: result.listing.nameFr ?? findCard(result.listing.ingredient)?.nameFr })],
                     ...(result.listing.brand ? [[t('offer.confirm.brand'), result.listing.brand]] : []),
-                    [t('offer.confirm.strength'), `\u2066${result.listing.strength}\u2069`],
+                    ...(result.listing.strength ? [[t('offer.confirm.strength'), `\u2066${result.listing.strength}\u2069`]] : []),
                     [t('offer.confirm.form'), formLabel(result.listing.form)],
                     ...(result.listing.expiry ? [[t('offer.confirm.expiry'), `\u2066${result.listing.expiry}\u2069`]] : []),
                     [t('offer.confirm.package'), result.sealSeen === false ? t('offer.confirm.sealNotShown') : t('offer.confirm.sealed')],

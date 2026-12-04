@@ -128,10 +128,10 @@ The second photo is optional: its absence is not damage or opening evidence. Rep
 Packaging may be in Arabic, French or English.
 
 Return ONLY a JSON object with these keys:
-- "readable": true if you can read the medicine name and strength
+- "readable": true if you can read the medicine name
 - "brand": brand name on the box, or null
 - "ingredient": the active ingredient as a lowercase international nonproprietary name (e.g. "paracetamol"), or null
-- "strength": e.g. "500 mg", or null
+- "strength": e.g. "500 mg". For a combination, every dose in label order joined with " / " (e.g. "500 mg / 30 mg / 2 mg"). null if not printed
 - "form": one of "tablet", "capsule", "syrup", "suspension", "inhaler", "pen", "vial", "cream", or null
 - "expiry": expiry date as "YYYY-MM", or null if not visible
 - "batch": batch/lot number, or null
@@ -332,7 +332,6 @@ function decide(v: VisionResult): Decision {
   if (packaging) return { approved: false, reason: packaging };
   // Expiry is optional (Derek, demo): listed when the AI reads it; a date that is read and past is still refused.
   if (v.expiry && v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
-  if (!v.strength) return { approved: false, reason: 'Can’t read the strength. Retake the photo.' };
   if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Couldn’t read the label clearly. Retake the front photo in good light, close up.' };
   return { approved: true, reason: null, allowed };
 }
@@ -486,7 +485,10 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   const form = vision.form ?? (med.registry ? appForm(med.registry.form) : med.products[0]?.form ?? 'tablet');
   const checkId = randomUUID();
   const seen = sealSeen(vision.seal);
-  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${med.nameEn} ${vision.strength} ${form}${vision.expiry ? `, exp ${vision.expiry}` : ''}, ${TIER_TEXT[med.tier]}`;
+  // Strength is optional (combination boxes print several doses; the model sometimes returns none):
+  // the box's reading, else the Ministry-registered strength of its brand, else none.
+  const strength = vision.strength ?? (med.registry?.strength || '');
+  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${[med.nameEn, strength, form].filter(Boolean).join(' ')}${vision.expiry ? `, exp ${vision.expiry}` : ''}, ${TIER_TEXT[med.tier]}`;
   // The allow list is by active ingredient (allow.ts); the box's own brand on the Ministry lists is a label only.
   const registry: RegistryMatch = med.registry ?? { status: 'not_found', release: currentRegistry()?.release ?? '' };
   console.log(`[allow] ${med.key}: ${med.tier}${med.registry ? `; brand ${med.registry.brand} ${med.registry.marketed ? 'marketed' : 'registered, not marketed'} ${med.registry.regNo}` : '; brand not on the Ministry lists'}`);
@@ -494,7 +496,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   pending.set(checkId, {
     pubkey,
     ingredient: med.key,
-    strength: vision.strength!,
+    strength,
     form,
     expiry: vision.expiry,
     summary,
@@ -507,7 +509,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
     checkId,
     listing: {
       ingredient: med.key, nameEn: med.nameEn, nameAr: med.nameAr, ...(med.nameFr ? { nameFr: med.nameFr } : {}),
-      strength: vision.strength, form, expiry: vision.expiry, brand: vision.brand, brandKey: med.brand,
+      strength, form, expiry: vision.expiry, brand: vision.brand, brandKey: med.brand,
     },
     summary,
     sealSeen: seen,
@@ -541,7 +543,7 @@ async function handleAttest(pubkey: string, body: Record<string, unknown>) {
   const ingredient = event.tags.find(([n, , ns]) => n === 'l' && ns === INGREDIENT_NAMESPACE)?.[1];
   const mismatch =
     ingredient !== p.ingredient ||
-    tagValue(event, 'strength') !== p.strength ||
+    (tagValue(event, 'strength') ?? '') !== p.strength ||
     tagValue(event, 'form') !== p.form ||
     (tagValue(event, 'expiry') ?? null) !== p.expiry ||
     !event.tags.some(([n, v]) => n === 't' && v === 'medex-have');
