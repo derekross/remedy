@@ -71,3 +71,14 @@ describe('packagingProblem', () => {
     expect(readCondition({})).toEqual({ seal: 'cannot_tell', contents: 'cannot_tell' });
   });
 });
+
+describe('backpack wear', () => {
+  it('treats torn or crushed corners and edges as wear', () => {
+    expect(realOpeningSigns(['small tear on the top corner', 'torn corner', 'frayed edge, slightly ripped', 'crushed side of the box'])).toEqual([]);
+  });
+  it('still rejects damage to the flap, seal, tape or medicine', () => {
+    expect(realOpeningSigns(['torn flap at the corner'])).toEqual(['torn flap at the corner']);
+    expect(realOpeningSigns(['tape cut along the edge'])).toEqual(['tape cut along the edge']);
+    expect(realOpeningSigns(['blister pocket empty'])).toEqual(['blister pocket empty']);
+  });
+});
