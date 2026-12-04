@@ -1,5 +1,7 @@
 import { ChevronDown, LogOut, UserIcon, UserPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Identicon } from '@/components/remedy/Identicon';
+import { isAllowedAvatarUrl } from '@/lib/remedy/avatar';
 import { nip19 } from 'nostr-tools';
 import {
   DropdownMenu,
@@ -35,14 +37,14 @@ export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
         <button className='flex items-center gap-2 h-10 p-1 pr-2.5 rounded-full hover:bg-accent transition-all text-foreground'>
           <Avatar className='w-8 h-8'>
             <AvatarImage
-              src={currentUser.metadata.picture}
+              src={isAllowedAvatarUrl(currentUser.metadata.picture) ? currentUser.metadata.picture : undefined}
               alt={isCurrentUserPending ? '' : getDisplayName(currentUser)}
             />
             <AvatarFallback>
               {isCurrentUserPending ? (
                 <Skeleton className='size-full rounded-full' />
               ) : (
-                getDisplayName(currentUser).charAt(0)
+                <Identicon pubkey={currentUser.pubkey} size={40} className='size-full rounded-full ring-0' />
               )}
             </AvatarFallback>
           </Avatar>
@@ -54,14 +56,14 @@ export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
           <Link to={`/${nip19.npubEncode(currentUser.pubkey)}`}>
             <Avatar className='w-8 h-8'>
               <AvatarImage
-                src={currentUser.metadata.picture}
+                src={isAllowedAvatarUrl(currentUser.metadata.picture) ? currentUser.metadata.picture : undefined}
                 alt={isCurrentUserPending ? '' : getDisplayName(currentUser)}
               />
               <AvatarFallback>
                 {isCurrentUserPending ? (
                   <Skeleton className='size-full rounded-full' />
                 ) : (
-                  getDisplayName(currentUser)?.charAt(0) || <UserIcon />
+                  <Identicon pubkey={currentUser.pubkey} size={32} className='size-full rounded-full ring-0' />
                 )}
               </AvatarFallback>
             </Avatar>
@@ -84,7 +86,7 @@ export function AccountSwitcher({ onAddAccountClick }: AccountSwitcherProps) {
             >
               <Avatar className='w-8 h-8'>
                 <AvatarImage
-                  src={user.metadata.picture}
+                  src={isAllowedAvatarUrl(user.metadata.picture) ? user.metadata.picture : undefined}
                   alt={isPending ? '' : getDisplayName(user)}
                 />
                 <AvatarFallback>

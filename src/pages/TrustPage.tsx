@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Identicon } from '@/components/remedy/Identicon';
 import { useSeoMeta } from '@unhead/react';
 import { nip19 } from 'nostr-tools';
 import { BadgeCheck, Crown, Flag, Loader2, ShieldAlert, ShieldCheck, UserPlus, UserMinus, Users, XCircle } from 'lucide-react';
@@ -48,11 +49,12 @@ function PersonName({ pubkey, trust }: { pubkey: string; trust?: TrustState }) {
   const claimName = trust?.claims.find((c) => c.pubkey === pubkey)?.name;
   const name = claimName ?? author.data?.metadata?.name ?? shortNpub(pubkey);
   const statement = statements.get(pubkey);
-  if (!statement) return <>{name}</>;
+  const icon = <Identicon pubkey={pubkey} size={20} className="me-1.5 align-[-4px]" />;
+  if (!statement) return <>{icon}{name}</>;
   return (
     <Popover>
       <PopoverTrigger className="underline decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm">
-        {name}
+        {icon}{name}
       </PopoverTrigger>
       <PopoverContent className="w-80 space-y-1">
         <p className="text-sm font-semibold">{t('trust.howVerifies', { name })}</p>

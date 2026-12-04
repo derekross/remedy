@@ -5,6 +5,7 @@ import { Clock, Loader2, MapPin, MessageCircle } from 'lucide-react';
 
 import { Pill } from '@/components/remedy/brand/PageHeader';
 import { SealIcon } from '@/components/remedy/brand/SealBadge';
+import { PersonAvatar } from '@/components/remedy/PersonAvatar';
 import { Button } from '@/components/ui/button';
 import type { Listing } from '@/lib/remedy/listings';
 import { medicineNames } from '@/lib/remedy/medicineName';
@@ -117,7 +118,10 @@ export function ListingCard({ listing, approved, registry, isMatch, contactHref,
             <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-muted-foreground">
               {listing.expiry && <span>{t('listing.expiry', { date: ltr(listing.expiry) })}</span>}
               <span className="inline-flex items-center gap-1"><Clock className="size-3" aria-hidden />{timeAgo(listing.createdAt, t)}</span>
-              {listing.type === 'offer' && listing.image && <span dir="ltr" className="truncate">{t('listing.photoBy', { npub: shortNpub(listing.event.pubkey) })}</span>}
+              <span dir="ltr" className="inline-flex min-w-0 items-center gap-1.5">
+                <PersonAvatar pubkey={listing.event.pubkey} size={18} labelled={false} />
+                <span className="truncate">{listing.type === 'offer' && listing.image ? t('listing.photoBy', { npub: shortNpub(listing.event.pubkey) }) : shortNpub(listing.event.pubkey)}</span>
+              </span>
             </p>
           </div>
         </div>

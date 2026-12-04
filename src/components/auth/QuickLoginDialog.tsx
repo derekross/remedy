@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isAllowedAvatarUrl } from '@/lib/remedy/avatar';
 import { Loader2 } from 'lucide-react';
 import { nip19 } from 'nostr-tools';
 import { Button } from '@/components/ui/button';
@@ -43,7 +44,8 @@ export function QuickLoginDialog({
   const metadata = author.data?.metadata;
   const displayName =
     metadata?.display_name || metadata?.name || genericName(pubkey);
-  const picture = metadata?.picture;
+  // Only Remedy's own Blossom servers: any other host would learn this visitor's IP.
+  const picture = isAllowedAvatarUrl(metadata?.picture) ? metadata?.picture : undefined;
 
   const handleLogin = async () => {
     setIsLoggingIn(true);

@@ -7,6 +7,7 @@ import { BadgeCheck, ChevronRight, Copy, Download, Globe, KeyRound, Loader2, Log
 
 import AuthDialog from '@/components/auth/AuthDialog';
 import { InstallButton } from '@/components/remedy/InstallButton';
+import { ProfilePhoto } from '@/components/remedy/ProfilePhoto';
 import { KeyBackupCard } from '@/components/remedy/KeyBackupCard';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { PageHeader } from '@/components/remedy/brand/PageHeader';
@@ -25,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuthor } from '@/hooks/useAuthor';
+import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useInstallState } from '@/hooks/useInstallState';
 import { recordBackup, useKeyBackup } from '@/hooks/useKeyBackup';
 import { useLoginActions } from '@/hooks/useLoginActions';
@@ -37,6 +39,7 @@ function ProfileCard() {
   const { toast } = useToast();
   const { t } = useT();
   const { pubkey, holdsKey } = useKeyBackup();
+  const { user } = useCurrentUser();
   const author = useAuthor(pubkey);
   const saveProfile = useSaveProfile();
   const [name, setName] = useState<string | undefined>(undefined);
@@ -52,6 +55,7 @@ function ProfileCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {pubkey && <ProfilePhoto pubkey={pubkey} canPublish={Boolean(user)} />}
         <div className="space-y-2">
           <Label htmlFor="public-id">{t('settings.profile.publicId')}</Label>
           <div className="flex gap-2">
