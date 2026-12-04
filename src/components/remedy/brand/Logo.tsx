@@ -16,12 +16,27 @@ export function CartonMark({ className }: { className?: string }) {
   );
 }
 
-/** Mark + wordmark. Inherits text colour. `tile` is accepted for compatibility; the mark is always a tile now. */
+/**
+ * The wordmark: "R" with a small black subscript "x" tucked under its leg, like the
+ * pharmacy ℞ sign, then "emedy". It still reads "Remedy" (the domain is rxemedy.com).
+ * Screen readers hear "Remedy".
+ */
+export function Wordmark({ className }: { className?: string }) {
+  return (
+    <span dir="ltr" role="img" aria-label="Remedy" className={cn('inline-flex items-baseline font-bold tracking-[-0.02em] text-primary', className)}>
+      <span aria-hidden>R</span>
+      <span aria-hidden className="-ms-[0.08em] me-[0.02em] translate-y-[0.22em] text-[0.62em] font-extrabold text-foreground">x</span>
+      <span aria-hidden>emedy</span>
+    </span>
+  );
+}
+
+/** Mark + wordmark. `tile` is accepted for compatibility; the mark is always a tile now. */
 export function Logo({ className }: { className?: string; tile?: boolean }) {
   return (
     <span className={cn('inline-flex items-center gap-2 type-headline', className)}>
       <CartonMark className="size-7" />
-      Remedy
+      <Wordmark />
     </span>
   );
 }
