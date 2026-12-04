@@ -43,6 +43,7 @@ function Film() {
   const [missing, setMissing] = useState(false);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
+  const [heard, setHeard] = useState(false);
   const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   useEffect(() => {
@@ -53,12 +54,24 @@ function Film() {
 
   if (missing) return null;
 
+  /** Sound on restarts the film with sound the first time, so the story is heard from the start. */
   const toggleSound = () => {
     const v = ref.current;
     if (!v) return;
-    v.muted = !v.muted;
-    setMuted(v.muted);
-    if (v.paused) void v.play();
+    const turningOn = v.muted;
+    v.muted = !turningOn;
+    v.volume = 1;
+    if (turningOn && !heard) {
+      v.currentTime = 0;
+      setHeard(true);
+    }
+    setMuted(!turningOn);
+    v.play().catch(() => {
+      // The browser refused to play with sound: fall back to muted so the film keeps going.
+      v.muted = true;
+      setMuted(true);
+      setPlaying(false);
+    });
   };
 
   return (
@@ -75,7 +88,7 @@ function Film() {
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onError={() => setMissing(true)}
-        controls={reduced && playing}
+        controls={(reduced && playing) || heard}
       >
         <source src={VIDEO_WEBM} type="video/webm" onError={() => undefined} />
         <source src={VIDEO_MP4} type="video/mp4" onError={() => setMissing(true)} />
@@ -90,7 +103,7 @@ function Film() {
           <Play className="size-9 translate-x-0.5 fill-current" aria-hidden />
         </button>
       )}
-      {playing && (
+      {playing && !heard && (
         <button
           type="button"
           onClick={toggleSound}
