@@ -1,7 +1,7 @@
 /**
  * Remedy AI checker service.
  *
- * Receives one front photo and an optional seal photo of a medicine package,
+ * Receives one inner-seal photo and an optional box/label photo of a medicine,
  * asks a vision model (any OpenAI-compatible endpoint; local Ollama by default) what it sees, applies
  * Remedy's approval rule, and on approval signs an Attestation (kind 31871) with
  * the checker's own key. The key never leaves this service, so approvals can't
@@ -106,7 +106,7 @@ interface VisionResult {
   form: string | null;
   expiry: string | null; // YYYY-MM
   batch: string | null;
-  /** Every active ingredient printed on the box: the controlled list decides on these, not the model. */
+  /** Every active ingredient printed on the label or box: the controlled list decides on these, not the model. */
   ingredients: string[];
   sealed: boolean;
   unused: boolean;
@@ -114,28 +114,28 @@ interface VisionResult {
   confidence: number;
 }
 
-const PROMPT = `You check photos of medicine packages for a medicine-sharing app.
-Photo 1 is the front of the package. A second photo, when supplied, shows the seal or opening flap.
-The second photo is optional: its absence is not damage or opening evidence. Use only the supplied views. If they do not show enough to conclude that the package is sealed or unused, set "sealed" or "unused" to false and use low confidence instead of guessing.
-Packaging may be in Arabic, French or English.
+const PROMPT = `You check photos of medicine for a medicine-sharing app.
+Photo 1 is the required view of the medicine's inner seal or primary container, such as a bottle, blister, vial or tube. Photo 2, when supplied, is an optional box or medicine-label view that helps read the details.
+Assess the seal of the primary medicine container, NOT the outer retail box. The box may be missing, open or damaged: that alone must NOT make "sealed" false and must NOT appear in "opening_signs". An open box can contain sealed, unused medicine.
+The second photo is optional: its absence is not damage or opening evidence. Use only the supplied views. Photo 1 must show enough of the primary container and its seal or tamper-evident closure to conclude that the medicine is sealed and unused. If it does not, set "sealed" or "unused" to false and use low confidence instead of guessing.
+Labels and packaging may be in Arabic, French or English.
 
 Return ONLY a JSON object with these keys:
 - "readable": true if you can read the medicine name and strength
-- "brand": brand name on the box, or null
+- "brand": brand name on the medicine label or box, or null
 - "ingredient": the active ingredient as a lowercase international nonproprietary name (e.g. "paracetamol"), or null
 - "strength": e.g. "500 mg", or null
 - "form": one of "tablet", "capsule", "syrup", "suspension", "inhaler", "pen", "vial", "cream", or null
 - "expiry": expiry date as "YYYY-MM", or null if not visible
 - "batch": batch/lot number, or null
-- "ingredients": EVERY active ingredient printed on the box, as lowercase international nonproprietary names, e.g. ["paracetamol", "codeine phosphate"]. Combination products list each one. Read them from the box; do not guess
-- "sealed": true if the package has not been opened since it left the factory. Many boxes have no seal sticker or tamper band: a closing flap that is still glued shut and intact counts as sealed. A missing sticker is not a reason to say false.
-- "unused": true only if nothing appears to have been removed
-- "opening_signs": evidence the package was OPENED or TAMPERED WITH, only: a torn, lifted, cut or re-glued flap; a broken, cut or peeled seal sticker or tamper band; cut or re-applied tape; opened, pushed-through or empty blister pockets; loose pills; a punctured or missing bottle seal. Empty list if none.
-- "wear": cosmetic wear that does NOT mean the package was opened, listed separately: creases, wrinkles, scuffs, dents, crushed or worn corners and edges, faded or scratched print, pharmacy price or barcode stickers, pen marks. Empty list if none.
+- "ingredients": EVERY active ingredient printed on the medicine label or box, as lowercase international nonproprietary names, e.g. ["paracetamol", "codeine phosphate"]. Combination products list each one. Read them from the label or box; do not guess
+- "sealed": true only if the primary medicine container has not been opened since it left the factory. An intact foil/induction bottle seal, an unbroken tamper-evident cap or ring, an intact blister, or another intact inner factory seal can establish this. An outer box flap does not establish that the inner medicine container is sealed.
+- "unused": true only if nothing appears to have been removed from the primary medicine container
+- "opening_signs": evidence the PRIMARY medicine container was OPENED or TAMPERED WITH, only: a broken, cut or peeled inner seal; a broken tamper-evident cap or ring; opened, pushed-through or empty blister pockets; loose pills from an opened container; a punctured or missing bottle seal. Empty list if none. Never include an open or torn outer box, box flap, or box tape.
+- "wear": cosmetic wear that does NOT mean the primary medicine container was opened, listed separately: creases, wrinkles, scuffs, dents, crushed or worn corners and edges, faded or scratched print, pharmacy price or barcode stickers, pen marks. Empty list if none.
 - "confidence": 0 to 1, how sure you are about all of the above
 
-Boxes that were carried around, stored at home or sat on a pharmacy shelf are often creased or scuffed. That is normal and must NOT go in "opening_signs" and must NOT make "sealed" false.
-Be strict about real opening: if the closing flap or seal itself looks opened, set "sealed" to false. Never guess an expiry date.`;
+An open, damaged or missing outer box is allowed and is not opening evidence. Be strict about real opening of the primary medicine container: if its inner seal or tamper-evident closure looks opened, set "sealed" to false. Never guess an expiry date.`;
 
 async function askVisionModel(photos: string[]): Promise<VisionResult> {
   let raw: Partial<VisionResult> | undefined;
@@ -231,19 +231,19 @@ function cardFor(ingredient: string | null, brand: string | null): MedicineCard 
 function decide(v: VisionResult): Decision {
   const card = cardFor(v.ingredient, v.brand);
   const nowYm = new Date().toISOString().slice(0, 7);
-  if (!v.readable) return { approved: false, reason: 'Can’t read the box clearly. Retake the photo in good light.' };
-  // The list decides, not the model's opinion: same box, same answer.
+  if (!v.readable) return { approved: false, reason: 'Can’t read the medicine label clearly. Retake in good light or add the optional box/label photo.' };
+  // The list decides, not the model's opinion: same medicine, same answer.
   const controlled = controlledIngredients([v.ingredient, ...v.ingredients]);
   if (controlled.length > 0 || card?.controlled) {
     return { approved: false, reason: `Controlled medicines can’t be shared on Remedy${controlled.length ? ` (${controlled.join(', ')})` : ''}.` };
   }
   if (!card) return { approved: false, reason: 'This medicine isn’t in Remedy’s pharmacist-approved list yet.' };
-  if (v.opening_signs.length > 0) return { approved: false, reason: `The package looks opened: ${v.opening_signs.join(', ')}.` };
-  if (!v.sealed || !v.unused) return { approved: false, reason: 'Only full, unused, sealed packages can be shared.' };
+  if (v.opening_signs.length > 0) return { approved: false, reason: `The inner medicine container looks opened: ${v.opening_signs.join(', ')}.` };
+  if (!v.sealed || !v.unused) return { approved: false, reason: 'Only full, unused medicine with an intact inner seal can be shared.' };
   if (!v.expiry) return { approved: false, reason: 'Can’t see the expiry date. Include it in the photo.' };
   if (v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
   if (!v.strength) return { approved: false, reason: 'Can’t read the strength. Retake the photo.' };
-  if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Not sure enough about this package. Retake the front photo or add the optional seal view.' };
+  if (v.confidence < MIN_CONFIDENCE) return { approved: false, reason: 'Not sure enough about this medicine. Retake the inner-seal photo or add the optional box/label view.' };
   return { approved: true, reason: null, card };
 }
 
@@ -373,7 +373,7 @@ function cors(req: IncomingMessage, res: ServerResponse) {
 async function handleCheck(pubkey: string, ip: string, body: Record<string, unknown>) {
   const photos = Array.isArray(body.photos) ? body.photos.map(String) : [];
   if (photos.length < 1 || photos.length > 2 || !photos.every((p) => p.startsWith('data:image/'))) {
-    return [400, { error: 'Send one front photo and an optional seal photo as image data URLs' }] as const;
+    return [400, { error: 'Send one inner-seal photo and an optional box/label photo as image data URLs' }] as const;
   }
   rateLimit([`pk:${pubkey}`, `ip:${ip}`]);
 
@@ -388,7 +388,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   const card = decision.card;
   const form = vision.form && card.forms.includes(vision.form) ? vision.form : card.forms[0];
   const checkId = randomUUID();
-  const summary = `Sealed, unused, ${card.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
+  const summary = `Inner seal intact, unused, ${card.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
   // Lebanon's MoPH lists, from Marcel's brain: a label, never a reason to reject (boxes come from abroad too).
   const registry = matchBox(currentRegistry(), vision.brand, vision.strength, vision.form);
   if (registry.status !== 'unavailable') console.log(`[registry] ${vision.brand ?? '?'} ${vision.strength ?? ''}: ${registry.status === 'registered' ? `${registry.marketed ? 'marketed' : 'registered, not marketed'} ${registry.regNo}` : 'not on the MoPH lists'}`);

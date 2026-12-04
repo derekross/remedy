@@ -33,31 +33,32 @@ listing, never the user's main key. Content is empty: no free text.
 Attestations NIP (Nathan Day). The checker service (`checker/server.ts`) signs,
 with its own key: `["e","<offer event id>"]`, `["p","<offerer>"]`, `["s","valid"]`,
 `valid_to` and `expiration` = end of the medicine's expiry month, content = what it
-saw ("Sealed, unused, Paracetamol 500 mg tablet, exp 2027-06"). It points at the
+saw ("Inner seal intact, unused, Paracetamol 500 mg tablet, exp 2027-06"). It points at the
 exact event id, so re-publishing the listing with different details drops the
 approval. The checker only signs if the listing's tags match what it approved. Clients trust only the
 checker pubkeys they are configured with (`VITE_REMEDY_CHECKER_PUBKEYS`).
 
-The check requires a front photo and accepts an optional seal/opening-flap photo.
-A missing optional view is not opening evidence, but any visible opening or tamper
-evidence still rejects the offer; unclear photos cannot establish that a package is
-sealed, unused and in date.
+The check requires an inner-seal/primary-container photo and accepts an optional
+box/label photo. The outer box may be open, damaged or missing; only opening or
+tamper evidence on the bottle, blister or other primary medicine container rejects
+the offer. A missing optional label view is not opening evidence, but unclear
+photos cannot establish that the inner container is sealed, unused and in date.
 
 **Controlled medicines.** The model only reports the active ingredients printed on
-the box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines
-and Z-drugs, stimulants, barbiturates, pregabalin) decides, so the same box always
+the label or box; a fixed list (`src/lib/remedy/controlled.ts`: opioids, benzodiazepines
+and Z-drugs, stimulants, barbiturates, pregabalin) decides, so the same medicine always
 gets the same answer.
 
 **Lebanon MoPH registry.** When the checker can read the Ministry of Public
 Health drug lists (from the partner pharmacist's Finite brain, `checker/finite.ts`)
-and the box's brand and strength are on them, the approval carries:
+and the medicine's brand and strength are on them, the approval carries:
 
 ```json
 ["registry", "lb-moph", "<MoPH registration number>", "<list date YYYY-MM-DD>", "marketed" | "not-marketed"]
 ```
 
 and its content says so. Clients show "MoPH registered" only for this tag on an
-approval from a trusted checker key. A box that is not on the lists is still
+approval from a trusted checker key. A medicine that is not on the lists is still
 approved (medicine also comes from abroad); it just carries no tag.
 
 ## Private messages: NIP-17 (kind 14, sealed and gift-wrapped)

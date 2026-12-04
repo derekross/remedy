@@ -20,20 +20,24 @@ const TAMPER = /\b(torn|tear|tears|ripped|rip|open(ed|ing)?|lift(ed)?|cut|slit|b
 const ABSENT = /^(there is )?(no|missing|absent|without|lacks?|lacking)\b/i;
 const STICKER = /\b(seal|sticker|tamper|hologram|band)\b/i;
 const DAMAGE = /\b(torn|tear|ripped|cut|slit|broken|peel(ed)?|open(ed)?|lift(ed)?|re-?glued|re-?sealed|empty|loose|punctur\w*|removed)\b/i;
-const isNoSticker = (s: string) => ABSENT.test(s) && STICKER.test(s) && !DAMAGE.test(s);
+const PRIMARY = /\b(bottle|blister|vial|ampoule|tube|inner|primary|foil|induction|cap|ring)\b/i;
+const OUTER_BOX = /\b(box|carton|cardboard|outer\s+packag(?:e|ing)|retail\s+packag(?:e|ing))\b/i;
+const isNoSticker = (s: string) => ABSENT.test(s) && STICKER.test(s) && !DAMAGE.test(s) && !PRIMARY.test(s);
+const isOuterBoxOnly = (s: string) => OUTER_BOX.test(s) && !PRIMARY.test(s);
 
 /** Words that only describe cosmetic wear. */
 const WEAR = /\b(crease[sd]?|creasing|wrinkl\w*|scuff\w*|scratch\w*|dent(ed|s)?|worn|wear|crush(ed)?|bent|fold(ed)?|faded?|smudg\w*|dirty|stain\w*|price|barcode|sticker|label|pen|marker|ink|scuffing|rubbed|corner|edge)\b/i;
 
 /**
- * Opening signs minus pure cosmetic wear. The prompt already says wear is not
- * opening; this catches a model that lists "scuffed corner" anyway. A sign that
- * mentions any tamper word ("torn corner", "seal sticker broken") is kept.
+ * Primary-container opening signs, minus outer-box-only reports and cosmetic wear.
+ * The prompt already excludes both; these filters catch a model that includes them
+ * anyway. A sign that also names an inner container stays fail-closed.
  */
 export function tamperSigns(signs: string[]): string[] {
   return signs
     .map((s) => s.trim())
-    // "No seal sticker / tamper band visible" is not evidence: many boxes never had one (the glued flap is the seal).
-    .filter((s) => s && !isNoSticker(s))
+    .filter((s) => s && !isOuterBoxOnly(s))
+    // A generic missing sticker is not opening evidence; an explicit missing inner seal is.
+    .filter((s) => !isNoSticker(s))
     .filter((s) => TAMPER.test(s) || !WEAR.test(s));
 }

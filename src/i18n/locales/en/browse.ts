@@ -55,14 +55,14 @@ const browse = {
     title1: 'Find the medicine.',
     title2: 'Not just the brand.',
     intro: 'Neighbors sharing sealed, unused medicine.',
-    share: { kicker: 'Share', title: 'I have unused medicine', text: 'Photograph a sealed box. AI checks it.' },
+    share: { kicker: 'Share', title: 'I have unused medicine', text: 'Photograph the medicine’s inner seal. AI checks it.' },
     browse: { kicker: 'Browse', title: 'See what’s available', text: 'Sealed medicine near you.' },
     need: { kicker: 'Need', title: 'I need medicine', text: 'Any brand with the same active ingredient.' },
     principles: 'No prescriptions · No sales · Rough areas only',
   },
   board: {
     title: 'Listings',
-    intro: 'Sealed packages, checked by AI.',
+    intro: 'Sealed medicine, checked by AI.',
     all: 'All',
   },
 };

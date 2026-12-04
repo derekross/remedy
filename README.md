@@ -12,11 +12,13 @@ needs it" posts were deleted by the platform they used.
 
 ## How it works
 
-- **Share (offers):** take one front photo of a sealed package, with an optional
-  seal/opening-flap photo when that adds useful evidence. Photos are re-encoded on
-  the phone to strip location data. The **AI checker** reads
-  the box (ingredient, strength, form, expiry) and approves only full, unused, in-date,
-  non-controlled medicine that matches a medicine card. There is no manual posting.
+- **Share (offers):** take one photo of the medicine's inner seal or primary
+  container, with an optional box/label photo for readable details. An open or
+  missing outer box is okay when the bottle, blister or other inner container is
+  sealed and unused. Photos are re-encoded on the phone to strip location data.
+  The **AI checker** reads the label (ingredient, strength, form, expiry) and
+  approves only full, unused, in-date, non-controlled medicine that matches a
+  medicine card. There is no manual posting.
 - **Need:** pick a medicine from the medicine cards. The request is signed by a
   **one-time key**, so it can't be tied to anyone's account. Only the medicine and a
   rough area (about 20 km) are public.
