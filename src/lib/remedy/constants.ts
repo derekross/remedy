@@ -1,4 +1,5 @@
 // Pure protocol values live in protocol.ts so the checker (plain Node) can import them.
+export { GEOHASH_PRECISION } from './protocol.ts';
 export { APP_TAG, BRAND_NAMESPACE, INGREDIENT_NAMESPACE, KIND_APP_DATA } from './protocol.ts';
 /** Shared Remedy protocol constants. See NIP.md at the repo root. */
 
@@ -11,8 +12,6 @@ export const OFFER_TAG = 'medex-have';
 export const NEED_TAG = 'medex-need';
 
 
-/** Geohash precision allowed in public listings (about 20–40 km cells). Never finer. */
-export const GEOHASH_PRECISION = 4;
 
 /**
  * Pubkeys of AI checker services whose approvals Remedy trusts. Offers without a

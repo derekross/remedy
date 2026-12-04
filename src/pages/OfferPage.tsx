@@ -17,9 +17,9 @@ import { Label } from '@/components/ui/label';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useToast } from '@/hooks/useToast';
 import { useUploadFile } from '@/hooks/useUploadFile';
-import { areaGeohash, findArea, nearestArea, type Area } from '@/lib/remedy/areas';
+import { areaGeohash, type Area } from '@/lib/remedy/areas';
+import { useLocateArea } from '@/hooks/useLocateArea';
 import { AreaPicker } from '@/components/remedy/AreaPicker';
-import { locate } from '@/lib/remedy/location';
 import { useT, type Key } from '@/i18n';
 import { checkPackage, requestApproval, type CheckResult } from '@/lib/remedy/checker';
 import { KIND_LISTING } from '@/lib/remedy/constants';
@@ -151,8 +151,8 @@ const OfferPage = () => {
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<CheckResult | null>(null);
   const [area, setArea] = useState<Area>();
+  const { locateArea, locating } = useLocateArea();
   /** Picks a preset by name ("use my location" snaps to the nearest preset). */
-  const setAreaName = (name: string) => setArea(findArea(name));
   const [publishing, setPublishing] = useState(false);
 
   const pick = async (slot: Slot, file: File) => {
@@ -196,14 +196,16 @@ const OfferPage = () => {
 
   const useMyLocation = async () => {
     try {
-      const { lat, lon } = await locate();
-      setAreaName(nearestArea(lat, lon).name);
+      setArea(await locateArea());
     } catch (e) {
       toast(e === 'denied'
         ? { title: t('common.location.denied'), description: t('common.location.deniedHelp') }
-        : { title: t('offer.toast.locationError'), description: t('offer.toast.locationErrorHelp') });
+        : e === 'no_town'
+          ? { title: t('common.location.noTown'), description: t('common.location.noTownHelp') }
+          : { title: t('offer.toast.locationError'), description: t('offer.toast.locationErrorHelp') });
     }
   };
+
 
   const publish = async () => {
     if (!user || !result?.approved || !area || !photos.front) return;
@@ -349,6 +351,7 @@ const OfferPage = () => {
                     onChange={setArea}
                     labelledBy="offer-area"
                     onUseLocation={useMyLocation}
+                    locating={locating}
                     useLocationLabel={t('offer.area.useLocation')}
                   />
                   <p className="text-sm text-muted-foreground">{t('offer.area.help')}</p>

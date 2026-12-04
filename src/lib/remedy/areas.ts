@@ -1,4 +1,4 @@
-import { GEOHASH_PRECISION } from './constants';
+import { GEOHASH_PRECISION } from './protocol.ts';
 
 /**
  * Preset areas. Listings carry only an area name and a 4-character geohash;
@@ -52,6 +52,29 @@ export function encodeGeohash(lat: number, lon: number, precision = GEOHASH_PREC
   return hash;
 }
 
+/**
+ * Bounds of a geohash cell, cut to GEOHASH_PRECISION first so a too-precise tag
+ * can never become a precise square on the map. Undefined for invalid input.
+ */
+export interface Bounds { south: number; west: number; north: number; east: number }
+
+export function geohashBounds(hash: string): Bounds | undefined {
+  const h = hash.toLowerCase().slice(0, GEOHASH_PRECISION);
+  if (!h || [...h].some((c) => !BASE32.includes(c))) return undefined;
+  let south = -90, north = 90, west = -180, east = 180;
+  let even = true;
+  for (const c of h) {
+    const v = BASE32.indexOf(c);
+    for (let bit = 4; bit >= 0; bit--) {
+      const on = (v >> bit) & 1;
+      if (even) { const mid = (west + east) / 2; if (on) west = mid; else east = mid; }
+      else { const mid = (south + north) / 2; if (on) south = mid; else north = mid; }
+      even = !even;
+    }
+  }
+  return { south, west, north, east };
+}
+
 export function areaGeohash(area: Area): string {
   return encodeGeohash(area.lat, area.lon);
 }
@@ -71,6 +94,30 @@ export function placeArea(p: { name: string; label?: string; country: string; la
 /** Same area (presets by name; searched places by name and ~20 km cell). */
 export function sameArea(a: Area | undefined, b: Area | undefined): boolean {
   return Boolean(a && b && a.name === b.name && areaGeohash(a) === areaGeohash(b));
+}
+
+/**
+ * A position rounded to a ~5 km grid (0.05°): all that leaves the device for
+ * "Use my location", to name the town. Listings still publish only the ~20 km cell.
+ */
+export function lookupPoint(lat: number, lon: number): { lat: number; lon: number } {
+  const r = (x: number) => Number((Math.round(x / 0.05) * 0.05).toFixed(2));
+  return { lat: r(lat), lon: r(lon) };
+}
+
+/** Kilometres between two positions (haversine). */
+export function distanceKm(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** A preset area only if it's really close (same metro area); otherwise none. */
+export function nearbyPreset(lat: number, lon: number, maxKm = 40): Area | undefined {
+  const a = nearestArea(lat, lon);
+  return distanceKm(a, { lat, lon }) <= maxKm ? a : undefined;
 }
 
 /** Nearest preset area to a position (haversine). */

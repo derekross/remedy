@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { searchPlaces, toPlaces, validatePlaces } from './places.ts';
+import { searchPlaces, toPlaces, validatePlaces, lookupPoint, toLocatedPlace, validateLocate } from './places.ts';
 
 const r = (name: string, addresstype: string, lat: number, lon: number, address: Record<string, string> = {}) => ({
   name, addresstype, lat: String(lat), lon: String(lon), address: { country: 'Lebanon', country_code: 'lb', ...address },
@@ -63,5 +63,29 @@ describe('searchPlaces', () => {
     expect(calls[1].at - calls[0].at).toBeGreaterThanOrEqual(1100);
     expect(Object.keys(calls[0].headers).map((h) => h.toLowerCase()).sort()).toEqual(['accept', 'user-agent']);
     expect(calls[0].url).toContain('accept-language=en');
+  });
+});
+
+describe('locate (Use my location)', () => {
+  it('only ever looks up a point rounded to the ~5 km grid', () => {
+    const a = lookupPoint(48.8566, 2.3522); // Paris
+    expect(a).toEqual({ lat: 48.85, lon: 2.35, key: '48.85,2.35' });
+    expect(lookupPoint(48.8601, 2.3601)).toEqual(a); // a few hundred metres away: same point
+    expect(lookupPoint(-33.8688, 151.2093)).toEqual({ lat: -33.85, lon: 151.2, key: '-33.85,151.2' });
+  });
+  it('validates lat/lon', () => {
+    expect(validateLocate({ lat: 32.75, lon: -97.33, lang: 'fr' })).toEqual({ lat: 32.75, lon: -97.33, lang: 'fr' });
+    expect(validateLocate({ lat: 'x', lon: 1 })).toBeTypeOf('string');
+    expect(validateLocate({ lat: 91, lon: 0 })).toBeTypeOf('string');
+  });
+  it('names the town, placed at the cell centre (never the looked-up point)', () => {
+    const centre = { lat: 32.783, lon: -97.207 };
+    const p = toLocatedPlace({ address: { city: 'Fort Worth', county: 'Tarrant County', state: 'Texas', country: 'United States', country_code: 'us', road: 'Main St', postcode: '76102' } }, centre);
+    expect(p).toEqual({ name: 'Fort Worth', label: 'Fort Worth, Texas, United States', country: 'US', lat: 32.783, lon: -97.207 });
+    expect(JSON.stringify(p)).not.toMatch(/Main St|76102/);
+  });
+  it('returns nothing for the sea or an error', () => {
+    expect(toLocatedPlace({ error: 'Unable to geocode' }, { lat: 0, lon: 0 })).toBeUndefined();
+    expect(toLocatedPlace({ address: { country: 'x' } }, { lat: 0, lon: 0 })).toBeUndefined();
   });
 });

@@ -126,3 +126,9 @@ export async function searchPlaces(signer: NostrSigner, q: string, lang: string)
   const { places } = await post<{ places: PlaceResult[] }>(signer, '/places', { q, lang });
   return places;
 }
+
+/** The town around a position ("Use my location"). Send only a point rounded to ~5 km (see lookupPoint). */
+export async function locateTown(signer: NostrSigner, lat: number, lon: number, lang: string): Promise<PlaceResult | null> {
+  const { place } = await post<{ place: PlaceResult | null }>(signer, '/locate', { lat, lon, lang });
+  return place;
+}
