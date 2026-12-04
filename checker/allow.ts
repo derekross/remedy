@@ -13,6 +13,12 @@
  *     500 mg + caffeine 30 mg + codeine 8 mg), which Lebanon sells without a
  *     prescription. Any other combination with codeine (co-codamol, plain codeine)
  *     stays controlled.
+ *  0b. Codeine combinations (Derek, 2026-12-04, "allow low-dose codeine combinations"):
+ *     codeine mixed with at least one other active ingredient (cold and flu tablets,
+ *     co-codamol type painkillers) is not refused for the codeine, as long as the
+ *     combination is on the Ministry lists (rule 3). Plain codeine stays controlled,
+ *     and so does any combination with another controlled substance. Strength is not
+ *     checked: the label's per-ingredient doses aren't read reliably.
  *  1. Controlled → refused: Law 673 tables 1–3 from the brain (by substance),
  *     plus Remedy's own hard-coded list as a safety net. Table 4 precursors
  *     (pseudoephedrine) are not Marcel's controlled tier and pass.
@@ -123,9 +129,18 @@ const controlledNames = (l: Lists, texts: readonly (string | null | undefined)[]
 /** Exactly the ingredient combination of an OTC-list product (rule 0 above). */
 export const isOtcCombo = (l: Lists, inns: readonly string[]): boolean => inns.length > 0 && Boolean(l.otc?.combos.has(innKey(inns)));
 
-/** Controlled substances in a box, unless its combination is an OTC-list product (Marcel: OTC list first). */
-const controlledUnlessOtc = (l: Lists, inns: readonly string[], texts: readonly (string | null | undefined)[]) =>
-  isOtcCombo(l, inns) ? [] : controlledNames(l, texts);
+/** Codeine plus at least one other active ingredient (rule 0b). */
+export const isCodeineCombo = (inns: readonly string[]): boolean => inns.length >= 2 && inns.includes('codeine');
+
+/**
+ * Controlled substances that refuse a box: none for an OTC-list combination (Marcel:
+ * OTC list first), and codeine doesn't count inside a codeine combination (rule 0b).
+ */
+const controlledUnlessOtc = (l: Lists, inns: readonly string[], texts: readonly (string | null | undefined)[]) => {
+  if (isOtcCombo(l, inns)) return [];
+  const found = controlledNames(l, texts);
+  return isCodeineCombo(inns) ? found.filter((c) => c !== 'codeine') : found;
+};
 
 export function allowedMedicine(read: MedicineRead, l: Lists): Allowed | Refused {
   const brand = read.brand?.trim() || null;
@@ -150,9 +165,10 @@ export function allowedMedicine(read: MedicineRead, l: Lists): Allowed | Refused
 
   const key = innKey(inns);
   let tier = tierOf(l, key);
-  // While the ingredient index is still being built: a box whose own brand is a Ministry
-  // brand not indexed yet passes as prescription (its combination is, by definition, listed).
-  if (!tier && rows.length && !l.index?.brands.has(brandKey(rows[0].brand))) tier = 'rx';
+  // A box whose own brand is a Ministry brand with no known ingredients (not indexed yet, or
+  // the model didn't know it, e.g. 123 COLD AND FLU) passes as prescription: its combination
+  // is, by definition, the listed one.
+  if (!tier && rows.length && !l.index?.brands.get(brandKey(rows[0].brand))?.length) tier = 'rx';
   if (!tier && otc) tier = 'otc';
   if (!tier) return { ok: false, reason: 'not_listed', name: prettyMedicineKey(key) };
 

@@ -1,6 +1,6 @@
 import { buildRegistry, type RegistryEntry } from './registry.ts';
 
-const row = (brand: string, strength: string, form: string, marketed = true): RegistryEntry =>
+export const row = (brand: string, strength: string, form: string, marketed = true): RegistryEntry =>
   ({ brand, strength, presentation: '', form, manufacturer: 'M', country: 'X', regNo: `${brand}-${strength}`, marketed });
 
 /** A tiny Ministry list for tests, shaped like the real one (brands, no ingredients). */
