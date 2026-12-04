@@ -16,6 +16,13 @@ repository: https://github.com/derekross/remedy
 website: https://rxemedy.net
 release_source: https://github.com/derekross/remedy
 icon: ./public/icons/icon-512.png
+images:
+  - ./docs/screenshots/1-landing.jpg
+  - ./docs/screenshots/2-browse.jpg
+  - ./docs/screenshots/3-need-search.jpg
+  - ./docs/screenshots/4-offer.jpg
+  - ./docs/screenshots/5-listings.jpg
+  - ./docs/screenshots/6-impact.jpg
 tags:
   - health
   - medicine
