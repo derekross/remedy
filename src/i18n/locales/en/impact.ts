@@ -6,7 +6,6 @@ const impact = {
   },
   eyebrow: 'Live from the Nostr network',
   title: 'Remedy, right now',
-  lead: 'Every number on this page is a public event. Nothing is estimated, and you can check each one yourself.',
   since: 'Since {date}',
   status: {
     live: 'Live',

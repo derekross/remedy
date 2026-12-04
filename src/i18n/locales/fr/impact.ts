@@ -6,7 +6,6 @@ const impact = {
   },
   eyebrow: 'En direct du réseau Nostr',
   title: 'Remedy, en ce moment',
-  lead: 'Chaque chiffre de cette page est un événement public. Rien n’est estimé, et vous pouvez tout vérifier vous-même.',
   since: 'Depuis le {date}',
   status: {
     live: 'En direct',

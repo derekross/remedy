@@ -326,7 +326,6 @@ export default function ImpactPage() {
           <h1 className="mt-2 text-[44px] font-bold leading-[1.04] tracking-[-0.035em] rtl:leading-[1.3] rtl:tracking-normal sm:text-[64px]">
             {t('impact.title')}
           </h1>
-          <p className="mt-4 max-w-2xl text-pretty text-lg leading-relaxed text-muted-foreground sm:text-xl">{t('impact.lead')}</p>
           {devMode && <p className="mt-3 text-[15px] font-semibold text-caution-ink">{t('impact.devMode')}</p>}
         </div>
 
