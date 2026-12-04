@@ -21,6 +21,7 @@ const common = {
     choose: 'Choose language',
     auto: 'Automatic (phone language)',
   },
+  location: { denied: 'Location is blocked for this site', deniedHelp: 'Allow location in your browser’s site settings, or pick your area.' },
   install: {
     notNow: 'Not now',
     iosStep1: 'Tap',

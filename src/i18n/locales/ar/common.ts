@@ -23,6 +23,7 @@ const common: Translation<typeof en> = {
     choose: 'اختر اللغة',
     auto: 'تلقائي (لغة الهاتف)',
   },
+  location: { denied: 'الموقع محظور لهذا الموقع', deniedHelp: 'اسمح بالموقع من إعدادات المتصفح، أو اختر منطقتك.' },
   install: {
     notNow: 'ليس الآن',
     iosStep1: 'اضغط',

@@ -34,5 +34,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The AI checker photographs the box with the camera (getUserMedia in the web view). -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- "Use my approximate area": coarse only, snapped to a city on the device. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>
