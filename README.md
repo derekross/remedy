@@ -10,6 +10,15 @@ needs it" posts were deleted by the platform they used.
 
 > Not medical advice. Ask a pharmacist.
 
+<p align="center">
+  <img src="docs/screenshots/1-landing.jpg" width="160" alt="Remedy home screen">
+  <img src="docs/screenshots/2-browse.jpg" width="160" alt="Browse: share, find or ask for medicine">
+  <img src="docs/screenshots/3-need-search.jpg" width="160" alt="Asking for Panadol: brands matched by active ingredient">
+  <img src="docs/screenshots/4-offer.jpg" width="160" alt="Sharing medicine: photograph the sealed pack">
+  <img src="docs/screenshots/5-listings.jpg" width="160" alt="Listings near you, each checked by the AI">
+  <img src="docs/screenshots/6-impact.jpg" width="160" alt="Live impact numbers from the Nostr network">
+</p>
+
 ## How it works
 
 Live at [rxemedy.net](https://rxemedy.net): the homepage explains Remedy, and
