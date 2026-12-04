@@ -117,7 +117,7 @@ export function rowsForBrand(reg: Registry, brand: string): RegistryEntry[] {
 
 /** Remedy's forms → words in the MoPH "Form" column. */
 const FORM_WORDS: Record<string, string[]> = {
-  tablet: ['tablet', 'caplet'], capsule: ['capsule'], syrup: ['syrup'], suspension: ['suspension'],
+  tablet: ['fct', 'tablet', 'caplet'], capsule: ['capsule'], syrup: ['syrup'], suspension: ['suspension'],
   inhaler: ['inhal', 'aerosol'], pen: ['pen', 'injection', 'injectable'], vial: ['vial', 'injection', 'injectable'], cream: ['cream'],
 };
 

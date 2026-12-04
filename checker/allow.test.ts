@@ -1,67 +1,91 @@
 import { describe, expect, it } from 'vitest';
 
-import { allowedMedicine, brandChoice, keyForBrand } from './allow.ts';
-import { REG } from './fixtures.test-helpers.ts';
+import { allowedMedicine, brandChoice, genericChoices, type Lists } from './allow.ts';
+import { buildIndex } from './ingredients.ts';
+import { parseLaw673, parseOtc } from './rules.ts';
+import { INNS, LAW673_CSV, OTC_CSV, REG_INN } from './fixtures.test-helpers.ts';
 
+const L: Lists = { reg: REG_INN, index: buildIndex(REG_INN, INNS), otc: parseOtc(OTC_CSV, '2018'), law673: parseLaw673(LAW673_CSV, '2019') };
 const read = (o: Partial<Parameters<typeof allowedMedicine>[0]>) =>
   ({ brand: null, ingredient: null, ingredients: [], strength: null, form: null, ...o });
 
-describe('allowedMedicine (the Ministry list is the only allow list)', () => {
-  it('accepts a registered combination brand, keyed by its ingredients in any order', () => {
-    const a = allowedMedicine(read({ brand: 'Nebilet Plus', ingredient: 'nebivolol', ingredients: ['Nebivolol hydrochloride', 'hydrochlorothiazide'], strength: '5 mg/12.5 mg', form: 'tablet' }), REG);
-    expect(a).toMatchObject({ ok: true, key: 'hydrochlorothiazide + nebivolol', brand: 'nebilet plus', nameEn: 'Hydrochlorothiazide + Nebivolol' });
-    const b = allowedMedicine(read({ brand: 'NEBILET PLUS', ingredients: ['hydrochlorothiazide', 'nebivolol'] }), REG);
-    expect(b.ok && b.key).toBe('hydrochlorothiazide + nebivolol');
+describe('allowedMedicine (Marcel tiers 1 and 2, by active ingredient)', () => {
+  it('accepts a US store brand by its ingredient: CVS acetaminophen is paracetamol, which is OTC', () => {
+    const a = allowedMedicine(read({ brand: 'CVS Health', ingredient: 'acetaminophen', ingredients: ['acetaminophen'], strength: '500 mg', form: 'tablet' }), L);
+    expect(a).toMatchObject({ ok: true, key: 'paracetamol', tier: 'otc', brand: '', nameAr: 'باراسيتامول' });
+    expect(a.ok && a.registry).toBeUndefined();
+    expect(a.ok && a.products).toEqual([{ strength: '500mg', form: 'tablet' }]);
   });
-  it('uses a seed card only for translations', () => {
-    const a = allowedMedicine(read({ brand: 'Panadol', ingredient: 'paracetamol', ingredients: ['paracetamol'], strength: '500 mg' }), REG);
-    expect(a).toMatchObject({ ok: true, key: 'paracetamol', nameAr: 'باراسيتامول' });
+  it('accepts a prescription medicine whose ingredients match a marketed product, in any order', () => {
+    const a = allowedMedicine(read({ brand: 'Nebilet Plus', ingredients: ['Nebivolol hydrochloride', 'hydrochlorothiazide'], strength: '5 mg/12.5 mg', form: 'tablet' }), L);
+    expect(a).toMatchObject({ ok: true, key: 'hydrochlorothiazide + nebivolol', tier: 'rx', brand: 'nebilet plus', registry: { status: 'registered' } });
+    expect(allowedMedicine(read({ brand: 'Generic Pharma', ingredients: ['nebivolol'] }), L)).toMatchObject({ ok: true, key: 'nebivolol', tier: 'rx' });
   });
-  it('refuses a seed-card medicine whose brand is not on the Ministry lists', () => {
-    expect(allowedMedicine(read({ brand: 'Tylenol', ingredient: 'paracetamol', ingredients: ['paracetamol'] }), REG))
-      .toEqual({ ok: false, reason: 'not_listed', name: 'Tylenol' });
+  it('needs the exact combination, not each part listed separately', () => {
+    // Ibuprofen and paracetamol are each listed; together they are not.
+    expect(allowedMedicine(read({ brand: 'Combogesic', ingredients: ['paracetamol', 'ibuprofen'] }), L))
+      .toEqual({ ok: false, reason: 'not_listed', name: 'Ibuprofen + Paracetamol' });
   });
-  it('accepts a registered brand at another strength (the brand is on the list)', () => {
-    expect(allowedMedicine(read({ brand: 'Nebilet', ingredients: ['nebivolol'], strength: '10 mg' }), REG)).toMatchObject({ ok: true, key: 'nebivolol' });
+  it('counts only marketed products for prescription medicines (registered but not marketed is "not available")', () => {
+    expect(allowedMedicine(read({ brand: 'Somebrand', ingredients: ['oldamine'] }), L)).toMatchObject({ ok: false, reason: 'not_listed' });
   });
-  it('keys by brand when no ingredient was read, or by a seed card brand', () => {
-    expect(allowedMedicine(read({ brand: 'Nebilet Plus' }), REG)).toMatchObject({ ok: true, key: 'brand:nebilet plus', nameEn: 'Nebilet Plus' });
-    expect(allowedMedicine(read({ brand: 'Panadol' }), REG)).toMatchObject({ ok: true, key: 'paracetamol' });
+  it('uses the OTC list as the authority for OTC combinations ("Vitamin C" is ascorbic acid)', () => {
+    expect(allowedMedicine(read({ brand: 'Any', ingredients: ['acetylcysteine', 'ascorbic acid'] }), L)).toMatchObject({ ok: true, tier: 'otc', key: 'acetylcysteine + ascorbic acid' });
   });
-  it('blocks controlled medicines even when registered, by ingredient or brand words', () => {
-    expect(allowedMedicine(read({ brand: 'Solpadeine', ingredients: ['paracetamol', 'codeine phosphate'] }), REG)).toMatchObject({ ok: false, reason: 'controlled' });
-    expect(allowedMedicine(read({ brand: 'Paracetamol Codeine' }), REG)).toMatchObject({ ok: false, reason: 'controlled' });
+  it('blocks controlled medicines from Law 673 tables 1–3, and from Remedy’s own list as a safety net', () => {
+    expect(allowedMedicine(read({ brand: 'Co-codamol', ingredients: ['paracetamol', 'codeine phosphate'] }), L)).toMatchObject({ ok: false, reason: 'controlled', controlled: ['codeine'] });
+    expect(allowedMedicine(read({ brand: 'X', ingredients: ['methylphenidate'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(allowedMedicine(read({ brand: 'X', ingredients: ['chlordiazepoxide'] }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(allowedMedicine(read({ brand: 'X', ingredients: ['tramadol'] }), L)).toMatchObject({ ok: false, reason: 'controlled', controlled: ['tramadol'] });
+    expect(allowedMedicine(read({ brand: 'Paracetamol Codeine' }), L)).toMatchObject({ ok: false, reason: 'controlled' });
+    // A listed brand read without ingredients: its known ingredients are checked too.
+    expect(allowedMedicine(read({ brand: 'Solpadeine' }), L)).toMatchObject({ ok: false, reason: 'controlled' });
   });
-  it('fails closed without the list, and refuses unknown or nameless medicines', () => {
-    expect(allowedMedicine(read({ brand: 'Nebilet Plus', ingredients: ['nebivolol'] }), undefined)).toEqual({ ok: false, reason: 'unavailable' });
-    expect(allowedMedicine(read({ brand: 'Zzyzxol', ingredients: ['zzyzxamine'] }), REG)).toEqual({ ok: false, reason: 'not_listed', name: 'Zzyzxol' });
-    expect(allowedMedicine(read({ ingredients: ['nebivolol'] }), REG)).toEqual({ ok: false, reason: 'not_listed', name: 'nebivolol' });
-    expect(allowedMedicine(read({}), REG)).toEqual({ ok: false, reason: 'unreadable' });
+  it('lets Law 673 table 4 precursors through, noting them', () => {
+    expect(allowedMedicine(read({ brand: 'Sudafed', ingredients: ['pseudoephedrine hydrochloride'] }), L)).toMatchObject({ ok: true, tier: 'rx', precursors: ['pseudoephedrine'] });
   });
-});
-
-describe('keyForBrand', () => {
-  it('maps a seed card brand to its ingredient, anything else to a brand key', () => {
-    expect(keyForBrand('PANADOL').key).toBe('paracetamol');
-    expect(keyForBrand('NEBILET PLUS').key).toBe('brand:nebilet plus');
+  it('uses a listed brand’s known ingredients when none were read, else asks for the ingredient panel', () => {
+    expect(allowedMedicine(read({ brand: 'Nebilet Plus' }), L)).toMatchObject({ ok: true, key: 'hydrochlorothiazide + nebivolol' });
+    expect(allowedMedicine(read({ brand: 'Adol' }), L)).toMatchObject({ ok: true, key: 'paracetamol', tier: 'otc' });
+    expect(allowedMedicine(read({ brand: 'CVS Health' }), L)).toEqual({ ok: false, reason: 'no_ingredient', name: 'CVS Health' });
+  });
+  it('passes a marketed brand the index has not reached yet', () => {
+    expect(allowedMedicine(read({ brand: 'Notyet', ingredients: ['newamine'] }), L)).toMatchObject({ ok: true, key: 'newamine', tier: 'rx' });
+  });
+  it('fails closed without the Ministry list or Law 673, and refuses unknowns', () => {
+    expect(allowedMedicine(read({ ingredients: ['nebivolol'] }), { ...L, law673: undefined })).toEqual({ ok: false, reason: 'unavailable' });
+    expect(allowedMedicine(read({ ingredients: ['nebivolol'] }), { ...L, reg: undefined })).toEqual({ ok: false, reason: 'unavailable' });
+    expect(allowedMedicine(read({ brand: 'Zorvex', ingredients: ['zorvexamide'] }), L)).toEqual({ ok: false, reason: 'not_listed', name: 'Zorvexamide' });
+    expect(allowedMedicine(read({}), L)).toEqual({ ok: false, reason: 'unreadable' });
   });
 });
 
 describe('brandChoice (a brand picked from the Ministry list for a need)', () => {
-  it('keys the need by the ingredients the model knows for the brand', () => {
-    expect(brandChoice(REG, 'NEBILET PLUS', ['nebivolol', 'hydrochlorothiazide'])).toMatchObject({
-      ok: true, choice: { ingredient: 'hydrochlorothiazide + nebivolol', brand: 'NEBILET PLUS', brandKey: 'nebilet plus', products: [{ strength: '5mg/12.5mg', form: 'tablet' }, { strength: '5mg/25mg', form: 'tablet' }] },
+  it('keys the need by the indexed ingredients, with the tier', () => {
+    expect(brandChoice(L, 'NEBILET PLUS', null)).toMatchObject({
+      ok: true, choice: { ingredient: 'hydrochlorothiazide + nebivolol', brand: 'NEBILET PLUS', brandKey: 'nebilet plus', tier: 'rx', products: [{ strength: '5mg/12.5mg', form: 'tablet' }, { strength: '5mg/25mg', form: 'tablet' }] },
     });
-    expect(brandChoice(REG, 'PANADOL', ['paracetamol'])).toMatchObject({ ok: true, choice: { ingredient: 'paracetamol', nameAr: 'باراسيتامول' } });
+    expect(brandChoice(L, 'ADOL', null)).toMatchObject({ ok: true, choice: { ingredient: 'paracetamol', tier: 'otc', nameAr: 'باراسيتامول' } });
   });
   it('refuses a registered brand whose ingredients are controlled', () => {
-    expect(brandChoice(REG, 'SOLPADEINE', ['paracetamol', 'codeine phosphate', 'caffeine'])).toMatchObject({ ok: false, reason: 'controlled' });
+    expect(brandChoice(L, 'SOLPADEINE', null)).toMatchObject({ ok: false, reason: 'controlled' });
   });
-  it('falls back to the brand key when the model does not know the brand', () => {
-    expect(brandChoice(REG, 'NEBILET', null)).toMatchObject({ ok: true, choice: { ingredient: 'brand:nebilet', nameEn: 'Nebilet' } });
+  it('uses the model’s answer only for a brand not indexed yet, and keys by brand when nobody knows it', () => {
+    expect(brandChoice(L, 'NOTYET', ['newamine'])).toMatchObject({ ok: true, choice: { ingredient: 'newamine', tier: 'rx' } });
+    expect(brandChoice(L, 'NOTYET', null)).toMatchObject({ ok: true, choice: { ingredient: 'brand:notyet', tier: 'rx' } });
   });
-  it('refuses brands not on the list, and everything without the list', () => {
-    expect(brandChoice(REG, 'ALEVE', ['naproxen'])).toEqual({ ok: false, reason: 'not_listed', name: 'ALEVE' });
-    expect(brandChoice(undefined, 'NEBILET', ['nebivolol'])).toEqual({ ok: false, reason: 'unavailable' });
+  it('refuses brands not on the list, not marketed, and everything without the lists', () => {
+    expect(brandChoice(L, 'ALEVE', ['naproxen'])).toEqual({ ok: false, reason: 'not_listed', name: 'ALEVE' });
+    expect(brandChoice(L, 'ONLYOLD', null)).toMatchObject({ ok: false, reason: 'not_listed' });
+    expect(brandChoice({}, 'NEBILET', ['nebivolol'])).toEqual({ ok: false, reason: 'unavailable' });
+  });
+});
+
+describe('genericChoices (typing an ingredient in the Need form)', () => {
+  it('finds a medicine by its generic name, US names included, never a controlled one', () => {
+    expect(genericChoices(L, 'paracetamol').map((m) => m.ingredient)).toEqual(['paracetamol']);
+    expect(genericChoices(L, 'acetaminophen')[0]).toMatchObject({ ingredient: 'paracetamol', generic: true, brandKey: '', tier: 'otc' });
+    expect(genericChoices(L, 'nebiv').map((m) => m.ingredient)).toEqual(['nebivolol', 'hydrochlorothiazide + nebivolol']);
+    expect(genericChoices(L, 'codeine')).toEqual([]);
   });
 });

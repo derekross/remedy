@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { brandKey, brandsInQuestion, brandSummary, buildRegistry, entriesFromCsv, matchBox, parseCsv, strengthMg } from './registry.ts';
+import { appForm, brandKey, brandsInQuestion, brandSummary, buildRegistry, entriesFromCsv, matchBox, parseCsv, strengthMg } from './registry.ts';
 
 const MARKETED = `Code,Registration number,Brand name,Strength,Presentation,Form,Agent,Manufacturer,Country,Public Price LL
 3740,78846/98,ADOL,500mg,24,Caplet,Pharmanet,Julphar,United Arab Emirates,81974.39
@@ -63,5 +63,13 @@ describe('Assistant sources', () => {
     expect(text).toContain('78846/98');
     expect(text).not.toMatch(/81974|LBP|price/i);
     expect(brandSummary(reg, 'FOOBAR')).toContain('NOT marketed');
+  });
+});
+
+describe('appForm', () => {
+  it('maps MoPH forms, abbreviations included, to the app’s forms', () => {
+    expect(appForm('Tablet, film coated')).toBe('tablet');
+    expect(appForm('FCT')).toBe('tablet');
+    expect(appForm('Suppository')).toBe('suppository');
   });
 });

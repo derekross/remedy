@@ -55,6 +55,12 @@ export function MedicinePicker({ value, onChange, labelledBy }: { value: Medicin
 
   // Picking a brand asks the checker for its active ingredients: controlled medicines are refused there.
   const choose = async (m: MedicineChoice) => {
+    // A generic pick is already resolved (ingredients known, controlled ones never offered).
+    if (m.generic) {
+      onChange(m);
+      setQuery('');
+      return;
+    }
     setResolving(m.brandKey);
     setRefusal(undefined);
     try {
@@ -63,7 +69,7 @@ export function MedicinePicker({ value, onChange, labelledBy }: { value: Medicin
         onChange(r);
         setQuery('');
       } else {
-        setRefusal(r.reason === 'controlled' ? t('need.photo.controlled') : r.reason === 'unavailable' ? t('need.photo.unavailable') : t('need.medicineSearch.empty'));
+        setRefusal(r.reason === 'controlled' ? t('need.photo.controlled') : r.reason === 'unavailable' ? t('need.photo.unavailable') : r.reason === 'no_ingredient' ? t('need.photo.noIngredient') : t('need.medicineSearch.empty'));
       }
     } catch {
       setRefusal(t('need.medicineSearch.failed'));
@@ -77,8 +83,10 @@ export function MedicinePicker({ value, onChange, labelledBy }: { value: Medicin
       <div className="flex items-center gap-3 rounded-2xl bg-card p-3 shadow-sm ring-1 ring-black/[0.06]" aria-labelledby={labelledBy}>
         <Pill className="size-5 shrink-0 text-tint" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold" dir="auto">{value.brand}</p>
-          {name(value).toLowerCase() !== value.brand.toLowerCase() && <p className="truncate text-sm text-muted-foreground" dir="auto">{name(value)}</p>}
+          <p className="font-semibold" dir="auto">{value.generic ? name(value) : value.brand}</p>
+          {value.generic
+            ? <p className="truncate text-sm text-muted-foreground" dir="auto">{t('need.medicineSearch.anyBrand')}{value.tier ? ` · ${t(value.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')}` : ''}</p>
+            : name(value).toLowerCase() !== value.brand.toLowerCase() && <p className="truncate text-sm text-muted-foreground" dir="auto">{name(value)}{value.tier ? ` · ${t(value.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')}` : ''}</p>}
         </div>
         <Button type="button" variant="ghost" size="sm" onClick={() => { onChange(undefined); setQuery(''); }}>
           <X className="size-4" aria-hidden /> {t('need.medicineSearch.change')}
@@ -116,19 +124,21 @@ export function MedicinePicker({ value, onChange, labelledBy }: { value: Medicin
         {!searching && results && results.length > 0 && (
           <ul className="max-h-80 overflow-y-auto rounded-2xl bg-card shadow-sm ring-1 ring-black/[0.06] divide-y divide-border">
             {results.map((m) => (
-              <li key={m.brandKey}>
+              <li key={m.generic ? `inn:${m.ingredient}` : m.brandKey}>
                 <button
                   type="button"
                   onClick={() => void choose(m)}
                   disabled={Boolean(resolving)}
                   className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                 >
-                  {resolving === m.brandKey
+                  {!m.generic && resolving === m.brandKey
                     ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
                     : <Pill className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
                   <span className="min-w-0">
-                    <span className="block font-semibold" dir="auto">{m.brand}</span>
-                    <span className="block truncate text-sm text-muted-foreground" dir="ltr">{strengthsLine(m)}</span>
+                    <span className="block font-semibold" dir="auto">{m.generic ? name(m) : m.brand}</span>
+                    <span className="block truncate text-sm text-muted-foreground" dir="auto">
+                      {m.generic ? `${t('need.medicineSearch.anyBrand')}${m.tier ? ` · ${t(m.tier === 'otc' ? 'common.tier.otc' : 'common.tier.rx')}` : ''}` : <span dir="ltr">{strengthsLine(m)}</span>}
+                    </span>
                   </span>
                 </button>
               </li>

@@ -41,6 +41,8 @@ export function NeedPhotoSearch({ onFound }: { onFound: (r: Found) => void }) {
         setStatus({ ok: false, text: t('need.photo.controlled') });
       } else if (r.reason === 'unavailable') {
         setStatus({ ok: false, text: t('need.photo.unavailable') });
+      } else if (r.reason === 'no_ingredient') {
+        setStatus({ ok: false, text: t('need.photo.noIngredient') });
       } else if (r.reason === 'not_listed') {
         setStatus({ ok: false, text: r.name ? t('need.photo.notListed', { name: r.name }) : t('need.photo.notListedNoName') });
       } else {
