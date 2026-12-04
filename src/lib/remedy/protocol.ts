@@ -14,3 +14,6 @@ export const INGREDIENT_NAMESPACE = 'medex/ingredient';
 
 /** NIP-32 label namespace for the Ministry-registered brand (lowercase), so needs and offers can match by brand. */
 export const BRAND_NAMESPACE = 'medex/brand';
+
+/** Geohash precision allowed in public listings (about 20–40 km cells). Never finer. */
+export const GEOHASH_PRECISION = 4;

@@ -30,7 +30,7 @@ import { finalizeEvent, generateSecretKey, getPublicKey, nip19, verifyEvent, typ
 import { IDENTIFY_PROMPT, identifyResult } from './identify.ts';
 import { clientIp } from './net.ts';
 import { answerQuestion } from './brain.ts';
-import { PlacesBusy, searchPlaces, validatePlaces } from './places.ts';
+import { PlacesBusy, searchPlaces, validatePlaces, locatePlace, validateLocate } from './places.ts';
 import { isDoseOrDiagnosisQuestion, validateAsk, type BrainSource } from '../src/lib/remedy/brain.ts';
 
 // Secrets come from checker/.env only (not the app's root .env).
@@ -683,6 +683,22 @@ async function handlePlaces(pubkey: string, ip: string, body: Record<string, unk
   }
 }
 
+/** "Use my location": the town for the ~20 km cell around a position. Never logs the position. */
+async function handleLocate(pubkey: string, ip: string, body: Record<string, unknown>) {
+  const v = validateLocate(body);
+  if (typeof v === 'string') return [400, { error: v }] as const;
+  rateLimit([[`places-pk:${pubkey}`, PLACES_LIMIT], [`places-ip:${ip}`, PLACES_LIMIT * 4]], false);
+  try {
+    const place = await locatePlace(v.lat, v.lon, v.lang);
+    console.log(`[locate] ${pubkey.slice(0, 8)} ${place ? 'found' : 'none'}`);
+    return [200, { place: place ?? null }] as const;
+  } catch (e) {
+    if (e instanceof PlacesBusy) throw new HttpError(429, e.message);
+    console.warn(`[locate] lookup failed: ${(e as Error).message}`);
+    return [502, { error: 'Location lookup is unavailable. Type your town instead.' }] as const;
+  }
+}
+
 const server = createServer(async (req, res) => {
   cors(req, res);
   if (req.method === 'OPTIONS') return void res.writeHead(204).end();
@@ -697,7 +713,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'inline; filename="remedy-ingredient-index.csv"', 'cache-control': 'no-store' });
       return void res.end(indexCsv(reg, brandInns));
     }
-    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask' || req.url === '/identify' || req.url === '/places' || req.url === '/medicines' || req.url === '/medicine')) {
+    if (req.method === 'POST' && (req.url === '/check' || req.url === '/attest' || req.url === '/ask' || req.url === '/identify' || req.url === '/places' || req.url === '/locate' || req.url === '/medicines' || req.url === '/medicine')) {
       const raw = await readBody(req);
       const pubkey = verifyAuth(req, req.url, raw);
       const body = parseJson(raw);
@@ -706,6 +722,7 @@ const server = createServer(async (req, res) => {
         : req.url === '/ask' ? await handleAsk(pubkey, ip, body)
         : req.url === '/identify' ? await handleIdentify(pubkey, ip, body)
         : req.url === '/places' ? await handlePlaces(pubkey, ip, body)
+        : req.url === '/locate' ? await handleLocate(pubkey, ip, body)
         : req.url === '/medicines' ? await handleMedicines(pubkey, ip, body)
         : req.url === '/medicine' ? await handleMedicine(pubkey, ip, body)
         : await handleAttest(pubkey, body);

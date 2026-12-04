@@ -12,6 +12,7 @@
  * and caching of repeated queries. All three are enforced here.
  */
 
+
 export interface Place {
   /** The place's own name, e.g. "Achrafieh". This is what a listing publishes. */
   name: string;
@@ -100,33 +101,121 @@ export async function searchPlaces(
   sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<Place[]> {
   const key = `${lang}\u0000${q.toLowerCase()}`;
+  const hit = cached(key, now);
+  if (hit) return hit;
+  const places = await throttled(
+    `https://nominatim.openstreetmap.org/search?${new URLSearchParams({
+      format: 'jsonv2', q, limit: '10', addressdetails: '1', 'accept-language': lang,
+    })}`,
+    toPlaces,
+    fetchImpl,
+    now,
+    sleep,
+  );
+  remember(key, places, now);
+  return places;
+}
+
+function remember(key: string, places: Place[], now: () => number) {
+  cache.set(key, { at: now(), places });
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+}
+
+function cached(key: string, now: () => number): Place[] | undefined {
   const hit = cache.get(key);
-  if (hit && now() - hit.at < CACHE_TTL_MS) {
-    cache.delete(key);
-    cache.set(key, hit);
-    return hit.places;
-  }
+  if (!hit || now() - hit.at >= CACHE_TTL_MS) return undefined;
+  cache.delete(key);
+  cache.set(key, hit);
+  return hit.places;
+}
+
+/** One Nominatim request through the shared queue: at most 1 per second for the whole service. */
+async function throttled<T>(
+  url: string,
+  parse: (raw: unknown) => T,
+  fetchImpl: typeof fetch,
+  now: () => number,
+  sleep: (ms: number) => Promise<void>,
+): Promise<T> {
   if (waiting >= MAX_QUEUE) throw new PlacesBusy('Place search is busy. Try again in a moment.');
   waiting++;
   const run = queue.then(async () => {
     const gap = lastCall + MIN_GAP_MS - now();
     if (gap > 0) await sleep(gap);
     lastCall = now();
-    const url = `https://nominatim.openstreetmap.org/search?${new URLSearchParams({
-      format: 'jsonv2', q, limit: '10', addressdetails: '1', 'accept-language': lang,
-    })}`;
     // No client IP, no forwarded headers, no cookies: only this service's own request.
     const res = await fetchImpl(url, { headers: { 'user-agent': USER_AGENT, accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) throw new Error(`Place search failed (${res.status})`);
-    return toPlaces(await res.json());
+    if (!res.ok) throw new Error(`Place lookup failed (${res.status})`);
+    return parse(await res.json());
   });
   queue = run.catch(() => undefined);
   try {
-    const places = await run;
-    cache.set(key, { at: now(), places });
-    while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
-    return places;
+    return await run;
   } finally {
     waiting--;
   }
+}
+
+// ---------- "Use my location": the town for a ~20 km square ----------
+
+/** Grid step for "Use my location" lookups: 0.05° ≈ 5 km. Only this rounded point ever reaches the server or OSM. */
+export const LOOKUP_STEP = 0.05;
+
+/** A position rounded to the ~5 km lookup grid (never published: listings carry the ~20 km cell). */
+export function lookupPoint(lat: number, lon: number): { lat: number; lon: number; key: string } {
+  const r = (x: number) => Number((Math.round(x / LOOKUP_STEP) * LOOKUP_STEP).toFixed(2));
+  const p = { lat: r(lat), lon: r(lon) };
+  return { ...p, key: `${p.lat},${p.lon}` };
+}
+
+/** Validate a locate request: a finite latitude and longitude. */
+export function validateLocate(body: Record<string, unknown>): { lat: number; lon: number; lang: string } | string {
+  const lat = Number(body.lat);
+  const lon = Number(body.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return 'Send lat and lon';
+  const lang = typeof body.lang === 'string' && LANGS.has(body.lang) ? body.lang : 'en';
+  return { lat, lon, lang };
+}
+
+/**
+ * A reverse-geocoded town (Nominatim zoom 10 = city level), named after the
+ * locality only, and placed at the rounded lookup point (never anything finer).
+ */
+export function toLocatedPlace(raw: unknown, centre: { lat: number; lon: number }): Place | undefined {
+  const r = raw as NominatimResult & { error?: string };
+  if (!r || r.error) return undefined;
+  const a = r.address ?? {};
+  const name = [a.city, a.town, a.village, a.municipality, a.suburb, a.county, a.state_district, a.state]
+    .map((x) => (x ?? '').trim())
+    .find((x) => x && x.length <= 80);
+  if (!name) return undefined;
+  const country = (a.country_code ?? '').toUpperCase().slice(0, 2);
+  const parent = [a.state, a.region, a.county].find((p) => p && p !== name);
+  return { name, label: [name, parent, a.country].filter(Boolean).join(', '), country, lat: centre.lat, lon: centre.lon };
+}
+
+/** Town for a position: rounded to the ~5 km lookup grid first, cached per grid point. */
+export async function locatePlace(
+  lat: number,
+  lon: number,
+  lang: string,
+  fetchImpl: typeof fetch = fetch,
+  now: () => number = Date.now,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<Place | undefined> {
+  const centre = lookupPoint(lat, lon);
+  const key = `locate\u0000${lang}\u0000${centre.key}`;
+  const hit = cached(key, now);
+  if (hit) return hit[0];
+  const place = await throttled(
+    `https://nominatim.openstreetmap.org/reverse?${new URLSearchParams({
+      format: 'jsonv2', lat: String(centre.lat), lon: String(centre.lon), zoom: '10', addressdetails: '1', 'accept-language': lang,
+    })}`,
+    (raw) => toLocatedPlace(raw, centre),
+    fetchImpl,
+    now,
+    sleep,
+  );
+  remember(key, place ? [place] : [], now);
+  return place;
 }

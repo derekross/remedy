@@ -1,31 +1,8 @@
-import { AREAS, areaGeohash, findArea, type Area } from './areas';
+import { AREAS, areaGeohash, findArea, geohashBounds, type Area, type Bounds } from './areas';
 import { GEOHASH_PRECISION } from './constants';
 import type { Listing } from './listings';
 
-const BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
-
-export interface Bounds { south: number; west: number; north: number; east: number }
-
-/**
- * Bounds of a geohash cell, cut to GEOHASH_PRECISION first so a too-precise tag
- * can never become a precise square on the map. Undefined for invalid input.
- */
-export function geohashBounds(hash: string): Bounds | undefined {
-  const h = hash.toLowerCase().slice(0, GEOHASH_PRECISION);
-  if (!h || [...h].some((c) => !BASE32.includes(c))) return undefined;
-  let south = -90, north = 90, west = -180, east = 180;
-  let even = true;
-  for (const c of h) {
-    const v = BASE32.indexOf(c);
-    for (let bit = 4; bit >= 0; bit--) {
-      const on = (v >> bit) & 1;
-      if (even) { const mid = (west + east) / 2; if (on) west = mid; else east = mid; }
-      else { const mid = (south + north) / 2; if (on) south = mid; else north = mid; }
-      even = !even;
-    }
-  }
-  return { south, west, north, east };
-}
+export { geohashBounds, type Bounds };
 
 export interface AreaCell {
   geohash: string;

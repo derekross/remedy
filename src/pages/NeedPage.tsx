@@ -13,9 +13,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMyNeeds } from '@/hooks/useMyNeeds';
 import { useToast } from '@/hooks/useToast';
-import { areaGeohash, findArea, nearestArea, type Area } from '@/lib/remedy/areas';
+import { areaGeohash, findArea, type Area } from '@/lib/remedy/areas';
+import { useLocateArea } from '@/hooks/useLocateArea';
 import { AreaPicker } from '@/components/remedy/AreaPicker';
-import { locate } from '@/lib/remedy/location';
 import { medicineNames } from '@/lib/remedy/medicineName';
 import { MedicinePicker } from '@/components/remedy/MedicinePicker';
 import type { MedicineChoice } from '@/lib/remedy/checker';
@@ -46,9 +46,8 @@ const NeedPage = () => {
   const [strength, setStrength] = useState('');
   const [form, setForm] = useState('');
   const [area, setArea] = useState<Area>();
+  const { locateArea, locating } = useLocateArea();
   /** Picks a preset by name ("use my location" snaps to the nearest preset). */
-  const setAreaName = (name: string) => setArea(findArea(name));
-  const [locating, setLocating] = useState(false);
 
   /** The brand's registered strengths, and the forms registered at the chosen strength. */
   const strengths = useMemo(() => [...new Set((medicine?.products ?? []).map((p) => p.strength).filter(Boolean))], [medicine]);
@@ -72,19 +71,17 @@ const NeedPage = () => {
   };
 
   const useMyLocation = async () => {
-    setLocating(true);
     try {
-      const { lat, lon } = await locate();
-      // The precise position never leaves this device: it only picks the nearest preset area.
-      setAreaName(nearestArea(lat, lon).name);
+      setArea(await locateArea());
     } catch (e) {
       toast(e === 'denied'
         ? { title: t('common.location.denied'), description: t('common.location.deniedHelp') }
-        : { title: t('need.toast.locationFailed'), description: t('need.toast.pickArea') });
-    } finally {
-      setLocating(false);
+        : e === 'no_town'
+          ? { title: t('common.location.noTown'), description: t('common.location.noTownHelp') }
+          : { title: t('need.toast.locationFailed'), description: t('need.toast.pickArea') });
     }
   };
+
 
   const submit = () => {
     if (!medicine || !area) return;

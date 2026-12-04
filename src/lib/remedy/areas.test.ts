@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { GEOHASH_PRECISION } from './constants';
-import { AREAS, areaGeohash, encodeGeohash, findArea, placeArea, sameArea } from './areas';
+import { AREAS, areaGeohash, encodeGeohash, findArea, placeArea, sameArea, nearbyPreset } from './areas';
 
 describe('searched places as areas', () => {
   const achrafieh = placeArea({ name: ' Achrafieh ', label: 'Achrafieh, Beirut, Lebanon', country: 'LB', lat: 33.888, lon: 35.523 });
@@ -23,5 +23,13 @@ describe('searched places as areas', () => {
     expect(sameArea(findArea('Tripoli'), tripoliLibya)).toBe(false);
     expect(sameArea(findArea('Tripoli'), AREAS.find((a) => a.name === 'Tripoli'))).toBe(true);
     expect(sameArea(undefined, tripoliLibya)).toBe(false);
+  });
+});
+
+describe('nearbyPreset', () => {
+  it('uses a preset only when it is genuinely close', () => {
+    expect(nearbyPreset(37.78, -122.41)?.name).toBe('San Francisco');
+    expect(nearbyPreset(32.75, -97.33)).toBeUndefined(); // Fort Worth is not "San Francisco"
+    expect(nearbyPreset(48.85, 2.35)).toBeUndefined(); // nor is Paris "Beirut"
   });
 });
