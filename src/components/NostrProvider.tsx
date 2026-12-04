@@ -6,6 +6,7 @@ import { NUser, useNostrLogin } from '@nostrify/react/login';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppContext } from '@/hooks/useAppContext';
 import { Nip07Signer } from '@/lib/Nip07Signer';
+import { withRemedyRelays } from '@/lib/remedy/feed';
 
 interface NostrProviderProps {
   children: React.ReactNode;
@@ -70,10 +71,13 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
     reqRouter(filters: NostrFilter[]) {
       const routes = new Map<string, NostrFilter[]>();
 
-      // Route to all read relays
-      const readRelays = relayMetadataRef.current.relays
-        .filter(r => r.read)
-        .map(r => r.url);
+      // Remedy's relays, plus the user's own read relays. Remedy's must always be
+      // there: a logged-in user's NIP-65 list (synced in a few seconds after load)
+      // usually doesn't hold Remedy's offers or approvals, and reading only from it
+      // emptied the feed seconds after it appeared.
+      const readRelays = withRemedyRelays(
+        relayMetadataRef.current.relays.filter(r => r.read).map(r => r.url),
+      );
 
       for (const url of readRelays) {
         routes.set(url, filters);
@@ -83,15 +87,16 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
     },
     eventRouter(_event: NostrEvent) {
       // Get write relays from metadata
-      const writeRelays = relayMetadataRef.current.relays
-        .filter(r => r.write)
-        .map(r => r.url);
-
-      const allRelays = new Set<string>(writeRelays);
-
-      return [...allRelays];
+      // Remedy's relays, plus the user's write relays: listings, needs, reports and
+      // approvals must reach the relays every other Remedy user reads.
+      return withRemedyRelays(
+        relayMetadataRef.current.relays.filter(r => r.write).map(r => r.url),
+      );
     },
-    eoseTimeout: 200,
+    // After the first relay finishes, wait this long for the rest. 200 ms cut off
+    // slower relays that hold events the fastest one lacks (measured: relay.primal.net
+    // ~1 s, nos.lol ~0.8 s to EOSE on a cold connection).
+    eoseTimeout: 1500,
   }));
 
   // Derive the current signer from the active login. This mirrors the

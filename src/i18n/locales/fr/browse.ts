@@ -28,6 +28,12 @@ const browse: Translation<typeof en> = {
   },
   emptyOffers: 'Aucune offre pour l’instant.',
   emptyNeeds: 'Aucune demande pour l’instant.',
+  mine: {
+    hidden: { one: '1 offre que vous avez signalée est masquée sur cet appareil.', other: '{count} offres que vous avez signalées sont masquées sur cet appareil.' },
+    shown: { one: '1 offre masquée est affichée.', other: '{count} offres masquées sont affichées.' },
+    show: 'Afficher',
+    hide: 'Masquer à nouveau',
+  },
   flagged: {
     hidden: {
       one: '1 offre signalée masquée.',

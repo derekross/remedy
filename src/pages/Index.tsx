@@ -1,10 +1,12 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { ArrowRight, Info, List, Map as MapIcon, X } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { ReportOfferButton } from '@/components/remedy/ReportOfferButton';
+import { useMyReports } from '@/hooks/useMyReports';
+import { isHiddenByMe } from '@/lib/remedy/myReports';
 import { EmptyState } from '@/components/remedy/brand/EmptyState';
 import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { ListingCard } from '@/components/remedy/ListingCard';
@@ -58,6 +60,9 @@ function HomeAction({ to, kicker, title, text, dark }: { to: string; kicker: str
   return to.startsWith('#') ? <a href={to} className={className}>{body}</a> : <Link to={to} className={className}>{body}</Link>;
 }
 const devMode = CHECKER_PUBKEYS.length === 0;
+
+/** Longest the offer list waits for trust and flags before showing anyway (ms). */
+const FLAG_WAIT_MS = 4000;
 
 function ListSkeleton() {
   return (
@@ -127,6 +132,16 @@ const Index = () => {
   const offerTrust = useOfferTrust(offerRefs, trust.data);
   // Fail closed: no badges and no batch checks until trust has loaded.
   const trustReady = trust.isSuccess;
+  // Offers wait for trust (and the flags on them) so a flagged offer never shows
+  // and then vanishes behind the flag gate. If trust is slow or down, show the
+  // offers after FLAG_WAIT_MS anyway: no badges, flags unknown, but the feed works.
+  const trustSettled = trust.isFetched && (offerTrust.isFetched || offerTrust.fetchStatus === 'idle');
+  const [flagWaitOver, setFlagWaitOver] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setFlagWaitOver(true), FLAG_WAIT_MS);
+    return () => clearTimeout(id);
+  }, []);
+  const offersReady = !offers.isLoading && (trustSettled || flagWaitOver);
   const [showFlagged, setShowFlagged] = useState(false);
   const { batchCheck } = useTrustActions();
   const iAmPharmacist = Boolean(user && trust.data?.pharmacists.has(user.pubkey));
@@ -171,8 +186,13 @@ const Index = () => {
   };
   // Flagged offers sit behind a soft gate instead of mixing into the list.
   const flaggedOffers = approvedOffers.filter((o) => trustProps(o).flagged);
+  // Offers this device reported and chose to hide (this device only; see myReports.ts).
+  const mine = useMyReports();
+  const [showMineHidden, setShowMineHidden] = useState(false);
+  const hiddenByMe = approvedOffers.filter((o) => isHiddenByMe(mine.state, o.event.id));
   const visibleOffers = [...approvedOffers]
     .filter((o) => showFlagged || !trustProps(o).flagged)
+    .filter((o) => showMineHidden || !isHiddenByMe(mine.state, o.event.id))
     .sort((a, b) => rank(a) - rank(b));
 
   const myActiveNeeds = useMemo(() => myNeeds.filter((n) => n.status === 'active'), [myNeeds]);
@@ -356,7 +376,7 @@ const Index = () => {
         </TabsList>
 
         <TabsContent value="offers" className="space-y-3">
-          {offers.isLoading ? (
+          {!offersReady ? (
             <ListSkeleton />
           ) : shownOffers.length === 0 ? (
             <EmptyState>{t('browse.emptyOffers')}</EmptyState>
@@ -372,6 +392,14 @@ const Index = () => {
                 {...trustProps(o)}
               />
             ))
+          )}
+          {offersReady && hiddenByMe.length > 0 && (
+            <div role="note" className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-muted p-3 text-sm text-muted-foreground">
+              <p>{t(showMineHidden ? 'browse.mine.shown' : 'browse.mine.hidden', { count: hiddenByMe.length })}</p>
+              <Button variant="outline" size="sm" onClick={() => setShowMineHidden((v) => !v)}>
+                {showMineHidden ? t('browse.mine.hide') : t('browse.mine.show')}
+              </Button>
+            </div>
           )}
           {flaggedOffers.length > 0 && (
             <div role="note" className="overflow-hidden rounded-md border-2 border-flag bg-flag-soft text-sm font-medium text-flag-ink">
