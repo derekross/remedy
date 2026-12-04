@@ -535,7 +535,7 @@ const TrustPage = () => {
 
   return (
     <RemedyLayout>
-      <PageHeader title={t('trust.title')}>
+      <PageHeader title={t('trust.title')} back="/settings">
         <TrustLadder className="pt-2" />
       </PageHeader>
 
