@@ -75,6 +75,7 @@ const offer = {
     expiry: 'Expiry',
     package: 'Package',
     sealed: 'Sealed',
+    sealNotShown: 'No sign of opening (seal not photographed)',
     registry: 'Lebanon MoPH',
     registered: 'Registered',
     registeredNotMarketed: 'Registered, not marketed',

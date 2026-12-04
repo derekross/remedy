@@ -77,6 +77,7 @@ const offer: Translation<typeof en> = {
     expiry: 'Expiration',
     package: 'Emballage',
     sealed: 'Scellé',
+    sealNotShown: 'Aucun signe d’ouverture (scellé non photographié)',
     registry: 'Ministère (Liban)',
     registered: 'Enregistré',
     registeredNotMarketed: 'Enregistré, non commercialisé',
