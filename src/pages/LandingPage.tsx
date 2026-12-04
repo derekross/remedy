@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { Ban, Check, Code, EyeOff, Lock, MapPin, MessageCircle, Network, Play, Volume2, VolumeX } from 'lucide-react';
+import { Ban, Check, Code, EyeOff, Lock, MapPin, MessageCircle, Network, Play } from 'lucide-react';
 
 import { Disclaimer } from '@/components/remedy/brand/Disclaimer';
 import { Logo } from '@/components/remedy/brand/Logo';
@@ -36,42 +36,27 @@ function OpenButton({ className }: { className?: string }) {
   );
 }
 
-/** The film: muted autoplay loop (music on request); a poster and Play button for reduced motion. Hidden if the file is missing. */
+/**
+ * The film, always with sound. Browsers never autoplay with sound, so it waits on its
+ * poster with a Play button; one tap plays it from the start, music included, with the
+ * video's own controls. Hidden if the file is missing.
+ */
 function Film() {
   const { t } = useT();
   const ref = useRef<HTMLVideoElement>(null);
   const [missing, setMissing] = useState(false);
-  const [muted, setMuted] = useState(true);
-  const [playing, setPlaying] = useState(false);
-  const [heard, setHeard] = useState(false);
-  const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-  useEffect(() => {
-    const v = ref.current;
-    if (!v || reduced) return;
-    v.play().catch(() => setPlaying(false));
-  }, [reduced]);
+  const [started, setStarted] = useState(false);
 
   if (missing) return null;
 
-  /** Sound on restarts the film with sound the first time, so the story is heard from the start. */
-  const toggleSound = () => {
+  const play = () => {
     const v = ref.current;
     if (!v) return;
-    const turningOn = v.muted;
-    v.muted = !turningOn;
+    v.muted = false;
     v.volume = 1;
-    if (turningOn && !heard) {
-      v.currentTime = 0;
-      setHeard(true);
-    }
-    setMuted(!turningOn);
-    v.play().catch(() => {
-      // The browser refused to play with sound: fall back to muted so the film keeps going.
-      v.muted = true;
-      setMuted(true);
-      setPlaying(false);
-    });
+    v.currentTime = 0;
+    setStarted(true);
+    v.play().catch(() => setStarted(false));
   };
 
   return (
@@ -80,37 +65,26 @@ function Film() {
         ref={ref}
         className="block aspect-video w-full"
         poster={VIDEO_POSTER}
-        muted
-        loop
         playsInline
-        preload={reduced ? 'none' : 'metadata'}
+        preload="metadata"
+        controls={started}
         aria-label={t('landing.video.label')}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
+        onEnded={() => setStarted(false)}
         onError={() => setMissing(true)}
-        controls={(reduced && playing) || heard}
       >
-        <source src={VIDEO_WEBM} type="video/webm" onError={() => undefined} />
+        <source src={VIDEO_WEBM} type="video/webm" />
         <source src={VIDEO_MP4} type="video/mp4" onError={() => setMissing(true)} />
       </video>
-      {!playing && (
+      {!started && (
         <button
           type="button"
-          onClick={() => void ref.current?.play()}
-          className="absolute inset-0 m-auto flex size-20 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white"
+          onClick={play}
+          className="group absolute inset-0 flex items-center justify-center bg-black/10 focus-visible:outline-none"
           aria-label={t('landing.video.play')}
         >
-          <Play className="size-9 translate-x-0.5 fill-current" aria-hidden />
-        </button>
-      )}
-      {playing && !heard && (
-        <button
-          type="button"
-          onClick={toggleSound}
-          className="absolute bottom-4 end-4 inline-flex h-10 items-center gap-2 rounded-full bg-black/55 px-4 text-sm font-semibold text-white backdrop-blur hover:bg-black/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-          {muted ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}
-          {muted ? t('landing.video.soundOn') : t('landing.video.soundOff')}
+          <span className="flex size-20 items-center justify-center rounded-full bg-white/90 text-primary shadow-lg transition-transform group-hover:scale-105 group-focus-visible:ring-4 group-focus-visible:ring-white">
+            <Play className="size-9 translate-x-0.5 fill-current" aria-hidden />
+          </span>
         </button>
       )}
     </figure>
