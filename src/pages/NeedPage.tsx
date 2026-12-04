@@ -46,6 +46,8 @@ const NeedPage = () => {
   const [strength, setStrength] = useState('');
   const [form, setForm] = useState('');
   const [area, setArea] = useState<Area>();
+  /** Bumped after a post, to reset the photo search and medicine picker. */
+  const [formKey, setFormKey] = useState(0);
   const { locateArea, locating } = useLocateArea();
   /** Picks a preset by name ("use my location" snaps to the nearest preset). */
 
@@ -88,7 +90,12 @@ const NeedPage = () => {
     postNeed.mutate(
       { ingredient: medicine.ingredient, brand: medicine.brandKey || undefined, nameEn: medicine.nameEn, strength, form, area: area.name, geohash: areaGeohash(area) },
       {
-        onSuccess: () => toast({ title: t('need.toast.posted'), description: t('need.toast.postedDescription') }),
+        onSuccess: () => {
+          toast({ title: t('need.toast.posted'), description: t('need.toast.postedDescription') });
+          // Clear the medicine so a second tap can't post the same request again.
+          chooseMedicine(undefined);
+          setFormKey((k) => k + 1);
+        },
         onError: () => toast({ title: t('need.toast.relaysFailed'), description: t('need.toast.relaysFailedDescription'), variant: 'destructive' }),
       },
     );
@@ -102,11 +109,11 @@ const NeedPage = () => {
 
       <Card className="mb-8 border-ink">
         <CardContent className="p-4 sm:p-6 space-y-6">
-          <NeedPhotoSearch onFound={(r) => chooseMedicine(r, { strength: r.strength, form: r.form })} />
+          <NeedPhotoSearch key={`photo-${formKey}`} onFound={(r) => chooseMedicine(r, { strength: r.strength, form: r.form })} />
 
           <div className="space-y-2">
             <Label id="need-medicine">{t('need.medicineLabel')}</Label>
-            <MedicinePicker value={medicine} onChange={(m) => chooseMedicine(m)} labelledBy="need-medicine" />
+            <MedicinePicker key={`pick-${formKey}`} value={medicine} onChange={(m) => chooseMedicine(m)} labelledBy="need-medicine" />
             <p className="text-sm text-muted-foreground">{t('need.brandHint')}</p>
           </div>
 
