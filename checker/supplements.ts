@@ -3,14 +3,14 @@
  * boxes were refused because their ingredient combination isn't a Ministry-listed
  * product (a CVS multivitamin never matches a Lebanese one exactly). A box passes as
  * a supplement when EVERY ingredient read is on this list, after the controlled
- * check (allow.ts). Anything else on the box (herbals, melatonin, potassium,
+ * check (allow.ts). Anything else on the box (herbals, potassium,
  * iodine, caffeine, weight-loss or "performance" ingredients) sends it back to the
  * normal rule.
  *
  * Deliberately conservative: everyday vitamins, dietary minerals, omega-3 and
- * probiotics. Left out on purpose, for the partner pharmacist to decide: melatonin
- * (prescription in parts of the world), herbal extracts (interactions, e.g. St John's
- * wort), potassium (hyperkalaemia) and iodine (thyroid).
+ * probiotics, and melatonin (Derek, 2026-12-04). Left out on purpose, for the partner
+ * pharmacist to decide: herbal extracts (interactions, e.g. St John's wort), potassium
+ * (hyperkalaemia) and iodine (thyroid).
  */
 
 /** Ingredient names (as innList normalizes them: lowercase, INN, synonyms mapped). */
@@ -26,7 +26,7 @@ const SUPPLEMENTS = new Set([
   // Omega-3 and other common supplements.
   'omega-3', 'omega 3', 'omega-3 fatty acids', 'omega 3 fatty acids', 'fish oil', 'cod liver oil', 'eicosapentaenoic acid',
   'docosahexaenoic acid', 'epa', 'dha', 'coenzyme q10', 'ubidecarenone', 'ubiquinone', 'glucosamine', 'chondroitin',
-  'collagen', 'lutein', 'zeaxanthin', 'inositol', 'l-carnitine', 'levocarnitine',
+  'collagen', 'lutein', 'zeaxanthin', 'inositol', 'l-carnitine', 'levocarnitine', 'melatonin',
   // Probiotics.
   'bacillus clausii', 'saccharomyces boulardii', 'streptococcus thermophilus', 'bacillus coagulans', 'probiotic', 'probiotics',
 ]);
