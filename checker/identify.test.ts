@@ -1,44 +1,28 @@
 import { describe, expect, it } from 'vitest';
 
-import { cardFor, identifyResult, matchStrength } from './identify.ts';
-import { SEED_CARDS } from '../src/lib/remedy/medicineCards.ts';
-
-const para = SEED_CARDS.find((c) => c.ingredient === 'paracetamol')!;
+import { identifyResult } from './identify.ts';
+import { REG } from './fixtures.test-helpers.ts';
 
 describe('identifyResult', () => {
-  it('fills the form from the medicine list, not the model', () => {
-    const r = identifyResult({ readable: true, brand: 'Tylenol', ingredient: 'Paracetamol', ingredients: ['paracetamol'], strength: '500mg', form: 'Tablet' });
-    expect(r).toMatchObject({ found: true, ingredient: 'paracetamol', nameEn: para.nameEn, brand: 'Tylenol', form: 'tablet' });
-    expect(r.found && r.strength).toBe(para.strengths.find((s) => s.replace(/\s/g, '') === '500mg') ?? null);
+  it('fills the Need form from the Ministry list: key, names, registered strengths and forms', () => {
+    const r = identifyResult({ readable: true, brand: 'Nebilet Plus', ingredient: 'nebivolol', ingredients: ['nebivolol', 'hydrochlorothiazide'], strength: '5mg/12.5mg', form: 'tablet' }, REG);
+    expect(r).toMatchObject({ found: true, ingredient: 'hydrochlorothiazide + nebivolol', brand: 'NEBILET PLUS', brandKey: 'nebilet plus', strength: '5mg/12.5mg', form: 'tablet' });
+    expect(r.found && r.products).toEqual([{ strength: '5mg/12.5mg', form: 'tablet' }, { strength: '5mg/25mg', form: 'tablet' }]);
   });
-  it('maps a brand when the ingredient is missing', () => {
-    expect(identifyResult({ readable: true, brand: para.brands[0], ingredient: null, ingredients: [] })).toMatchObject({ found: true, ingredient: 'paracetamol' });
-  });
-  it('leaves strength and form empty when the card has no such option', () => {
-    const r = identifyResult({ readable: true, ingredient: 'paracetamol', strength: '9999 mg', form: 'spaceship' });
-    expect(r).toMatchObject({ found: true, strength: null, form: null });
+  it('leaves strength and form empty when the brand has no such product', () => {
+    expect(identifyResult({ readable: true, brand: 'Panadol', ingredient: 'paracetamol', strength: '9999 mg', form: 'spaceship' }, REG))
+      .toMatchObject({ found: true, ingredient: 'paracetamol', strength: null, form: null });
   });
   it('says unreadable when nothing could be read', () => {
-    expect(identifyResult(undefined)).toEqual({ found: false, reason: 'unreadable' });
-    expect(identifyResult({ readable: false, ingredient: 'paracetamol' })).toEqual({ found: false, reason: 'unreadable' });
-    expect(identifyResult({ readable: true, ingredient: null, brand: null, ingredients: [] })).toEqual({ found: false, reason: 'unreadable' });
+    expect(identifyResult(undefined, REG)).toEqual({ found: false, reason: 'unreadable' });
+    expect(identifyResult({ readable: false, ingredient: 'paracetamol' }, REG)).toEqual({ found: false, reason: 'unreadable' });
   });
-  it('refuses controlled medicines, including combinations', () => {
-    expect(identifyResult({ readable: true, ingredient: 'paracetamol', ingredients: ['paracetamol', 'codeine phosphate'] })).toEqual({ found: false, reason: 'controlled' });
+  it('refuses controlled medicines, including registered combinations', () => {
+    expect(identifyResult({ readable: true, brand: 'Solpadeine', ingredient: 'paracetamol', ingredients: ['paracetamol', 'codeine phosphate'] }, REG))
+      .toEqual({ found: false, reason: 'controlled' });
   });
-  it('names a medicine that is not on the list', () => {
-    expect(identifyResult({ readable: true, brand: 'Zzyzxol', ingredient: 'zzyzxamine' })).toEqual({ found: false, reason: 'not_listed', name: 'Zzyzxol' });
-  });
-});
-
-describe('matchStrength / cardFor', () => {
-  it('normalises spacing and case', () => {
-    const s = para.strengths[0];
-    expect(matchStrength(s.replace(/\s/g, '').toUpperCase(), para)).toBe(s);
-    expect(matchStrength(null, para)).toBeNull();
-  });
-  it('matches a brand case-insensitively', () => {
-    expect(cardFor(null, para.brands[0].toUpperCase())?.ingredient).toBe('paracetamol');
-    expect(cardFor(null, null)).toBeUndefined();
+  it('names a medicine that is not on the Ministry lists, and fails closed without them', () => {
+    expect(identifyResult({ readable: true, brand: 'Zyrtec', ingredient: 'cetirizine' }, REG)).toEqual({ found: false, reason: 'not_listed', name: 'Zyrtec' });
+    expect(identifyResult({ readable: true, brand: 'Nebilet Plus', ingredient: 'nebivolol' }, undefined)).toEqual({ found: false, reason: 'unavailable' });
   });
 });

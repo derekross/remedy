@@ -4,16 +4,21 @@ import type { AskRequest, BrainAnswer } from './brain';
 import { CHECKER_URL } from './constants';
 
 export interface ApprovedListing {
+  /** Medicine key (see medicineKey.ts). */
   ingredient: string;
   nameEn: string;
   nameAr: string;
+  nameFr?: string;
   strength: string;
   form: string;
   expiry: string;
+  /** The brand as read off the box. */
   brand: string | null;
+  /** The Ministry brand label the box matched ("nebilet plus"). */
+  brandKey?: string;
 }
 
-/** The box against Lebanon's MoPH lists (from Marcel's Finite brain). Never a reason to reject. */
+/** The box against Lebanon's MoPH lists (from Marcel's Finite brain): the allow list, shown as a label on approvals. */
 export type RegistryMatch =
   | { status: 'registered'; marketed: boolean; regNo: string; brand: string; strength: string; form: string; manufacturer: string; release: string }
   | { status: 'not_found'; release: string }
@@ -57,14 +62,48 @@ export async function requestApproval(signer: NostrSigner, checkId: string, even
 }
 
 /** What the checker read from a "find this medicine" photo (see checker/identify.ts). */
+/** A strength and form a Ministry brand is registered in. */
+export interface RegistryProduct { strength: string; form: string }
+
+/** A medicine the Need form can ask for: a Ministry-listed brand, with its medicine key and products. */
+export interface MedicineChoice {
+  /** Medicine key for the need's ingredient label (see medicineKey.ts). */
+  ingredient: string;
+  nameEn: string;
+  nameAr: string;
+  nameFr?: string;
+  /** The brand as printed in the Ministry lists ("NEBILET PLUS"). */
+  brand: string;
+  /** The brand as a label value ("nebilet plus"). */
+  brandKey: string;
+  products: RegistryProduct[];
+}
+
 export type IdentifyResult =
-  | { found: true; ingredient: string; nameEn: string; nameAr: string; nameFr?: string; strength: string | null; form: string | null; brand: string | null }
-  | { found: false; reason: 'unreadable' | 'controlled' }
+  | (MedicineChoice & { found: true; strength: string | null; form: string | null })
+  | { found: false; reason: 'unreadable' | 'controlled' | 'unavailable' }
   | { found: false; reason: 'not_listed'; name: string | null };
 
 /** Ask the AI which medicine a photo shows (an empty bottle, a strip, a label). The photo is not stored or published. */
 export function identifyMedicine(signer: NostrSigner, photo: string): Promise<IdentifyResult> {
   return post<IdentifyResult>(signer, '/identify', { photo });
+}
+
+/** Type-to-search the Ministry of Health list for the Need form. Signed like every checker call; the query isn't logged. */
+export async function searchMedicines(signer: NostrSigner, q: string): Promise<MedicineChoice[]> {
+  const { medicines } = await post<{ medicines: MedicineChoice[] }>(signer, '/medicines', { q });
+  return medicines;
+}
+
+/** What picking a brand from the search returns: the medicine with its ingredient key, or why it can't be requested. */
+export type MedicineResolution =
+  | (MedicineChoice & { found: true })
+  | { found: false; reason: 'controlled' | 'unavailable' | 'unreadable' }
+  | { found: false; reason: 'not_listed'; name: string | null };
+
+/** Resolve a picked brand: the checker looks up its active ingredients and refuses controlled medicines. */
+export function resolveMedicine(signer: NostrSigner, brand: string): Promise<MedicineResolution> {
+  return post<MedicineResolution>(signer, '/medicine', { brand });
 }
 
 /** A town or neighbourhood from place search (OpenStreetMap, via the checker so OSM never sees the user). */

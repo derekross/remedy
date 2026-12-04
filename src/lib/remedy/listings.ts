@@ -1,6 +1,6 @@
 import type { NostrEvent } from '@nostrify/nostrify';
 
-import { APP_TAG, GEOHASH_PRECISION, INGREDIENT_NAMESPACE, KIND_LISTING, NEED_TAG, OFFER_TAG } from './constants';
+import { APP_TAG, BRAND_NAMESPACE, GEOHASH_PRECISION, INGREDIENT_NAMESPACE, KIND_LISTING, NEED_TAG, OFFER_TAG } from './constants';
 
 export type ListingType = 'offer' | 'need';
 
@@ -11,7 +11,12 @@ export interface Listing {
   /** `30402:<pubkey>:<d>`, used to match attestations. */
   coordinate: string;
   title: string;
+  /** The medicine key (see medicineKey.ts): ingredients, or "brand:<name>" when only the brand is known. */
   ingredient: string;
+  /** Ministry brand label ("nebilet plus"), when the listing carries one. */
+  brand?: string;
+  /** Display name in English as posted ("Hydrochlorothiazide + Nebivolol"), for medicines without a card. */
+  name?: string;
   strength?: string;
   form?: string;
   expiry?: string;
@@ -59,6 +64,8 @@ export function parseListing(event: NostrEvent): Listing | undefined {
     coordinate: `${KIND_LISTING}:${event.pubkey}:${d}`,
     title,
     ingredient: ingredient.toLowerCase(),
+    brand: event.tags.find(([n, , ns]) => n === 'l' && ns === BRAND_NAMESPACE)?.[1]?.toLowerCase(),
+    name: tag(event, 'name'),
     strength: tag(event, 'strength'),
     form: tag(event, 'form'),
     expiry: tag(event, 'expiry'),
@@ -82,9 +89,15 @@ export function latestActive(listings: Listing[]): Listing[] {
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
+/** NIP-32 label for the Ministry brand, so needs and offers can also match by brand. */
+const brandTags = (brand: string | undefined): string[][] =>
+  brand ? [['L', BRAND_NAMESPACE], ['l', brand, BRAND_NAMESPACE]] : [];
+
 export interface NeedInput {
   d: string;
   ingredient: string;
+  /** Ministry brand label, when the need names a brand (see medicineKey.ts). */
+  brand?: string;
   nameEn: string;
   strength: string;
   form: string;
@@ -103,6 +116,8 @@ export function needTags(input: NeedInput): string[][] {
     ['t', NEED_TAG],
     ['L', INGREDIENT_NAMESPACE],
     ['l', input.ingredient, INGREDIENT_NAMESPACE],
+    ...brandTags(input.brand),
+    ['name', input.nameEn],
     ['strength', input.strength],
     ['form', input.form],
     ['location', input.area],
@@ -116,6 +131,8 @@ export function needTags(input: NeedInput): string[][] {
 export interface OfferInput {
   d: string;
   ingredient: string;
+  /** Ministry brand label from the checker's approval. */
+  brand?: string;
   nameEn: string;
   strength: string;
   form: string;
@@ -136,6 +153,8 @@ export function offerTags(input: OfferInput): string[][] {
     ['t', OFFER_TAG],
     ['L', INGREDIENT_NAMESPACE],
     ['l', input.ingredient, INGREDIENT_NAMESPACE],
+    ...brandTags(input.brand),
+    ['name', input.nameEn],
     ['strength', input.strength],
     ['form', input.form],
     ['expiry', input.expiry],

@@ -29,7 +29,8 @@ import { CHECKER_PUBKEYS } from '@/lib/remedy/constants';
 import { isMuted } from '@/lib/remedy/inboxPrefs';
 import { areaCells, listingCell, type AreaCell } from '@/lib/remedy/geo';
 import type { Listing } from '@/lib/remedy/listings';
-import { SEED_CARDS } from '@/lib/remedy/medicineCards';
+import { medicineNames } from '@/lib/remedy/medicineName';
+import { sameMedicine } from '@/lib/remedy/medicineKey';
 import { useT } from '@/i18n';
 
 // Leaflet loads only when someone opens the map.
@@ -174,11 +175,16 @@ const Index = () => {
     .filter((o) => showFlagged || !trustProps(o).flagged)
     .sort((a, b) => rank(a) - rank(b));
 
-  const myIngredients = useMemo(
-    () => new Set(myNeeds.filter((n) => n.status === 'active').map((n) => n.ingredient)),
-    [myNeeds],
-  );
-  const matches = visibleOffers.filter((o) => myIngredients.has(o.ingredient));
+  const myActiveNeeds = useMemo(() => myNeeds.filter((n) => n.status === 'active'), [myNeeds]);
+  /** Same medicine as one of my needs: same ingredients, or the same Ministry brand. */
+  const matchesMyNeed = (o: Listing) => myActiveNeeds.some((n) => sameMedicine(n, o));
+  const matches = visibleOffers.filter(matchesMyNeed);
+  /** Medicine chips: every medicine on the board (any Ministry-listed medicine, not just the seed cards), by name. */
+  const boardMedicines = useMemo(() => {
+    const byKey = new Map<string, Listing>();
+    for (const l of [...approvedOffers, ...openNeeds]) if (!byKey.has(l.ingredient)) byKey.set(l.ingredient, l);
+    return new Map([...byKey].sort(([, a], [, b]) => medicineNames(a).en.localeCompare(medicineNames(b).en)));
+  }, [approvedOffers, openNeeds]);
 
   const shownOffers = filter(visibleOffers);
   const shownNeeds = filter(openNeeds);
@@ -251,8 +257,8 @@ const Index = () => {
         </div>
         {/* Medicine chips (mock style): All, then medicines that are on the board, or the selected one. */}
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t('browse.filter.medicine')}>
-          {[ALL, ...SEED_CARDS.map((c) => c.ingredient).filter((i) => i === ingredient || [...approvedOffers, ...openNeeds].some((l) => l.ingredient === i))].map((i) => {
-            const c = SEED_CARDS.find((x) => x.ingredient === i);
+          {[ALL, ...boardMedicines.keys()].map((i) => {
+            const l = boardMedicines.get(i);
             const active = ingredient === i;
             return (
               <button
@@ -265,7 +271,7 @@ const Index = () => {
                   active ? 'bg-foreground text-background' : 'bg-card text-card-foreground shadow-sm ring-1 ring-black/[0.05]',
                 )}
               >
-                {i === ALL ? t('browse.board.all') : c ? pick({ en: c.nameEn, ar: c.nameAr, fr: c.nameFr }) : i}
+                {i === ALL || !l ? t('browse.board.all') : pick(medicineNames(l))}
               </button>
             );
           })}
@@ -341,7 +347,7 @@ const Index = () => {
                 key={o.coordinate}
                 listing={o}
                 approved={o.approved} registry={o.registry}
-                isMatch={myIngredients.has(o.ingredient)}
+                isMatch={matchesMyNeed(o)}
                 contactHref={contactHref(o)}
                 extraActions={user?.pubkey !== o.event.pubkey ? <ReportOfferButton offer={o.event} /> : undefined}
                 {...trustProps(o)}
