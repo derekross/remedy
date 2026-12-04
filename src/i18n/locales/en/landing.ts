@@ -6,7 +6,7 @@ const landing = {
   open: 'Open Remedy',
   hero: {
     title: 'Medicine, shared. Nobody can delete it.',
-    lead: 'Give the sealed medicine you don’t need to someone who does. AI checks every box, pharmacists vouch for each other, and no company can take it down.',
+    lead: 'Sealed medicine, from people who have it to people who need it.',
   },
   video: {
     label: 'Why we built Remedy, a 60-second film',
@@ -16,7 +16,7 @@ const landing = {
   },
   problem: {
     title: 'Why it’s needed',
-    lead: 'In Lebanon’s crisis, pharmacy shelves ran empty. Families kept spare boxes and neighbours needed them, so people posted what they had. The posts were deleted.',
+    lead: 'In Lebanon’s crisis, shelves ran empty. People posted the medicine they could spare. The posts were deleted.',
     removed: 'This post was removed',
     removedHint: 'It went against the platform’s rules.',
     post: 'I have Tylenol if anyone needs it.',
@@ -46,7 +46,7 @@ const landing = {
   },
   why: {
     title: 'Why we built it',
-    body: 'A pharmacist in Lebanon watched people search for medicine that neighbours had sitting in a drawer, and watched the posts that could connect them disappear. We built Remedy with him at AI Hack for Freedom SF 2026. It runs on Nostr, an open network no company controls, and the code is open source.',
+    body: 'In a crisis, someone nearby has the medicine you need. Remedy connects you.',
     code: 'See the code',
   },
   closing: {

@@ -9,7 +9,7 @@ const landing: Translation<typeof en> = {
   open: 'Ouvrir Remedy',
   hero: {
     title: 'Des médicaments partagés. Personne ne peut les supprimer.',
-    lead: 'Donnez les médicaments scellés dont vous n’avez pas besoin à quelqu’un qui en a besoin. L’IA vérifie chaque boîte, les pharmaciens se portent garants les uns des autres, et aucune entreprise ne peut les supprimer.',
+    lead: 'Des médicaments scellés, de ceux qui en ont à ceux qui en ont besoin.',
   },
   video: {
     label: 'Pourquoi nous avons créé Remedy, un film de 60 secondes',
@@ -19,7 +19,7 @@ const landing: Translation<typeof en> = {
   },
   problem: {
     title: 'Pourquoi c’est nécessaire',
-    lead: 'Pendant la crise au Liban, les rayons des pharmacies se sont vidés. Les familles gardaient des boîtes en réserve et leurs voisins en avaient besoin, alors les gens publiaient ce qu’ils avaient. Les publications ont été supprimées.',
+    lead: 'Pendant la crise au Liban, les rayons se sont vidés. Les gens publiaient les médicaments qu’ils pouvaient donner. Les publications ont été supprimées.',
     removed: 'Cette publication a été supprimée',
     removedHint: 'Elle enfreignait les règles de la plateforme.',
     post: 'J’ai du Tylenol si quelqu’un en a besoin.',
@@ -49,7 +49,7 @@ const landing: Translation<typeof en> = {
   },
   why: {
     title: 'Pourquoi nous l’avons créé',
-    body: 'Un pharmacien au Liban a vu des gens chercher des médicaments que leurs voisins avaient dans un tiroir, et a vu disparaître les publications qui auraient pu les relier. Nous avons créé Remedy avec lui à AI Hack for Freedom SF 2026. L’application fonctionne sur Nostr, un réseau ouvert qu’aucune entreprise ne contrôle, et son code est open source.',
+    body: 'En temps de crise, quelqu’un près de chez vous a le médicament qu’il vous faut. Remedy vous met en contact.',
     code: 'Voir le code',
   },
   closing: {
