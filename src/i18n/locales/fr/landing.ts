@@ -4,7 +4,7 @@ import type en from '../en/landing';
 const landing: Translation<typeof en> = {
   seo: {
     title: 'Remedy : partager des médicaments que personne ne peut supprimer',
-    description: 'Partagez des médicaments scellés et inutilisés avec ceux qui en ont besoin. L’IA vérifie chaque boîte, les pharmaciens se portent garants, et aucune entreprise ne peut les supprimer.',
+    description: 'Partagez des médicaments scellés et inutilisés avec ceux qui en ont besoin. L’IA vérifie chaque emballage, les pharmaciens se portent garants, et aucune entreprise ne peut les supprimer.',
   },
   open: 'Ouvrir Remedy',
   hero: {
@@ -31,15 +31,15 @@ const landing: Translation<typeof en> = {
   how: {
     title: 'Comment ça marche',
     visual: {
-      sealed: 'Scellé, inutilisé, non périmé',
+      sealed: 'Scellé, inutilisé',
       ask: 'Le paracétamol est-il toujours disponible ?',
       reply: 'Oui. On se retrouve à Beyrouth demain ?',
       verified: 'Pharmacien vérifié',
       batch: 'Lot contrôlé',
     },
     steps: {
-      snap: { title: 'Photographiez une boîte scellée', body: 'La face et le scellé. Localisation retirée.' },
-      check: { title: 'L’IA la vérifie', body: 'Scellé, inutilisé et non périmé uniquement.' },
+      snap: { title: 'Photographiez un emballage non ouvert', body: 'Boîte, flacon ou plaquette. Localisation retirée.' },
+      check: { title: 'L’IA le vérifie', body: 'Médicaments non ouverts et inutilisés uniquement.' },
       find: { title: 'Trouvez, échangez en privé', body: 'Votre ville, jamais votre adresse.' },
       vouch: { title: 'Les pharmaciens se portent garants', body: 'La confiance vient des gens, pas d’une entreprise.' },
     },
@@ -61,7 +61,7 @@ const landing: Translation<typeof en> = {
     code: 'Voir le code',
   },
   closing: {
-    title: 'Vous avez une boîte scellée inutile ?',
+    title: 'Vous avez un médicament non ouvert inutile ?',
     body: 'Quelqu’un près de chez vous la cherche peut-être.',
   },
 };

@@ -35,7 +35,7 @@ const messages: Translation<typeof en> = {
     requestClosed: 'Besoin clôturé. Content que vous l’ayez trouvé.',
     receivedCloseMine: 'Je l’ai reçu : clôturer mon besoin',
     myRequestClosed: 'Votre besoin est clôturé.',
-    safety: 'Rencontrez-vous en public. Vérifiez le sceau et la date.',
+    safety: 'Rencontrez-vous en public. Vérifiez le scellé avant de le prendre.',
     messageLabel: 'Message',
     placeholder: 'Écrire un message',
     encrypted: 'Chiffré de bout en bout',

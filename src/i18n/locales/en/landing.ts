@@ -1,7 +1,7 @@
 const landing = {
   seo: {
     title: 'Remedy: share medicine nobody can delete',
-    description: 'Share sealed, unused medicine with people who need it. AI checks every box, pharmacists vouch, and no company can take it down.',
+    description: 'Share sealed, unused medicine with people who need it. AI checks every pack, pharmacists vouch, and no company can take it down.',
   },
   open: 'Open Remedy',
   hero: {
@@ -28,15 +28,15 @@ const landing = {
   how: {
     title: 'How it works',
     visual: {
-      sealed: 'Sealed, unused, in date',
+      sealed: 'Sealed, unused',
       ask: 'Is the paracetamol still available?',
       reply: 'Yes. Can we meet in Beirut tomorrow?',
       verified: 'Verified pharmacist',
       batch: 'Batch checked',
     },
     steps: {
-      snap: { title: 'Snap a sealed box', body: 'Front and seal. Location removed.' },
-      check: { title: 'AI checks it', body: 'Only sealed, unused and in date.' },
+      snap: { title: 'Snap an unopened pack', body: 'Box, bottle or blister. Location removed.' },
+      check: { title: 'AI checks it', body: 'Only unopened, unused medicine.' },
       find: { title: 'Find it, talk privately', body: 'Your city, never your address.' },
       vouch: { title: 'Pharmacists vouch', body: 'Trust from people, not a company.' },
     },
@@ -58,7 +58,7 @@ const landing = {
     code: 'See the code',
   },
   closing: {
-    title: 'Have a sealed box you don’t need?',
+    title: 'Have unopened medicine you don’t need?',
     body: 'Someone near you might be looking for it.',
   },
 };
