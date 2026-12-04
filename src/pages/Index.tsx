@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useInboxPrefs } from '@/hooks/useInboxPrefs';
 import { useIdentities } from '@/hooks/useMessages';
 import { useMyNeeds } from '@/hooks/useMyNeeds';
 import { useNeeds, useOffers, type Offer } from '@/hooks/useRemedyListings';
@@ -25,6 +26,7 @@ import { useOfferTrust, useTrust } from '@/hooks/useTrust';
 import { useTrustActions } from '@/hooks/useTrustActions';
 import { AREAS } from '@/lib/remedy/areas';
 import { CHECKER_PUBKEYS } from '@/lib/remedy/constants';
+import { isMuted } from '@/lib/remedy/inboxPrefs';
 import { areaCells, listingCell, type AreaCell } from '@/lib/remedy/geo';
 import type { Listing } from '@/lib/remedy/listings';
 import { SEED_CARDS } from '@/lib/remedy/medicineCards';
@@ -105,9 +107,15 @@ const Index = () => {
     );
 
   // Production: only AI-approved offers are shown. Dev mode (no checker configured): show all, labelled.
+  // People muted in Messages (this device only) disappear from Browse too.
+  const { prefs: inboxPrefs } = useInboxPrefs();
   const approvedOffers = useMemo(
-    () => (offers.data ?? []).filter((o) => devMode || o.approved),
-    [offers.data],
+    () => (offers.data ?? []).filter((o) => (devMode || o.approved) && !isMuted(inboxPrefs, o.event.pubkey)),
+    [offers.data, inboxPrefs],
+  );
+  const openNeeds = useMemo(
+    () => (needs.data ?? []).filter((n) => !isMuted(inboxPrefs, n.event.pubkey)),
+    [needs.data, inboxPrefs],
   );
 
   // Pharmacist trust: verified posters, batch checks and flags.
@@ -173,15 +181,15 @@ const Index = () => {
   const matches = visibleOffers.filter((o) => myIngredients.has(o.ingredient));
 
   const shownOffers = filter(visibleOffers);
-  const shownNeeds = filter(needs.data);
+  const shownNeeds = filter(openNeeds);
 
   // The map ignores the tapped square (it shows all of them) but follows the other filters.
   const mapFilter = <T extends Listing>(items: T[] | undefined): T[] =>
     (items ?? []).filter((l) => (ingredient === ALL || l.ingredient === ingredient) && (area === ALL || l.area === area));
   const cells = useMemo(
-    () => (view === 'map' ? areaCells(mapFilter(visibleOffers), mapFilter(needs.data)) : []),
+    () => (view === 'map' ? areaCells(mapFilter(visibleOffers), mapFilter(openNeeds)) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [view, ingredient, area, offers.data, needs.data, showFlagged, trust.data, offerTrust.data],
+    [view, ingredient, area, offers.data, openNeeds, inboxPrefs, showFlagged, trust.data, offerTrust.data],
   );
   const cellName = useCallback(
     (c: AreaCell) => (c.area ? pick({ en: c.area.name, ar: c.area.nameAr, fr: c.area.nameFr }) : t('browse.map.unknownArea')),
@@ -237,7 +245,7 @@ const Index = () => {
         </div>
         {/* Medicine chips (mock style): All, then medicines that are on the board, or the selected one. */}
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={t('browse.filter.medicine')}>
-          {[ALL, ...SEED_CARDS.map((c) => c.ingredient).filter((i) => i === ingredient || [...(offers.data ?? []), ...(needs.data ?? [])].some((l) => l.ingredient === i))].map((i) => {
+          {[ALL, ...SEED_CARDS.map((c) => c.ingredient).filter((i) => i === ingredient || [...approvedOffers, ...openNeeds].some((l) => l.ingredient === i))].map((i) => {
             const c = SEED_CARDS.find((x) => x.ingredient === i);
             const active = ingredient === i;
             return (

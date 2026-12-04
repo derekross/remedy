@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
-import { ArrowLeft, Check, ExternalLink, Loader2, Lock, Phone, Send, ShieldCheck } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, BellOff, Check, ExternalLink, Loader2, Lock, MoreHorizontal, Phone, Send, ShieldCheck, Volume2 } from 'lucide-react';
 
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { EmptyState } from '@/components/remedy/brand/EmptyState';
 import { PageHeader } from '@/components/remedy/brand/PageHeader';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
+import { useInboxPrefs } from '@/hooks/useInboxPrefs';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useConversations, useIdentities, useSendMessage } from '@/hooks/useMessages';
 import { useMyNeeds } from '@/hooks/useMyNeeds';
@@ -34,6 +37,7 @@ import {
 import { findArea } from '@/lib/remedy/areas';
 import type { Listing } from '@/lib/remedy/listings';
 import { findCard } from '@/lib/remedy/medicineCards';
+import { archive, isArchived, isMuted, mute, sortInbox, unarchive, unmute } from '@/lib/remedy/inboxPrefs';
 import { parseCoordinate, type Conversation, type Message } from '@/lib/remedy/messages';
 
 const TIME_FORMAT: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
@@ -186,6 +190,9 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
   const closeOffer = useCloseOffer();
   const { needs, closeNeed } = useMyNeeds();
   const [text, setText] = useState<string | undefined>(undefined);
+  const { prefs, update } = useInboxPrefs();
+  const navigate = useNavigate();
+  const [confirmMute, setConfirmMute] = useState(false);
 
   const coord = parseCoordinate(coordinate);
   const mine = useMemo(() => new Set(identities.map((i) => i.pubkey)), [identities]);
@@ -229,6 +236,8 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
     : undefined;
   const ownNeed = iOwnListing && l?.type === 'need' ? needs.find((n) => n.pubkey === coord.pubkey && n.d === coord.d) : undefined;
   const closed = l?.status === 'sold';
+  const muted = isMuted(prefs, peer);
+  const archived = !!conversation && isArchived(prefs, conversation);
 
   return (
     <div className="space-y-4">
@@ -248,8 +257,63 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
                 {l?.area && ` · ${areaName(l.area)}`} · {t(`messages.thread.talkingWith.${peerRole}`)}
               </p>
             </div>
-            {closed && <Badge variant="secondary">{t('messages.thread.closed')}</Badge>}
+            <div className="flex shrink-0 items-center gap-1">
+              {closed && <Badge variant="secondary">{t('messages.thread.closed')}</Badge>}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={t('messages.manage.menu')}>
+                    <MoreHorizontal className="size-5" aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {conversation && !muted && (archived ? (
+                    <DropdownMenuItem onSelect={() => update((p) => unarchive(p, conversation.key))}>
+                      <ArchiveRestore className="size-4" aria-hidden /> {t('messages.manage.unarchive')}
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        update((p) => archive(p, conversation));
+                        toast({ title: t('messages.manage.archived') });
+                        navigate('/messages');
+                      }}
+                    >
+                      <Archive className="size-4" aria-hidden /> {t('messages.manage.archive')}
+                    </DropdownMenuItem>
+                  ))}
+                  {muted ? (
+                    <DropdownMenuItem onSelect={() => update((p) => unmute(p, peer))}>
+                      <Volume2 className="size-4" aria-hidden /> {t('messages.manage.unmute')}
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem onSelect={() => setConfirmMute(true)} className="text-destructive focus:text-destructive">
+                      <BellOff className="size-4" aria-hidden /> {t('messages.manage.mute')}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
+          <AlertDialog open={confirmMute} onOpenChange={setConfirmMute}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t('messages.manage.muteTitle')}</AlertDialogTitle>
+                <AlertDialogDescription>{t('messages.manage.muteBody')}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('messages.manage.cancel')}</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    update((p) => mute(p, peer));
+                    toast({ title: t('messages.manage.mutedToast') });
+                    navigate('/messages');
+                  }}
+                >
+                  {t('messages.manage.mute')}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </CardHeader>
         <CardContent className="space-y-3">
           {iOwnListing && l && !closed && (
@@ -300,7 +364,17 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
         )}
       </div>
 
-      {!closed && (
+      {muted && (
+        <Alert>
+          <BellOff className="size-4" aria-hidden />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            {t('messages.manage.mutedBanner')}
+            <Button size="sm" variant="outline" onClick={() => update((p) => unmute(p, peer))}>{t('messages.manage.unmute')}</Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {!closed && !muted && (
         <Card>
           <CardContent className="p-4 space-y-3">
             <Label htmlFor="message" className="sr-only">{t('messages.thread.messageLabel')}</Label>
@@ -338,6 +412,27 @@ function Thread({ coordinate, peer }: { coordinate: string; peer: string }) {
   );
 }
 
+/** Archived or muted conversations, folded away under the list. */
+function HiddenSection({ title, items, action }: { title: string; items: Conversation[]; action: (c: Conversation) => { label: string; run: () => void } }) {
+  if (items.length === 0) return null;
+  return (
+    <details className="rounded-xl bg-card px-4 py-3">
+      <summary className="cursor-pointer type-subhead font-semibold text-muted-foreground">{title} ({items.length})</summary>
+      <div className="mt-3 space-y-2">
+        {items.map((c) => {
+          const a = action(c);
+          return (
+            <div key={c.key} className="flex items-center gap-2">
+              <div className="min-w-0 flex-1"><ConversationRow conversation={c} /></div>
+              <Button size="sm" variant="outline" onClick={a.run}>{a.label}</Button>
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 function ConversationRow({ conversation }: { conversation: Conversation }) {
   const { t } = useT();
   const timeLabel = useTimeLabel();
@@ -370,6 +465,8 @@ const MessagesPage = () => {
   const peer = params.get('peer');
   const conversations = useConversations();
   const identities = useIdentities();
+  const { prefs, update } = useInboxPrefs();
+  const inbox = sortInbox(conversations.data ?? [], prefs);
 
   return (
     <RemedyLayout>
@@ -387,10 +484,24 @@ const MessagesPage = () => {
           ) : (conversations.data ?? []).length === 0 ? (
             <EmptyState>{t('messages.empty')}</EmptyState>
           ) : (
-            <div className="space-y-2">
-              {(conversations.data ?? []).map((c) => (
-                <ConversationRow key={c.key} conversation={c} />
-              ))}
+            <div className="space-y-3">
+              {inbox.active.length === 0 ? (
+                <p className="px-1 type-subhead text-muted-foreground">{t('messages.manage.allHidden')}</p>
+              ) : (
+                <div className="space-y-2">
+                  {inbox.active.map((c) => <ConversationRow key={c.key} conversation={c} />)}
+                </div>
+              )}
+              <HiddenSection
+                title={t('messages.manage.archivedSection')}
+                items={inbox.archived}
+                action={(c) => ({ label: t('messages.manage.unarchive'), run: () => update((p) => unarchive(p, c.key)) })}
+              />
+              <HiddenSection
+                title={t('messages.manage.mutedSection')}
+                items={inbox.muted}
+                action={(c) => ({ label: t('messages.manage.unmute'), run: () => update((p) => unmute(p, c.peer)) })}
+              />
             </div>
           )}
         </section>
