@@ -17,19 +17,32 @@ export function CartonMark({ className }: { className?: string }) {
 }
 
 /**
- * The wordmark: one word, "Remedy", with a large black "x" hung from the R's leg so
- * the two join like the pharmacy ℞ sign (the domain is rxemedy.net).
- * Screen readers hear "Remedy".
+ * The wordmark: "Remedy" as one word, the R drawn as the pharmacy Rx sign: its leg runs
+ * down into a black X below the line (the domain is rxemedy.net). Sized in em, so it
+ * follows the surrounding font size; screen readers hear "Remedy".
  */
 export function Wordmark({ className }: { className?: string }) {
   return (
-    <span dir="ltr" role="img" aria-label="Remedy" className={cn('inline-flex font-bold tracking-[-0.02em] text-primary', className)}>
-      <span aria-hidden className="relative leading-none">
-        R
-        <span className="pointer-events-none absolute start-[0.37em] top-[0.44em] text-[0.85em] font-extrabold leading-none text-foreground">x</span>
-      </span>
-      <span aria-hidden className="leading-none">emedy</span>
-    </span>
+    <svg
+      viewBox="0 0 500 178"
+      role="img"
+      aria-label="Remedy"
+      overflow="visible"
+      className={cn('h-[1.33em] w-auto shrink-0 translate-y-[0.16em] text-primary', className)}
+      style={{ fontFamily: 'inherit', direction: 'ltr' }}
+    >
+      <defs>
+        <clipPath id="rx-top"><rect x="-10" y="0" width="160" height="98" /></clipPath>
+        <clipPath id="rx-bot"><rect x="-10" y="98" width="160" height="80" /></clipPath>
+        <clipPath id="rx-crs"><rect x="-10" y="96" width="160" height="90" /></clipPath>
+      </defs>
+      <rect x="0" y="0" width="17" height="98" fill="currentColor" />
+      <path d="M8,8.5 H46 A24,24 0 0 1 46,56.5 H8" fill="none" stroke="currentColor" strokeWidth="17" />
+      <line x1="32" y1="50" x2="122" y2="178" stroke="currentColor" strokeWidth="17.5" clipPath="url(#rx-top)" />
+      <line x1="32" y1="50" x2="122" y2="178" stroke="var(--rx-x, #000)" strokeWidth="17.5" clipPath="url(#rx-bot)" />
+      <line x1="126" y1="88" x2="48" y2="190" stroke="var(--rx-x, #000)" strokeWidth="17.5" clipPath="url(#rx-crs)" />
+      <text x="92" y="98" fontSize="134" fontWeight="700" letterSpacing="-3" fill="currentColor">emedy</text>
+    </svg>
   );
 }
 
