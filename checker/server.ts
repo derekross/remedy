@@ -14,7 +14,7 @@
  * Run:  node checker/server.ts   (reads checker/.env if present)
  * Env:  see checker/.env.example
  */
-import { jsonObjectIn, packagingProblem, readCondition, realOpeningSigns, type ContentsState, type SealState } from './reply.ts';
+import { jsonObjectIn, packagingProblem, readCondition, realOpeningSigns, sealSeen, type ContentsState, type SealState } from './reply.ts';
 import { brandsInQuestion, brandSummary, matchBox, type RegistryMatch } from './registry.ts';
 import { currentRegistry, initFinite, searchBrain, startRegistry } from './finite.ts';
 import { controlledIngredients } from '../src/lib/remedy/controlled.ts';
@@ -53,6 +53,7 @@ const PUBLIC_URLS = (process.env.CHECKER_PUBLIC_URL ?? `http://localhost:${PORT}
   .map((s) => s.trim().replace(/\/$/, ''))
   .filter(Boolean);
 const RATE_LIMIT = Number(process.env.CHECKER_RATE_LIMIT ?? 10);
+const RATE_LIMIT_IP = Number(process.env.CHECKER_RATE_LIMIT_IP ?? 60);
 const RATE_WINDOW_MS = Number(process.env.CHECKER_RATE_WINDOW_MIN ?? 10) * 60 * 1000;
 const DAILY_LIMIT = Number(process.env.CHECKER_DAILY_LIMIT ?? 500);
 const MAX_TOKENS = Number(process.env.CHECKER_MAX_TOKENS ?? 600);
@@ -231,7 +232,7 @@ function cardFor(ingredient: string | null, brand: string | null): MedicineCard 
   return b ? SEED_CARDS.find((c) => c.brands.some((x) => x.toLowerCase() === b)) : undefined;
 }
 
-function decide(v: VisionResult, photoCount: number): Decision {
+function decide(v: VisionResult): Decision {
   const card = cardFor(v.ingredient, v.brand);
   const nowYm = new Date().toISOString().slice(0, 7);
   if (!v.readable) return { approved: false, reason: 'Can’t read the box clearly. Retake the photo in good light.' };
@@ -242,7 +243,7 @@ function decide(v: VisionResult, photoCount: number): Decision {
   }
   if (!card) return { approved: false, reason: 'This medicine isn’t in Remedy’s pharmacist-approved list yet.' };
   // Reject on evidence of opening only; "can't see the seal" asks for a seal photo instead.
-  const packaging = packagingProblem({ seal: v.seal, contents: v.contents, openingSigns: v.opening_signs }, photoCount);
+  const packaging = packagingProblem({ seal: v.seal, contents: v.contents, openingSigns: v.opening_signs });
   if (packaging) return { approved: false, reason: packaging };
   if (!v.expiry) return { approved: false, reason: 'Can’t see the expiry date. Include it in the photo.' };
   if (v.expiry < nowYm) return { approved: false, reason: `This medicine expired (${v.expiry}).` };
@@ -344,11 +345,11 @@ const hits = new Map<string, number[]>();
 let day = new Date().toISOString().slice(0, 10);
 let aiCallsToday = 0;
 
-function rateLimit(keys: string[]) {
+function rateLimit(keys: [key: string, limit: number][]) {
   const now = Date.now();
-  for (const key of keys) {
+  for (const [key, limit] of keys) {
     const recent = (hits.get(key) ?? []).filter((t) => t > now - RATE_WINDOW_MS);
-    if (recent.length >= RATE_LIMIT) throw new HttpError(429, 'Too many checks. Wait a few minutes and try again.');
+    if (recent.length >= limit) throw new HttpError(429, 'Too many checks. Wait a few minutes and try again.');
     hits.set(key, recent);
   }
   const today = new Date().toISOString().slice(0, 10);
@@ -357,7 +358,7 @@ function rateLimit(keys: string[]) {
     aiCallsToday = 0;
   }
   if (aiCallsToday >= DAILY_LIMIT) throw new HttpError(429, 'The checker is at its daily limit. Try again tomorrow.');
-  for (const key of keys) hits.get(key)!.push(now);
+  for (const [key] of keys) hits.get(key)!.push(now);
   aiCallsToday++;
 }
 
@@ -379,10 +380,11 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   if (photos.length < 1 || photos.length > 2 || !photos.every((p) => p.startsWith('data:image/'))) {
     return [400, { error: 'Send one front photo and an optional seal photo as image data URLs' }] as const;
   }
-  rateLimit([`pk:${pubkey}`, `ip:${ip}`]);
+  // Per account: strict. Per network: generous, since a venue's Wi-Fi puts everyone on one IP.
+  rateLimit([[`pk:${pubkey}`, RATE_LIMIT], [`ip:${ip}`, RATE_LIMIT_IP]]);
 
   const vision = await askVisionModel(photos);
-  const decision = decide(vision, photos.length);
+  const decision = decide(vision);
   console.log(`[check] ${pubkey.slice(0, 8)} ${decision.approved ? 'APPROVED' : 'REJECTED'} ${vision.ingredient ?? '?'} ${vision.strength ?? ''} ${decision.reason ?? ''}`);
   // What the model saw, for diagnosing wrong rejections. No photos, no keys.
   console.log(`[seen] photos=${photos.length} seal=${vision.seal} contents=${vision.contents} confidence=${vision.confidence} expiry=${vision.expiry ?? '-'} signs=${JSON.stringify(vision.opening_signs)} wear=${JSON.stringify(vision.wear)}`);
@@ -394,7 +396,8 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
   const card = decision.card;
   const form = vision.form && card.forms.includes(vision.form) ? vision.form : card.forms[0];
   const checkId = randomUUID();
-  const summary = `Sealed, unused, ${card.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
+  const seen = sealSeen(vision.seal);
+  const summary = `${seen ? 'Sealed, unused' : 'No sign of opening (seal not photographed)'}, ${card.nameEn} ${vision.strength} ${form}, exp ${vision.expiry}`;
   // Lebanon's MoPH lists, from Marcel's brain: a label, never a reason to reject (boxes come from abroad too).
   const registry = matchBox(currentRegistry(), vision.brand, vision.strength, vision.form);
   if (registry.status !== 'unavailable') console.log(`[registry] ${vision.brand ?? '?'} ${vision.strength ?? ''}: ${registry.status === 'registered' ? `${registry.marketed ? 'marketed' : 'registered, not marketed'} ${registry.regNo}` : 'not on the MoPH lists'}`);
@@ -414,6 +417,7 @@ async function handleCheck(pubkey: string, ip: string, body: Record<string, unkn
     checkId,
     listing: { ingredient: card.ingredient, nameEn: card.nameEn, nameAr: card.nameAr, strength: vision.strength, form, expiry: vision.expiry, brand: vision.brand },
     summary,
+    sealSeen: seen,
     registry,
     checker: CHECKER_PUBKEY,
   }] as const;
@@ -499,7 +503,7 @@ async function handleAsk(pubkey: string, ip: string, body: Record<string, unknow
   const ask = validateAsk(body);
   if (typeof ask === 'string') return [400, { error: ask }] as const;
   // Separate buckets from photo checks, same limits and the same daily AI cap.
-  rateLimit([`ask-pk:${pubkey}`, `ask-ip:${ip}`]);
+  rateLimit([[`ask-pk:${pubkey}`, RATE_LIMIT], [`ask-ip:${ip}`, RATE_LIMIT_IP]]);
   // Server-side sources: Marcel's brain and the MoPH registry. Skipped for dose/diagnosis
   // questions, which are refused before anything is sent anywhere.
   const extra = isDoseOrDiagnosisQuestion(ask.question) ? [] : await serverSources(ask.question);

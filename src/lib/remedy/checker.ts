@@ -20,7 +20,7 @@ export type RegistryMatch =
   | { status: 'unavailable' };
 
 export type CheckResult =
-  | { approved: true; checkId: string; listing: ApprovedListing; summary: string; checker: string; registry?: RegistryMatch }
+  | { approved: true; checkId: string; listing: ApprovedListing; summary: string; checker: string; registry?: RegistryMatch; /** false: approved from the front only, seal not seen. */ sealSeen?: boolean }
   | { approved: false; reason: string };
 
 /**

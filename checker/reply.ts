@@ -84,22 +84,21 @@ export function readCondition(raw: Record<string, unknown>): { seal: SealState; 
 }
 
 /**
- * Remedy's packaging rule. Reject only on EVIDENCE of opening; when the model
- * simply can't see the seal, ask for a (better) seal photo instead of calling
- * the box opened. A closed carton hides its contents, so `cannot_tell`
- * contents is fine. Returns the reason, or null when the packaging passes.
+ * Remedy's packaging rule: reject only on EVIDENCE of opening or use. A seal the
+ * photos don't show is not evidence (Derek, Dec 3: front-only boxes were all being
+ * rejected); it is approved and labelled "Seal not photographed". A closed carton
+ * hides its contents, so `cannot_tell` contents is fine too. Returns the reason, or null.
  */
 export function packagingProblem(
   c: { seal: SealState; contents: ContentsState; openingSigns: string[] },
-  photoCount: number,
 ): string | null {
   if (c.openingSigns.length > 0) return `The package looks opened: ${c.openingSigns.join(', ')}.`;
   if (c.seal === 'opened') return 'The package looks opened. Only sealed, unused packages can be shared.';
   if (c.contents === 'used') return 'Some of this package looks used. Only full, unused packages can be shared.';
-  if (c.seal === 'cannot_tell') {
-    return photoCount < 2
-      ? 'Can’t confirm it’s sealed from the front. Add a photo of the seal or closing flap.'
-      : 'Couldn’t see the seal clearly. Retake the seal photo closer, in good light.';
-  }
+  // Seal not visible (a front photo only, or a blurry seal photo) is NOT evidence of opening:
+  // approve, and the listing says "Seal not photographed" instead of "Sealed" (see sealSeen).
   return null;
 }
+
+/** True when the photos showed the seal or closing flap intact (listing says "Sealed"). */
+export const sealSeen = (seal: SealState) => seal === 'intact';

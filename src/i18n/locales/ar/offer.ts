@@ -77,6 +77,7 @@ const offer: Translation<typeof en> = {
     expiry: 'تاريخ الانتهاء',
     package: 'التغليف',
     sealed: 'مختومة',
+    sealNotShown: 'لا علامة فتح (الختم غير مصوَّر)',
     registry: 'وزارة الصحة اللبنانية',
     registered: 'مسجّل',
     registeredNotMarketed: 'مسجّل، غير مسوّق',

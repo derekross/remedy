@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { jsonObjectIn } from './reply.ts';
+import { jsonObjectIn, sealSeen } from './reply.ts';
 
 describe('jsonObjectIn', () => {
   it('reads a JSON object, also inside prose or a code fence', () => {
@@ -53,17 +53,18 @@ describe('realOpeningSigns', () => {
 describe('packagingProblem', () => {
   const ok = { seal: 'intact' as const, contents: 'cannot_tell' as const, openingSigns: [] };
   it('approves an intact closed carton (contents unseen is fine)', () => {
-    expect(packagingProblem(ok, 1)).toBeNull();
-    expect(packagingProblem(ok, 2)).toBeNull();
+    expect(packagingProblem(ok)).toBeNull();
   });
-  it('asks for a seal photo instead of calling it opened', () => {
-    expect(packagingProblem({ ...ok, seal: 'cannot_tell' }, 1)).toMatch(/Add a photo of the seal/);
-    expect(packagingProblem({ ...ok, seal: 'cannot_tell' }, 2)).toMatch(/Retake the seal photo/);
+  it('approves a box whose seal the photos do not show (front only): not evidence of opening', () => {
+    expect(packagingProblem({ ...ok, seal: 'cannot_tell' })).toBeNull();
+    expect(sealSeen('cannot_tell')).toBe(false);
+    expect(sealSeen('intact')).toBe(true);
   });
   it('rejects on evidence', () => {
-    expect(packagingProblem({ ...ok, seal: 'opened' }, 2)).toMatch(/looks opened/);
-    expect(packagingProblem({ ...ok, contents: 'used' }, 2)).toMatch(/used/);
-    expect(packagingProblem({ ...ok, openingSigns: ['flap torn'] }, 2)).toMatch(/flap torn/);
+    expect(packagingProblem({ ...ok, seal: 'opened' })).toMatch(/looks opened/);
+    expect(packagingProblem({ ...ok, contents: 'used' })).toMatch(/used/);
+    expect(packagingProblem({ ...ok, openingSigns: ['flap torn'] })).toMatch(/flap torn/);
+    expect(packagingProblem({ ...ok, seal: 'cannot_tell', openingSigns: ['flap torn'] })).toMatch(/flap torn/);
   });
   it('reads new and legacy model keys', () => {
     expect(readCondition({ seal: 'Intact', contents: 'cannot_tell' })).toEqual({ seal: 'intact', contents: 'cannot_tell' });
