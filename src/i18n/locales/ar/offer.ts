@@ -61,7 +61,6 @@ const offer: Translation<typeof en> = {
   camera: {
     use: 'استخدم الكاميرا',
     chooseFile: 'اختر ملفاً بدلاً من ذلك',
-    useLive: 'استخدم الكاميرا المباشرة',
     help: 'قرّب العلبة في ضوء جيد حتى يكون النص واضحاً.',
     take: 'التقط صورة',
     switch: 'بدّل الكاميرا',
