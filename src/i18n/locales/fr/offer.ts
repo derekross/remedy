@@ -7,19 +7,22 @@ const offer: Translation<typeof en> = {
     description: 'Partagez un médicament scellé inutilisé.',
   },
   title: 'Partager un médicament',
-  intro: 'Boîtes scellées et inutilisées uniquement. Deux photos, vérifiées par l’IA.',
+  intro: 'Boîtes scellées et inutilisées uniquement. Commencez avec une photo de face ; ajoutez une photo du scellé si utile.',
   signIn: 'Connectez-vous pour partager. Ni e-mail ni pièce d’identité.',
   slots: {
     front: { label: 'Face de la boîte', hint: 'Nom, dosage et date d’expiration visibles' },
     seal: { label: 'Scellé ou rabat d’ouverture', hint: 'Montrez qu’elle n’a jamais été ouverte' },
   },
+  optional: 'Facultatif',
+  removeOptional: 'Retirer la photo facultative',
+  sealOptionalHelp: 'La photo du scellé est facultative. Ajoutez-la si la face ne montre pas clairement que la boîte n’a pas été ouverte.',
   photoPrivacy: 'Les données de localisation sont supprimées. Seule la photo de face est publiée.',
   check: 'Vérifier la boîte',
   checking: 'Vérification de la boîte…',
   rejected: {
     title: 'Non approuvé',
     reasonHeading: 'Motif donné par l’IA',
-    help: 'Boîtes scellées uniquement. Si elle l’est, reprenez la photo en bonne lumière, sceau visible.',
+    help: 'Boîtes scellées uniquement. Reprenez la face en bonne lumière ou ajoutez la photo facultative du scellé.',
     retake: 'Reprendre les photos',
   },
   approved: {
@@ -79,6 +82,7 @@ const offer: Translation<typeof en> = {
     registeredNotMarketed: 'Enregistré, non commercialisé',
     notRegistered: 'Absent de la liste',
     watermarkNote: 'Choisissez une ville, jamais votre adresse. La photo porte votre npub en filigrane.',
+    optionalBatchCheck: 'Facultatif : un pharmacien vérifié peut contrôler l’offre plus tard pour ajouter un badge de confiance.',
   },
 };
 

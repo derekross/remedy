@@ -31,9 +31,9 @@ import { cn } from '@/lib/utils';
 
 type Slot = 'front' | 'seal';
 
-const SLOTS: { id: Slot; label: Key; hint: Key }[] = [
+const SLOTS: { id: Slot; label: Key; hint: Key; optional?: boolean }[] = [
   { id: 'front', label: 'offer.slots.front.label', hint: 'offer.slots.front.hint' },
-  { id: 'seal', label: 'offer.slots.seal.label', hint: 'offer.slots.seal.hint' },
+  { id: 'seal', label: 'offer.slots.seal.label', hint: 'offer.slots.seal.hint', optional: true },
 ];
 
 /** Dosage form from the checker ("tablet") in the current language; unknown forms stay as given. */
@@ -46,7 +46,7 @@ function useFormLabel() {
   };
 }
 
-function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; photo?: PreparedPhoto; onPick: (f: File) => void }) {
+function PhotoSlot({ slot, photo, onPick, onRemove }: { slot: (typeof SLOTS)[number]; photo?: PreparedPhoto; onPick: (f: File) => void; onRemove: () => void }) {
   const { t } = useT();
   const inputId = `photo-${slot.id}`;
   const label = t(slot.label);
@@ -75,7 +75,10 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
       <span className="flex size-14 items-center justify-center rounded-md bg-band text-band-foreground">
         <Camera className="size-7" aria-hidden />
       </span>
-      <span className="font-semibold">{label}</span>
+      <span className="flex flex-wrap items-center justify-center gap-2 px-4 font-semibold">
+        {label}
+        {slot.optional && <span className="rounded-full bg-background px-2 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-black/[0.06]">{t('offer.optional')}</span>}
+      </span>
       <span className="px-4 text-sm text-muted-foreground">{t(slot.hint)}</span>
     </>
   );
@@ -93,6 +96,15 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
       }}
     />
   );
+  const removeButton = slot.optional && photo && (
+    <button
+      type="button"
+      onClick={onRemove}
+      className="flex w-full items-center justify-center rounded-md py-1 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {t('offer.removeOptional')}
+    </button>
+  );
 
   if (!webcam) {
     return (
@@ -109,6 +121,7 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
             <WebcamCapture open={webcamOpen} onOpenChange={setWebcamOpen} title={label} onCapture={onPick} />
           </>
         )}
+        {removeButton}
       </div>
     );
   }
@@ -123,6 +136,7 @@ function PhotoSlot({ slot, photo, onPick }: { slot: (typeof SLOTS)[number]; phot
         {input}
       </label>
       <WebcamCapture open={webcamOpen} onOpenChange={setWebcamOpen} title={label} onCapture={onPick} />
+      {removeButton}
     </div>
   );
 }
@@ -158,16 +172,28 @@ const OfferPage = () => {
     }
   };
 
+  const remove = (slot: Slot) => {
+    setPhotos((current) => {
+      const next = { ...current };
+      delete next[slot];
+      return next;
+    });
+    setResult(null);
+  };
+
   const reset = () => {
     setPhotos({});
     setResult(null);
   };
 
   const runCheck = async () => {
-    if (!user || !photos.front || !photos.seal) return;
+    if (!user || !photos.front) return;
     setChecking(true);
     try {
-      setResult(await checkPackage(user.signer, [photos.front.dataUrl, photos.seal.dataUrl]));
+      const packagePhotos: [string] | [string, string] = photos.seal
+        ? [photos.front.dataUrl, photos.seal.dataUrl]
+        : [photos.front.dataUrl];
+      setResult(await checkPackage(user.signer, packagePhotos));
     } catch (err) {
       toast({ title: t('offer.toast.checkerUnavailable'), description: (err as Error).message, variant: 'destructive' });
     } finally {
@@ -242,15 +268,16 @@ const OfferPage = () => {
           <CardContent className="p-4 sm:p-6 space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {SLOTS.map((s) => (
-                <PhotoSlot key={s.id} slot={s} photo={photos[s.id]} onPick={(f) => pick(s.id, f)} />
+                <PhotoSlot key={s.id} slot={s} photo={photos[s.id]} onPick={(f) => pick(s.id, f)} onRemove={() => remove(s.id)} />
               ))}
             </div>
+            <p className="text-sm text-muted-foreground">{t('offer.sealOptionalHelp')}</p>
             <p className="text-sm text-muted-foreground">{t('offer.photoPrivacy')}</p>
 
             {!result && (
               <Button
                 onClick={runCheck}
-                disabled={!photos.front || !photos.seal || checking}
+                disabled={!photos.front || checking}
                 className="w-full"
                 size="lg"
               >
@@ -313,7 +340,10 @@ const OfferPage = () => {
                     </div>
                   ))}
                 </dl>
-                <p className="type-footnote text-muted-foreground">{t('offer.confirm.watermarkNote')}</p>
+                <div className="space-y-1">
+                  <p className="type-footnote text-muted-foreground">{t('offer.confirm.watermarkNote')}</p>
+                  <p className="type-footnote text-muted-foreground">{t('offer.confirm.optionalBatchCheck')}</p>
+                </div>
 
                 <div className="space-y-2">
                   <Label id="offer-area">{t('offer.area.label')}</Label>
