@@ -104,7 +104,7 @@ jobs:
       - name: zsp publish --check
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: ./zsp publish zapstore.yaml --check --no-color
+        run: ./zsp publish --check --no-color zapstore.yaml
 
   zapstore-publish:
     # Manual only: Actions > Android release > Run workflow, tick publish_to_zapstore.
@@ -123,4 +123,4 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           [ -n "$SIGN_WITH" ] || { echo "ZAPSTORE_SIGN_WITH is not set: Zapstore publishing is not enabled yet."; exit 1; }
-          ./zsp publish zapstore.yaml -q --no-color
+          ./zsp publish -q --no-color zapstore.yaml

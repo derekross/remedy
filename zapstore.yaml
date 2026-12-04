@@ -1,7 +1,7 @@
 # Zapstore listing for the Remedy Android app, published with zsp (github.com/zapstore/zsp).
 # The APK comes from this repo's GitHub releases, built and signed by
 # .github/workflows/android-release.yml when a v* tag is pushed.
-# Check without publishing:  zsp publish zapstore.yaml --check
+# Check without publishing:  zsp publish --check zapstore.yaml  (flags go before the file)
 # Publish (when ready):      SIGN_WITH=bunker://... zsp publish zapstore.yaml
 identifier: net.rxemedy.app
 name: Remedy
