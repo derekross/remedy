@@ -9,9 +9,11 @@
     "test": "npm i --silent && tsc --noEmit && eslint --cache && vitest run --reporter=dot --silent && vite build -l error && cp dist/index.html dist/404.html && echo 'All tests passed!'",
     "checker": "node checker/server.ts",
     "build:checker": "rolldown checker/server.ts --platform node --format esm --file checker/dist/server.mjs",
-    "android:sync": "npm i --silent && vite build --mode android -l error && npx cap sync android && rm -rf android/app/src/main/assets/public/video",
+    "android:sync": "npm i --silent && vite build -l error && npx cap sync android && rm -rf android/app/src/main/assets/public/video",
     "android:apk": "npm run android:sync && cd android && ./gradlew --quiet assembleRelease && echo \"APK: android/app/build/outputs/apk/release/app-release.apk\"",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "nsite:dry-run": "npm run build && nsyte deploy dist --dry-run --prompt-sec",
+    "nsite:deploy": "npm run build && nsyte deploy dist --prompt-sec"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
