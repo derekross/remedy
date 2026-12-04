@@ -189,7 +189,7 @@ export function isDoseOrDiagnosisQuestion(question: string): boolean {
 
 // ---------- citations ----------
 
-const CITATION = /\[([a-z]+:[^\]\s]{1,80})\]/g;
+const CITATION = /\[([a-z]+:[^\]\s](?:[^\]\n\r]{0,78}[^\]\s])?)\]/g;
 
 export type AnswerPart = { kind: 'text'; text: string } | { kind: 'cite'; id: string };
 
@@ -222,6 +222,9 @@ export interface BrainAnswer {
   sources?: BrainSource[];
 }
 
+/** Source ids may contain spaces ("card:insulin glargine", "stock:codeine + paracetamol"), never "]" or a line break. */
+const SOURCE_ID = /^(card|lesson|stock):[^\]\s](?:[^\]\n\r]{0,73}[^\]\s])?$/;
+
 export function validateAsk(body: unknown): AskRequest | string {
   if (!body || typeof body !== 'object') return 'Invalid request';
   const b = body as Record<string, unknown>;
@@ -234,7 +237,7 @@ export function validateAsk(body: unknown): AskRequest | string {
   for (const s of b.sources as unknown[]) {
     const r = s as Record<string, unknown>;
     if (
-      typeof r?.id !== 'string' || !/^(card|lesson|stock):[^\]\s]{1,75}$/.test(r.id) || r.id.length > LIMITS.sourceId
+      typeof r?.id !== 'string' || !SOURCE_ID.test(r.id) || r.id.length > LIMITS.sourceId
       || (r.type !== 'card' && r.type !== 'lesson' && r.type !== 'stock') || !r.id.startsWith(`${r.type}:`)
       || typeof r.title !== 'string' || r.title.length > LIMITS.sourceTitle
       || typeof r.text !== 'string' || r.text.length > LIMITS.sourceText
