@@ -1,0 +1,26 @@
+# Zapstore listing for the Remedy Android app, published with zsp (github.com/zapstore/zsp).
+# The APK comes from this repo's GitHub releases, built and signed by
+# .github/workflows/android-release.yml when a v* tag is pushed.
+# Check without publishing:  zsp publish zapstore.yaml --check
+# Publish (when ready):      SIGN_WITH=bunker://... zsp publish zapstore.yaml
+identifier: net.rxemedy.app
+name: Remedy
+summary: Share sealed medicine with people nearby in a crisis
+description: |
+  Remedy connects people with medicine in a crisis. Offer sealed, unused medicine you
+  don't need, or find what you need nearby. AI checks every box before it's listed,
+  pharmacists vouch for each other, and you talk privately. No ID, no email, city-level
+  location only, nothing for sale. Secure, private, anonymous and decentralized: nobody
+  can delete it. Not medical advice.
+repository: https://github.com/derekross/remedy
+website: https://rxemedy.net
+release_source: https://github.com/derekross/remedy
+icon: ./public/icons/icon-512.png
+tags:
+  - health
+  - medicine
+  - mutual-aid
+  - nostr
+  - freedom-tech
+license: MIT
+builder: npub1derek7jkw86c57jaqnkwmvqvzdzm3yv2378zwrwgqlwm9qvdhg5qama4zl
