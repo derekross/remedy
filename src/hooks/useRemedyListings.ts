@@ -26,7 +26,7 @@ export interface Offer extends Listing {
 let knownNeeds = new Map<string, SeenListing>();
 let knownOffers = new Map<string, SeenListing>();
 let knownApprovals = new Map<string, ApprovalRecord>();
-/** Tests only: forget what the feed has seen. */
+/** Forget what the feed has seen: tests, and when the user drops relays (their events shouldn't linger). */
 export function resetFeedMemory() {
   knownNeeds = new Map();
   knownOffers = new Map();

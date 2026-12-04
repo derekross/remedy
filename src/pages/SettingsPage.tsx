@@ -8,6 +8,7 @@ import { BadgeCheck, ChevronRight, Copy, Download, Globe, KeyRound, Loader2, Log
 import AuthDialog from '@/components/auth/AuthDialog';
 import { InstallButton } from '@/components/remedy/InstallButton';
 import { ProfilePhoto } from '@/components/remedy/ProfilePhoto';
+import { AdvancedSettings } from '@/components/remedy/AdvancedSettings';
 import { KeyBackupCard } from '@/components/remedy/KeyBackupCard';
 import { RemedyLayout } from '@/components/remedy/RemedyLayout';
 import { PageHeader } from '@/components/remedy/brand/PageHeader';
@@ -321,6 +322,8 @@ const SettingsPage = () => {
             <AuthDialog isOpen={signerOpen} onClose={() => setSignerOpen(false)} initialStep="login" />
           </CardContent>
         </Card>
+
+        <AdvancedSettings />
 
         <SignOutCard />
       </div>

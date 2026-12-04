@@ -6,7 +6,8 @@ import { NUser, useNostrLogin } from '@nostrify/react/login';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppContext } from '@/hooks/useAppContext';
 import { Nip07Signer } from '@/lib/Nip07Signer';
-import { withRemedyRelays } from '@/lib/remedy/feed';
+import { effectiveRelays } from '@/lib/relaySettings';
+import { resetFeedMemory } from '@/hooks/useRemedyListings';
 
 interface NostrProviderProps {
   children: React.ReactNode;
@@ -23,6 +24,9 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
   // recreating the pool. The refs are written from effects (never during
   // render) to satisfy React's purity rules.
   const relayMetadataRef = useRef(config.relayMetadata);
+  const useAppRelaysRef = useRef(config.useAppRelays);
+  /** The read relays in force, to tell whether a settings change dropped any. */
+  const readRelaysRef = useRef<string[]>(effectiveRelays(config.relayMetadata, config.useAppRelays, 'read'));
 
   // Stable ref to the current user's signer for NIP-42 AUTH.
   // The `open()` callback reads from this ref when a relay sends an AUTH
@@ -71,13 +75,11 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
     reqRouter(filters: NostrFilter[]) {
       const routes = new Map<string, NostrFilter[]>();
 
-      // Remedy's relays, plus the user's own read relays. Remedy's must always be
-      // there: a logged-in user's NIP-65 list (synced in a few seconds after load)
-      // usually doesn't hold Remedy's offers or approvals, and reading only from it
-      // emptied the feed seconds after it appeared.
-      const readRelays = withRemedyRelays(
-        relayMetadataRef.current.relays.filter(r => r.read).map(r => r.url),
-      );
+      // Remedy's relays plus the user's read relays (by default), or exactly the
+      // user's list when they turned Remedy's off in Settings → Advanced. Remedy's
+      // are included by default because a logged-in user's NIP-65 list (synced a few
+      // seconds after load) usually doesn't hold Remedy's offers or approvals.
+      const readRelays = effectiveRelays(relayMetadataRef.current, useAppRelaysRef.current, 'read');
 
       for (const url of readRelays) {
         routes.set(url, filters);
@@ -89,9 +91,8 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
       // Get write relays from metadata
       // Remedy's relays, plus the user's write relays: listings, needs, reports and
       // approvals must reach the relays every other Remedy user reads.
-      return withRemedyRelays(
-        relayMetadataRef.current.relays.filter(r => r.write).map(r => r.url),
-      );
+      // (or exactly the user's, when they chose so in Settings → Advanced).
+      return effectiveRelays(relayMetadataRef.current, useAppRelaysRef.current, 'write');
     },
     // After the first relay finishes, wait this long for the rest. 200 ms cut off
     // slower relays that hold events the fastest one lacks (measured: relay.primal.net
@@ -128,11 +129,22 @@ const NostrProvider: React.FC<NostrProviderProps> = (props) => {
     signerRef.current = currentSigner;
   }, [currentSigner]);
 
-  // Invalidate Nostr queries when relay metadata changes.
+  // Relay settings changed (NIP-65 sync or Settings → Advanced): route from now on
+  // with the new list, and refetch everything from it, without a reload. If a relay
+  // was dropped, forget what the feed saw (it may have come only from that relay)
+  // and drop cached Remedy data, so nothing from the old list lingers.
   useEffect(() => {
     relayMetadataRef.current = config.relayMetadata;
-    queryClient.invalidateQueries({ queryKey: ['nostr'] });
-  }, [config.relayMetadata, queryClient]);
+    useAppRelaysRef.current = config.useAppRelays;
+    const next = effectiveRelays(config.relayMetadata, config.useAppRelays, 'read');
+    const dropped = readRelaysRef.current.some((u) => !next.includes(u));
+    readRelaysRef.current = next;
+    if (dropped) {
+      resetFeedMemory();
+      queryClient.removeQueries({ queryKey: ['remedy'] });
+    }
+    queryClient.invalidateQueries();
+  }, [config.relayMetadata, config.useAppRelays, queryClient]);
 
   const contextValue = useMemo(() => ({ nostr: pool }), [pool]);
 

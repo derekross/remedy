@@ -33,6 +33,7 @@ export function TestApp({ children }: TestAppProps) {
       updatedAt: 0,
     },
     useAppBlossomServers: true,
+    useAppRelays: true,
   };
 
   return (

@@ -22,6 +22,11 @@ export interface AppConfig {
   theme: Theme;
   /** NIP-65 relay list metadata */
   relayMetadata: RelayMetadata;
+  /**
+   * When true (default), Remedy's own relays are always used alongside the user's
+   * relay list. When false (Settings → Advanced), exactly the user's list is used.
+   */
+  useAppRelays: boolean;
   /** User's kind 10063 Blossom server list. */
   blossomServerMetadata: BlossomServerMetadata;
   /**
