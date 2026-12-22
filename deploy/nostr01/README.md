@@ -22,6 +22,13 @@ nostr01 has no GPU, so the checker calls an OpenAI-compatible vision API. Its ke
 Merging to `main` runs `.github/workflows/deploy.yml`: tests, builds the app and the single-file checker
 (`npm run build:checker`), rsyncs both, then touches `/opt/remedy-checker/.deployed`, which restarts the checker.
 
+## Updating Node (security releases)
+
+Deploys don't touch the server's Node. When Node 24 gets a security release, copy this folder to the server
+and re-run `sudo DRY_RUN=1 bash setup-checker.sh <domain>`, then the real run. It installs the latest Node 24
+(checksum-verified, root-owned), restarts the checker if it is running, and goes back to the previous version
+if the checker doesn't come up healthy. No reboot needed.
+
 ## Why it's safe
 
 - The checker listens on loopback only. nginx overwrites `X-Forwarded-For` with the real client address,
