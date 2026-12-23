@@ -21,22 +21,42 @@ run() { if [ "$DRY_RUN" = 1 ]; then say "  [dry-run] $*"; else "$@"; fi; }
 [ -f "$VHOST" ] || { say "No vhost $VHOST. Run setup-site.sh $DOMAIN first."; exit 1; }
 grep -q "listen 443" "$VHOST" || { say "$VHOST has no 443 server block yet."; exit 1; }
 
-say "=== Node.js $NODE_MAJOR in /opt/node (checksum-verified) ==="
-if [ -x /opt/node/bin/node ] && /opt/node/bin/node --version | grep -q "^v$NODE_MAJOR\."; then
-  say "  $(/opt/node/bin/node --version) already installed"
+say "=== Latest Node.js $NODE_MAJOR in /opt/node (checksum-verified) ==="
+# Re-run this script to pick up a Node security release: deploys never touch /opt/node.
+base="https://nodejs.org/dist/latest-v$NODE_MAJOR.x"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+curl -fsSL "$base/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
+file="$(grep -oE "node-v[0-9.]+-linux-x64\.tar\.xz" "$tmp/SHASUMS256.txt" | head -1)"
+latest="${file#node-}"; latest="${latest%-linux-x64.tar.xz}"
+current="$(/opt/node/bin/node --version 2>/dev/null || true)"
+if [ "$current" = "$latest" ]; then
+  say "  $current already installed, and it is the latest"
+elif [ "$DRY_RUN" = 1 ]; then
+  say "  [dry-run] would replace ${current:-nothing} with $latest and restart the checker if it is running"
 else
-  base="https://nodejs.org/dist/latest-v$NODE_MAJOR.x"
-  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
-  curl -fsSL "$base/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
-  file="$(grep -oE "node-v[0-9.]+-linux-x64\.tar\.xz" "$tmp/SHASUMS256.txt" | head -1)"
-  say "  $file"
-  if [ "$DRY_RUN" != 1 ]; then
-    curl -fsSL "$base/$file" -o "$tmp/$file"
-    (cd "$tmp" && grep " $file\$" SHASUMS256.txt | sha256sum -c -)
-    rm -rf /opt/node.new && mkdir -p /opt/node.new
-    tar -xJf "$tmp/$file" -C /opt/node.new --strip-components=1 --no-same-owner
-    rm -rf /opt/node.old; [ -d /opt/node ] && mv /opt/node /opt/node.old; mv /opt/node.new /opt/node
-    say "  installed $(/opt/node/bin/node --version)"
+  curl -fsSL "$base/$file" -o "$tmp/$file"
+  (cd "$tmp" && grep " $file\$" SHASUMS256.txt | sha256sum -c -)
+  # Root-owned, so no other account can replace the binary the checker runs.
+  rm -rf /opt/node.new && install -d -o root -g root -m 0755 /opt/node.new
+  tar -xJf "$tmp/$file" -C /opt/node.new --strip-components=1 --no-same-owner
+  /opt/node.new/bin/node --version >/dev/null   # it must run here before it goes live
+  rm -rf /opt/node.old; if [ -d /opt/node ]; then mv /opt/node /opt/node.old; fi
+  mv /opt/node.new /opt/node
+  say "  installed $(/opt/node/bin/node --version) (was ${current:-not installed})"
+  # A running checker keeps the old Node in memory until it restarts.
+  if systemctl is-active --quiet remedy-checker.service; then
+    healthy() { curl -fsS -o /dev/null --retry 15 --retry-delay 1 --retry-all-errors --max-time 5 http://127.0.0.1:8787/health; }
+    if systemctl restart remedy-checker.service && healthy; then
+      say "  checker restarted and healthy on $latest"
+    else
+      say "  checker is NOT healthy on $latest"
+      if [ -d /opt/node.old ]; then
+        say "  ROLLING BACK to $current"
+        rm -rf /opt/node && mv /opt/node.old /opt/node
+        systemctl restart remedy-checker.service && healthy && say "  checker healthy again on $current" || say "  still unhealthy: journalctl -u remedy-checker -n 50"
+      fi
+      exit 1
+    fi
   fi
 fi
 
